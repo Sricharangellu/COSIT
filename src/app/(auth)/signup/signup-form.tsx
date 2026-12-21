@@ -1,0 +1,39 @@
+"use client";
+
+import { useActionState } from "react";
+import { SubmitButton } from "@/components/action-form";
+import { Field, Input } from "@/components/ui";
+import { signUp } from "../actions";
+
+export function SignUpForm() {
+  const [state, action] = useActionState(signUp, {});
+  if (state.ok) {
+    return (
+      <div role="status" className="mt-6 rounded-md bg-green-50 p-4 text-sm text-green-800">
+        Check your inbox. We sent a link to confirm your email. Once you click it, you&apos;ll land in your
+        workspace.
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="mt-6 space-y-4" noValidate>
+      <Field label="Full name" htmlFor="full_name">
+        <Input id="full_name" name="full_name" autoComplete="name" required />
+      </Field>
+      <Field label="Email" htmlFor="email">
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </Field>
+      <Field label="Password" htmlFor="password" hint="At least 8 characters.">
+        <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+      </Field>
+      {state.error ? (
+        <p role="alert" className="text-sm text-red-700">
+          {state.error}
+        </p>
+      ) : null}
+      <SubmitButton className="w-full" pendingText="Creating account…">
+        Create free account
+      </SubmitButton>
+    </form>
+  );
+}

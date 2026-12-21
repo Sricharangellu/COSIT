@@ -1,0 +1,109 @@
+import type {
+  ActivityKind,
+  CompanyKind,
+  EmploymentType,
+  JobStatus,
+  RateUnit,
+  RtrStatus,
+  SubmissionStatus,
+  WorkMode,
+} from "@/lib/domain";
+
+// Row shapes for the tables in supabase/migrations. Keep in sync with the schema.
+
+export type Profile = {
+  id: string;
+  full_name: string | null;
+  headline: string | null;
+  location: string | null;
+  work_authorization: string | null;
+  target_rate: number | null;
+  target_rate_unit: RateUnit;
+  plan: "free" | "pro" | "premium";
+};
+
+export type Company = {
+  id: string;
+  name: string;
+  kind: CompanyKind;
+  website: string | null;
+  location: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type Contact = {
+  id: string;
+  company_id: string | null;
+  full_name: string;
+  title: string | null;
+  email: string | null;
+  phone: string | null;
+  linkedin_url: string | null;
+  notes: string | null;
+  last_contacted_at: string | null;
+  created_at: string;
+};
+
+export type Job = {
+  id: string;
+  title: string;
+  end_client_id: string | null;
+  location: string | null;
+  work_mode: WorkMode | null;
+  employment_type: EmploymentType;
+  duration: string | null;
+  description: string | null;
+  source_url: string | null;
+  status: JobStatus;
+  created_at: string;
+};
+
+export type Submission = {
+  id: string;
+  job_id: string;
+  vendor_id: string | null;
+  recruiter_id: string | null;
+  status: SubmissionStatus;
+  rate: number | null;
+  rate_unit: RateUnit;
+  rtr: RtrStatus;
+  submitted_at: string | null;
+  next_step: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Task = {
+  id: string;
+  title: string;
+  due_at: string | null;
+  completed_at: string | null;
+  company_id: string | null;
+  contact_id: string | null;
+  job_id: string | null;
+  submission_id: string | null;
+  created_at: string;
+};
+
+export type Activity = {
+  id: string;
+  kind: ActivityKind;
+  summary: string;
+  link_url: string | null;
+  occurred_at: string;
+  company_id: string | null;
+  contact_id: string | null;
+  job_id: string | null;
+  submission_id: string | null;
+};
+
+type Named = { id: string; name: string } | null;
+type NamedContact = { id: string; full_name: string } | null;
+
+export type SubmissionWithRefs = Submission & {
+  job: (Pick<Job, "id" | "title" | "location" | "employment_type"> & { end_client: Named }) | null;
+  vendor: Named;
+  recruiter: NamedContact;
+};

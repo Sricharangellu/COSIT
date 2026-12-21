@@ -1,0 +1,213 @@
+import { Field, Input, Select, Textarea } from "@/components/ui";
+import {
+  COMPANY_KINDS,
+  COMPANY_KIND_LABEL,
+  EMPLOYMENT_TYPES,
+  EMPLOYMENT_TYPE_LABEL,
+  JOB_STATUSES,
+  JOB_STATUS_LABEL,
+  RTR_LABEL,
+  RTR_STATUSES,
+  SUBMISSION_STATUSES,
+  SUBMISSION_STATUS_LABEL,
+  WORK_MODES,
+  WORK_MODE_LABEL,
+  type CompanyKind,
+} from "@/lib/domain";
+import type { Company, Contact, Job, Submission } from "@/lib/types";
+import { CompanyOptions, ContactOptions } from "./options";
+
+type CompanyRef = Pick<Company, "id" | "name" | "kind">;
+type ContactRef = Pick<Contact, "id" | "full_name">;
+
+export function CompanyFields({ value, defaultKind }: { value?: Partial<Company>; defaultKind?: CompanyKind }) {
+  const p = value?.id ?? "new";
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Name" htmlFor={`${p}-name`}>
+        <Input id={`${p}-name`} name="name" defaultValue={value?.name ?? ""} required maxLength={160} />
+      </Field>
+      <Field label="Type" htmlFor={`${p}-kind`}>
+        <Select id={`${p}-kind`} name="kind" defaultValue={value?.kind ?? defaultKind ?? "vendor"}>
+          {COMPANY_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {COMPANY_KIND_LABEL[k]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Website" htmlFor={`${p}-website`}>
+        <Input id={`${p}-website`} name="website" type="url" placeholder="https://" defaultValue={value?.website ?? ""} />
+      </Field>
+      <Field label="Location" htmlFor={`${p}-location`}>
+        <Input id={`${p}-location`} name="location" defaultValue={value?.location ?? ""} />
+      </Field>
+      <Field label="Notes" htmlFor={`${p}-notes`} className="sm:col-span-2">
+        <Textarea id={`${p}-notes`} name="notes" defaultValue={value?.notes ?? ""} />
+      </Field>
+    </div>
+  );
+}
+
+export function ContactFields({
+  value,
+  companies,
+  defaultCompanyId,
+}: {
+  value?: Partial<Contact>;
+  companies: CompanyRef[];
+  defaultCompanyId?: string;
+}) {
+  const p = value?.id ?? "new";
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Name" htmlFor={`${p}-full_name`}>
+        <Input id={`${p}-full_name`} name="full_name" defaultValue={value?.full_name ?? ""} required />
+      </Field>
+      <Field label="Company" htmlFor={`${p}-company_id`}>
+        <Select id={`${p}-company_id`} name="company_id" defaultValue={value?.company_id ?? defaultCompanyId ?? ""}>
+          <option value="">No company</option>
+          <CompanyOptions companies={companies} />
+        </Select>
+      </Field>
+      <Field label="Title" htmlFor={`${p}-title`}>
+        <Input id={`${p}-title`} name="title" placeholder="Technical Recruiter" defaultValue={value?.title ?? ""} />
+      </Field>
+      <Field label="Email" htmlFor={`${p}-email`}>
+        <Input id={`${p}-email`} name="email" type="email" defaultValue={value?.email ?? ""} />
+      </Field>
+      <Field label="Phone" htmlFor={`${p}-phone`}>
+        <Input id={`${p}-phone`} name="phone" type="tel" defaultValue={value?.phone ?? ""} />
+      </Field>
+      <Field label="LinkedIn" htmlFor={`${p}-linkedin_url`}>
+        <Input id={`${p}-linkedin_url`} name="linkedin_url" type="url" placeholder="https://linkedin.com/in/…" defaultValue={value?.linkedin_url ?? ""} />
+      </Field>
+      <Field label="Notes" htmlFor={`${p}-notes`} className="sm:col-span-2">
+        <Textarea id={`${p}-notes`} name="notes" defaultValue={value?.notes ?? ""} />
+      </Field>
+    </div>
+  );
+}
+
+export function JobFields({ value, companies }: { value?: Partial<Job>; companies: CompanyRef[] }) {
+  const p = value?.id ?? "new";
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Job title" htmlFor={`${p}-title`}>
+        <Input id={`${p}-title`} name="title" placeholder="Power BI Developer" defaultValue={value?.title ?? ""} required />
+      </Field>
+      <Field label="End client" htmlFor={`${p}-end_client_id`} hint="The company you'd actually work for.">
+        <Select id={`${p}-end_client_id`} name="end_client_id" defaultValue={value?.end_client_id ?? ""}>
+          <option value="">Unknown / not disclosed</option>
+          <CompanyOptions companies={companies} kinds={["client", "employer"]} />
+        </Select>
+      </Field>
+      <Field label="Location" htmlFor={`${p}-location`}>
+        <Input id={`${p}-location`} name="location" placeholder="Dallas, TX" defaultValue={value?.location ?? ""} />
+      </Field>
+      <Field label="Work mode" htmlFor={`${p}-work_mode`}>
+        <Select id={`${p}-work_mode`} name="work_mode" defaultValue={value?.work_mode ?? ""}>
+          <option value="">Not specified</option>
+          {WORK_MODES.map((m) => (
+            <option key={m} value={m}>
+              {WORK_MODE_LABEL[m]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Employment type" htmlFor={`${p}-employment_type`}>
+        <Select id={`${p}-employment_type`} name="employment_type" defaultValue={value?.employment_type ?? "contract"}>
+          {EMPLOYMENT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {EMPLOYMENT_TYPE_LABEL[t]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Duration" htmlFor={`${p}-duration`}>
+        <Input id={`${p}-duration`} name="duration" placeholder="12 months" defaultValue={value?.duration ?? ""} />
+      </Field>
+      <Field label="Status" htmlFor={`${p}-status`}>
+        <Select id={`${p}-status`} name="status" defaultValue={value?.status ?? "open"}>
+          {JOB_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {JOB_STATUS_LABEL[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Job posting link" htmlFor={`${p}-source_url`}>
+        <Input id={`${p}-source_url`} name="source_url" type="url" placeholder="https://" defaultValue={value?.source_url ?? ""} />
+      </Field>
+      <Field label="Description" htmlFor={`${p}-description`} className="sm:col-span-2">
+        <Textarea id={`${p}-description`} name="description" rows={5} defaultValue={value?.description ?? ""} />
+      </Field>
+    </div>
+  );
+}
+
+export function SubmissionFields({
+  value,
+  jobId,
+  companies,
+  contacts,
+}: {
+  value?: Partial<Submission>;
+  jobId: string;
+  companies: CompanyRef[];
+  contacts: ContactRef[];
+}) {
+  const p = value?.id ?? "new-sub";
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <input type="hidden" name="job_id" value={jobId} />
+      <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
+        <Select id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
+          <option value="">Direct application</option>
+          <CompanyOptions companies={companies} kinds={["vendor"]} />
+        </Select>
+      </Field>
+      <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>
+        <Select id={`${p}-recruiter_id`} name="recruiter_id" defaultValue={value?.recruiter_id ?? ""}>
+          <option value="">None</option>
+          <ContactOptions contacts={contacts} />
+        </Select>
+      </Field>
+      <Field label="Status" htmlFor={`${p}-status`}>
+        <Select id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
+          {SUBMISSION_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {SUBMISSION_STATUS_LABEL[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Right to represent (RTR)" htmlFor={`${p}-rtr`}>
+        <Select id={`${p}-rtr`} name="rtr" defaultValue={value?.rtr ?? "not_requested"}>
+          {RTR_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {RTR_LABEL[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <Field label="Rate" htmlFor={`${p}-rate`}>
+          <Input id={`${p}-rate`} name="rate" inputMode="decimal" placeholder="65" defaultValue={value?.rate ?? ""} />
+        </Field>
+        <Field label="Per" htmlFor={`${p}-rate_unit`}>
+          <Select id={`${p}-rate_unit`} name="rate_unit" defaultValue={value?.rate_unit ?? "hourly"}>
+            <option value="hourly">Hour</option>
+            <option value="annual">Year</option>
+          </Select>
+        </Field>
+      </div>
+      <Field label="Next step" htmlFor={`${p}-next_step`}>
+        <Input id={`${p}-next_step`} name="next_step" placeholder="Client interview Tue 2pm" defaultValue={value?.next_step ?? ""} />
+      </Field>
+      <Field label="Notes" htmlFor={`${p}-notes`} className="sm:col-span-2">
+        <Textarea id={`${p}-notes`} name="notes" defaultValue={value?.notes ?? ""} />
+      </Field>
+    </div>
+  );
+}

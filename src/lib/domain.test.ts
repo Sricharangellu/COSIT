@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  findDuplicateSubmissions,
+  formatRate,
+  needsFollowUp,
+  pipelineStats,
+  taskState,
+  wouldDuplicate,
+  type SubmissionStatus,
+} from "./domain";
+
+const sub = (id: string, status: SubmissionStatus, vendor_id: string | null = id) => ({ id, status, vendor_id });
+
+describe("findDuplicateSubmissions", () => {
+  it("flags a job sent to the client by two vendors", () => {
+    const subs = [sub("a", "submitted"), sub("b", "interviewing"), sub("c", "prospect")];
+    expect(findDuplicateSubmissions(subs).map((s) => s.id)).toEqual(["a", "b"]);
+  });
+
+  it("does not flag prospects or closed submissions", () => {
+    expect(findDuplicateSubmissions([sub("a", "submitted"), sub("b", "prospect"), sub("c", "rejected"), sub("d", "withdrawn")])).toEqual([]);
+  });
+
+  it("counts a direct application as a route to the client", () => {
+    expect(findDuplicateSubmissions([sub("a", "submitted"), sub("b", "screening", null)])).toHaveLength(2);
+  });
+});
+
+describe("wouldDuplicate", () => {
+  const subs = [sub("a", "submitted"), sub("b", "prospect")];
+  it("warns when moving a second vendor into a sent status", () => {
+    expect(wouldDuplicate(subs, "b", "submitted")?.id).toBe("a");
+  });
+  it("is quiet for non-sent statuses and for the same submission", () => {
+    expect(wouldDuplicate(subs, "b", "withdrawn")).toBeNull();
+    expect(wouldDuplicate(subs, "a", "interviewing")).toBeNull();
+  });
+});
+
+describe("pipelineStats", () => {
+  it("computes counts and conversion rates", () => {
+    const stats = pipelineStats([
+      { status: "submitted" },
+      { status: "rejected" },
+      { status: "interviewing" },
+      { status: "offer" },
+      { status: "prospect" },
+      { status: "withdrawn" },
+    ]);
+    expect(stats.total).toBe(6);
+    expect(stats.byStatus.submitted).toBe(1);
+    expect(stats.active).toBe(4); // excludes rejected and withdrawn
+    expect(stats.interviewRate).toBeCloseTo(2 / 4); // interviewing + offer out of submitted, rejected, interviewing, offer
+    expect(stats.offerRate).toBeCloseTo(1 / 2);
+  });
+
+  it("returns null rates with no data", () => {
+    const stats = pipelineStats([]);
+    expect(stats.interviewRate).toBeNull();
+    expect(stats.offerRate).toBeNull();
+  });
+});
+
+describe("formatRate", () => {
+  it("formats hourly and annual rates", () => {
+    expect(formatRate(65, "hourly")).toBe("$65.00/hr");
+    expect(formatRate("120000", "annual")).toBe("$120,000/yr");
+    expect(formatRate(null)).toBe("—");
+  });
+});
+
+describe("taskState", () => {
+  const now = new Date(2026, 11, 21, 12, 0);
+  it("classifies tasks by due date", () => {
+    expect(taskState({ due_at: null, completed_at: null }, now)).toBe("someday");
+    expect(taskState({ due_at: new Date(2026, 11, 20, 9).toISOString(), completed_at: null }, now)).toBe("overdue");
+    expect(taskState({ due_at: new Date(2026, 11, 21, 9).toISOString(), completed_at: null }, now)).toBe("today");
+    expect(taskState({ due_at: new Date(2026, 11, 21, 18).toISOString(), completed_at: null }, now)).toBe("today");
+    expect(taskState({ due_at: new Date(2026, 11, 25).toISOString(), completed_at: null }, now)).toBe("upcoming");
+    expect(taskState({ due_at: null, completed_at: now.toISOString() }, now)).toBe("done");
+  });
+});
+
+describe("needsFollowUp", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  it("flags contacts never contacted or quiet for 14+ days", () => {
+    expect(needsFollowUp(null, now)).toBe(true);
+    expect(needsFollowUp("2026-12-01T12:00:00Z", now)).toBe(true);
+    expect(needsFollowUp("2026-12-15T12:00:00Z", now)).toBe(false);
+  });
+});

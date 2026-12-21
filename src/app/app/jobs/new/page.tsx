@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Card, PageHeader } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import type { Company } from "@/lib/types";
+import { createJob } from "../../actions";
+import { JobFields } from "../../_components/fields";
+
+export const metadata: Metadata = { title: "Add a job" };
+
+export default async function NewJobPage() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("companies").select("id, name, kind").order("name");
+  const companies = (data ?? []) as Company[];
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        back={{ href: "/app/jobs", label: "Jobs" }}
+        title="Add a job"
+        description="Add the role once. On the next screen, add each vendor that submitted you to it."
+      />
+      <Card>
+        <ActionForm action={createJob} className="space-y-4" resetOnSuccess={false}>
+          <JobFields companies={companies} />
+          {companies.every((c) => c.kind === "vendor") ? (
+            <p className="text-xs text-slate-500">
+              Tip: add the end client under Vendors &amp; companies (type &quot;End client&quot;) to link it here.
+            </p>
+          ) : null}
+          <SubmitButton>Save job</SubmitButton>
+        </ActionForm>
+      </Card>
+    </div>
+  );
+}

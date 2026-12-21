@@ -1,0 +1,130 @@
+-- Row-level security and data-integrity tests. Run with: npm run test:db
+\set ON_ERROR_STOP on
+begin;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'a@example.com', '{"full_name":"Alice"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'b@example.com', '{"full_name":"Bob"}');
+
+-- profile trigger
+do $$ begin
+  assert (select full_name from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 'Alice', 'profile created on signup';
+end $$;
+
+-- ---- act as Alice
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+
+insert into public.companies (id, name, kind) values
+  ('10000000-0000-0000-0000-00000000000a', 'Vendor A', 'vendor'),
+  ('10000000-0000-0000-0000-0000000000aa', 'Vendor B', 'vendor'),
+  ('10000000-0000-0000-0000-000000000c1a', 'ABC Financial', 'client');
+insert into public.contacts (id, company_id, full_name) values
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', 'John Recruiter');
+insert into public.jobs (id, title, end_client_id) values
+  ('30000000-0000-0000-0000-00000000000a', 'Power BI Developer', '10000000-0000-0000-0000-000000000c1a');
+insert into public.submissions (job_id, vendor_id, recruiter_id, status, rate) values
+  ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'submitted', 65),
+  ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000aa', null, 'prospect', 62);
+insert into public.activities (kind, summary, contact_id) values ('call', 'Intro call', '20000000-0000-0000-0000-00000000000a');
+insert into public.tasks (title, job_id) values ('Follow up with John', '30000000-0000-0000-0000-00000000000a');
+
+do $$ begin
+  assert (select count(*) from public.submissions) = 2, 'alice sees her 2 submissions';
+  assert (select last_contacted_at from public.contacts where id = '20000000-0000-0000-0000-00000000000a') is not null, 'call log touches contact';
+end $$;
+
+-- same vendor cannot submit twice to the same job
+do $$ begin
+  begin
+    insert into public.submissions (job_id, vendor_id) values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a');
+    raise exception 'duplicate vendor submission was allowed';
+  exception when unique_violation then null;
+  end;
+end $$;
+
+-- users cannot change their own plan
+do $$ begin
+  begin
+    update public.profiles set plan = 'premium' where id = '00000000-0000-0000-0000-00000000000a';
+    raise exception 'plan self-upgrade was allowed';
+  exception when raise_exception then
+    if sqlerrm = 'plan self-upgrade was allowed' then raise; end if;
+  end;
+end $$;
+
+-- ---- act as Bob
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+
+do $$ begin
+  assert (select count(*) from public.companies) = 0, 'bob cannot see alice companies';
+  assert (select count(*) from public.contacts) = 0, 'bob cannot see alice contacts';
+  assert (select count(*) from public.jobs) = 0, 'bob cannot see alice jobs';
+  assert (select count(*) from public.submissions) = 0, 'bob cannot see alice submissions';
+  assert (select count(*) from public.tasks) = 0, 'bob cannot see alice tasks';
+  assert (select count(*) from public.activities) = 0, 'bob cannot see alice activities';
+  assert (select count(*) from public.profiles) = 1, 'bob sees only his own profile';
+end $$;
+
+-- Bob cannot update or delete Alice's rows (silently affects 0 rows)
+update public.companies set name = 'hacked' where id = '10000000-0000-0000-0000-00000000000a';
+delete from public.jobs where id = '30000000-0000-0000-0000-00000000000a';
+
+-- Bob cannot insert a row owned by Alice
+do $$ begin
+  begin
+    insert into public.companies (user_id, name) values ('00000000-0000-0000-0000-00000000000a', 'Spoof');
+    raise exception 'insert as another user was allowed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Bob cannot link his record to Alice's job, company or contact
+insert into public.companies (id, name) values ('10000000-0000-0000-0000-00000000000b', 'Bob Vendor');
+insert into public.jobs (id, title) values ('30000000-0000-0000-0000-00000000000b', 'Bob Job');
+do $$ begin
+  begin
+    insert into public.submissions (job_id) values ('30000000-0000-0000-0000-00000000000a');
+    raise exception 'cross-tenant job link was allowed';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into public.submissions (job_id, vendor_id) values ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000a');
+    raise exception 'cross-tenant vendor link was allowed';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into public.activities (summary, contact_id) values ('x', '20000000-0000-0000-0000-00000000000a');
+    raise exception 'cross-tenant contact link was allowed';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
+
+-- ---- anon sees nothing
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform count(*) from public.companies;
+    raise exception 'anon could read companies';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- ---- back to Alice: her data is intact
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+do $$ begin
+  assert (select name from public.companies where id = '10000000-0000-0000-0000-00000000000a') = 'Vendor A', 'alice company untouched';
+  assert (select count(*) from public.jobs) = 1, 'alice job not deleted by bob';
+end $$;
+
+-- deleting a job cascades its submissions
+delete from public.jobs where id = '30000000-0000-0000-0000-00000000000a';
+do $$ begin
+  assert (select count(*) from public.submissions) = 0, 'submissions cascade with job';
+end $$;
+
+rollback;
+\echo 'ALL RLS TESTS PASSED'

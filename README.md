@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CareerOS
 
-## Getting Started
+**Your career. Your contacts. Your opportunities. One system.**
 
-First, run the development server:
+CareerOS is a personal employment CRM for job seekers, starting with US IT consultants who work
+through staffing vendors. It tracks vendors, recruiters, end clients, jobs and the submissions that
+connect them, so you never lose track of who submitted you where.
+
+## What's in the MVP
+
+| Area | What it does |
+| --- | --- |
+| Accounts | Email + password sign-up with email confirmation (Supabase Auth), profile with target rate and work authorization |
+| Vendors & companies | Staffing vendors, end clients and direct employers |
+| Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
+| Jobs | One record per real role at one end client: location, work mode, employment type, duration |
+| Submissions | Many per job (Vendor A, Vendor B, direct). Rate, RTR status, next step. The same vendor can't submit you twice to one job |
+| Duplicate warning | Flags a job when more than one route has sent your profile to the client |
+| Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
+| Tasks | Follow-ups with due dates, linked to a company, contact or job |
+| Activity log | Notes, calls, email links and meetings against a contact, company or job |
+| Dashboard | Active submissions, conversion rates, tasks due this week, contacts to check in with |
+
+Not yet built (by design, see the roadmap below): Gmail/Outlook sync, calendar, AI features, billing.
+The app never claims an email was sent or a call placed; activities are logged by the user.
+
+## Stack
+
+Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth,
+row-level security) · Zod · Vitest · Vercel.
+
+## Security model
+
+- Every table has `user_id` and row-level security: a user can only select, insert, update or delete their own rows.
+- Child records reference parents through composite `(id, user_id)` foreign keys, so a user cannot attach their
+  record to someone else's company, contact or job even with a guessed id.
+- `anon` has no table access at all. Users cannot change their own `plan` (reserved for a future billing webhook).
+- Every server action re-checks the session with `supabase.auth.getUser()` and validates input with Zod.
+- `supabase/tests/rls_test.sql` proves the isolation rules; CI runs it on every push.
+
+## Run it locally
+
+1. Create a free project at [supabase.com](https://supabase.com) (or run `npx supabase start` with Docker).
+2. Apply the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`
+   (or paste `supabase/migrations/20261221000000_init.sql` into the SQL editor).
+3. `cp .env.example .env.local` and fill in the project URL and anon key (Project settings → API).
+4. `npm install && npm run dev`, then open http://localhost:3000.
+
+## Tests
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint && npm run typecheck && npm test   # app
+PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Postgres 15+
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy (Vercel + Supabase)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
+   `https://<your-domain>/auth/confirm` to the redirect URLs.
+2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
+   (the built-in sender is rate-limited).
+3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
+   `NEXT_PUBLIC_SITE_URL`. Deploy.
+4. Sign up with a real email, confirm, and walk through: add vendor → contact → job → two submissions → mark both
+   submitted (duplicate warning should appear) → log a call → add a task.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Roadmap
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **V1.1**: Gmail/Outlook sync (explicit consent), calendar integration, AI email summaries, smarter duplicate detection
+  (same client and title across separately entered jobs), Stripe billing for Pro.
+- **V2**: AI follow-up drafting, Chrome extension, job matching.
+- **V3**: Mobile app.

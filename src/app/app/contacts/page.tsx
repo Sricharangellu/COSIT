@@ -1,0 +1,108 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Badge, Details, EmptyState, PageHeader, formatDate } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { needsFollowUp } from "@/lib/domain";
+import type { Company, Contact } from "@/lib/types";
+import { createContact } from "../actions";
+import { ContactFields } from "../_components/fields";
+
+export const metadata: Metadata = { title: "Contacts" };
+
+type Row = Contact & { company: { id: string; name: string } | null };
+
+export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { supabase } = await requireUser();
+  const q = ((await searchParams).q ?? "").trim().slice(0, 100);
+  let query = supabase.from("contacts").select("*, company:companies(id, name)").order("full_name");
+  if (q) {
+    const safe = q.replace(/[%_\\,()"]/g, " ");
+    query = query.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%,title.ilike.%${safe}%`);
+  }
+  const [{ data }, companiesRes] = await Promise.all([
+    query,
+    supabase.from("companies").select("id, name, kind").order("name"),
+  ]);
+  const contacts = (data ?? []) as Row[];
+  const now = new Date();
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Contacts" description="Recruiters, account managers and hiring managers." />
+
+      <Details summary="Add a contact" open={contacts.length === 0 && !q}>
+        <ActionForm action={createContact} className="space-y-4">
+          <input type="hidden" name="$redirect" value="detail" />
+          <ContactFields companies={(companiesRes.data ?? []) as Company[]} />
+          <SubmitButton>Save contact</SubmitButton>
+        </ActionForm>
+      </Details>
+
+      <form className="max-w-xs">
+        <label htmlFor="contact-search" className="sr-only">Search contacts</label>
+        <input
+          id="contact-search"
+          name="q"
+          defaultValue={q}
+          placeholder="Search name, email or title"
+          className="block w-full rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
+        />
+      </form>
+
+      {contacts.length === 0 ? (
+        <EmptyState title={q ? "No matches" : "No contacts yet"}>
+          {q ? "Try a different search." : "Add the recruiters you work with."}
+        </EmptyState>
+      ) : (
+        <div className="overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 uppercase">
+              <tr>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Company</th>
+                <th className="hidden px-4 py-3 md:table-cell">Email</th>
+                <th className="hidden px-4 py-3 md:table-cell">Phone</th>
+                <th className="px-4 py-3">Last contact</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {contacts.map((c) => (
+                <tr key={c.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3">
+                    <Link href={`/app/contacts/${c.id}`} className="font-medium hover:text-indigo-700">
+                      {c.full_name}
+                    </Link>
+                    {c.title ? <p className="text-xs text-slate-500">{c.title}</p> : null}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">
+                    {c.company ? (
+                      <Link href={`/app/companies/${c.company.id}`} className="hover:text-indigo-700">
+                        {c.company.name}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
+                    {c.email ? <a href={`mailto:${c.email}`} className="hover:text-indigo-700">{c.email}</a> : "—"}
+                  </td>
+                  <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
+                    {c.phone ? <a href={`tel:${c.phone}`} className="hover:text-indigo-700">{c.phone}</a> : "—"}
+                  </td>
+                  <td className="px-4 py-3">
+                    {needsFollowUp(c.last_contacted_at, now) ? (
+                      <Badge tone="amber">{c.last_contacted_at ? formatDate(c.last_contacted_at) : "Never"}</Badge>
+                    ) : (
+                      <span className="text-slate-600">{formatDate(c.last_contacted_at)}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
