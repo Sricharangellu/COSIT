@@ -1,16 +1,36 @@
 import type { Metadata } from "next";
-import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Card, CardTitle, Field, Input, PageHeader, Select } from "@/components/ui";
+import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
+import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
 import { updateProfile } from "../actions";
+import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function SettingsPage() {
+const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
+  connected: { tone: "ok", text: "Gmail connected. Click Sync now to log emails with your contacts." },
+  cancelled: { tone: "error", text: "Gmail wasn't connected because the Google sign-in was cancelled." },
+  scope: { tone: "error", text: "Gmail wasn't connected. Tick the box that allows CareerOS to read your email, then try again." },
+  error: { tone: "error", text: "Gmail couldn't be connected. Please try again." },
+};
+
+type GmailConnection = { google_email: string; connected_at: string; last_synced_at: string | null; last_error: string | null };
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
   const { supabase, user } = await requireUser();
-  const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
+  const [{ data }, { data: gmail }, params] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).single<Profile>(),
+    supabase
+      .from("gmail_connections")
+      .select("google_email, connected_at, last_synced_at, last_error")
+      .eq("user_id", user.id)
+      .maybeSingle<GmailConnection>(),
+    searchParams,
+  ]);
   const profile = data;
+  const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
   return (
     <div className="space-y-6">
@@ -46,6 +66,48 @@ export default async function SettingsPage() {
           <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </Card>
+      {gmailConfigured() ? (
+        <Card>
+          <CardTitle>Gmail</CardTitle>
+          {notice ? (
+            <p role="status" className={notice.tone === "ok" ? "mb-3 text-sm text-green-700" : "mb-3 text-sm text-red-700"}>
+              {notice.text}
+            </p>
+          ) : null}
+          {gmail ? (
+            <div className="space-y-4 text-sm text-slate-700">
+              <p>
+                Connected as <strong>{gmail.google_email}</strong>. Last synced{" "}
+                {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true) : "never"}.
+              </p>
+              {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
+              <div className="flex flex-wrap items-start gap-3">
+                <ActionForm action={syncGmail} resetOnSuccess={false}>
+                  <SubmitButton pendingText="Syncing…">Sync now</SubmitButton>
+                </ActionForm>
+                <ConfirmButton
+                  action={disconnectGmail}
+                  fields={{}}
+                  label="Disconnect"
+                  pendingText="Disconnecting…"
+                  confirmText="Disconnect Gmail? Emails already logged stay in your activity history."
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3 text-sm text-slate-700">
+              <p>
+                Connect Gmail to log emails you exchange with your saved contacts automatically. CareerOS reads only the
+                sender, recipients, subject and date of those emails. It never sends, deletes or changes mail, and you can
+                disconnect at any time.
+              </p>
+              <a href="/auth/google/start" className={buttonClass.primary}>
+                Connect Gmail
+              </a>
+            </div>
+          )}
+        </Card>
+      ) : null}
       <Card>
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">

@@ -153,7 +153,7 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password").max(72),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean };
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

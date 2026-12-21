@@ -20,8 +20,9 @@ connect them, so you never lose track of who submitted you where.
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
 | Dashboard | Active submissions, conversion rates, tasks due this week, contacts to check in with |
+| Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted) |
 
-Not yet built (by design, see the roadmap below): Gmail/Outlook sync, calendar, AI features, billing.
+Not yet built (by design, see the roadmap below): Outlook sync, calendar, AI features, billing.
 The app never claims an email was sent or a call placed; activities are logged by the user.
 
 ## Stack
@@ -64,9 +65,19 @@ PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Post
 4. Sign up with a real email, confirm, and walk through: add vendor → contact → job → two submissions → mark both
    submitted (duplicate warning should appear) → log a call → add a task.
 
+## Gmail setup
+
+1. Google Cloud Console → enable the **Gmail API**.
+2. **OAuth consent screen**: External, app name CareerOS, privacy policy `https://<your-domain>/privacy`,
+   scopes `openid`, `email`, `gmail.readonly`. While the app is in *Testing*, add each tester's Gmail address
+   under Test users (max 100). Public launch needs Google verification of the restricted `gmail.readonly` scope.
+3. **Credentials → OAuth client ID (Web)**, redirect URI `https://<your-domain>/auth/google/callback`.
+4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GMAIL_TOKEN_KEY` (`openssl rand -base64 32`) in Vercel.
+   The Gmail card stays hidden until all three are set.
+
 ## Roadmap
 
-- **V1.1**: Gmail/Outlook sync (explicit consent), calendar integration, AI email summaries, smarter duplicate detection
+- **V1.1**: Outlook sync (explicit consent), calendar integration, AI email summaries, smarter duplicate detection
   (same client and title across separately entered jobs), Stripe billing for Pro.
 - **V2**: AI follow-up drafting, Chrome extension, job matching.
 - **V3**: Mobile app.

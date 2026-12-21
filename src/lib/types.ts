@@ -97,6 +97,7 @@ export type Activity = {
   contact_id: string | null;
   job_id: string | null;
   submission_id: string | null;
+  external_id?: string | null;
 };
 
 type Named = { id: string; name: string } | null;

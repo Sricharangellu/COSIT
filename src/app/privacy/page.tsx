@@ -12,7 +12,8 @@ export default function PrivacyPage() {
       <div className="mt-6 space-y-4 text-sm leading-6">
         <p>CareerOS stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes, plus your account email and profile.</p>
         <p>Your data is private to your account. Every record is protected by database row-level security so that no other user can read or change it.</p>
-        <p>We do not sell your data and we do not share it with recruiters, vendors or employers. We do not read your email or calendar; any future integration will ask for your explicit consent first.</p>
+        <p>We do not sell your data and we do not share it with recruiters, vendors or employers.</p>
+        <p><strong>Gmail (optional).</strong> If you choose Connect Gmail, you grant CareerOS read-only access to your Gmail through Google. We use it only to find emails exchanged with contacts you have saved, and we store only the sender, recipients, subject, date and a link to each such email as an activity in your account. We do not store message bodies or attachments, do not send, delete or change any email, do not use your Gmail data for advertising or to train AI models, and do not transfer it to anyone else. Your Google access token is stored encrypted. Disconnecting removes the token and revokes our access with Google; you can also revoke it at myaccount.google.com/permissions. CareerOS&apos;s use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
         <p>We use Supabase to store data and run sign-in, and Vercel to host the application. Both process data on our behalf.</p>
         <p>You can delete any record at any time. To delete your account and all its data, contact us and we will remove it within 30 days.</p>
       </div>

@@ -38,9 +38,9 @@ export function ActionForm({
           {state.error}
         </p>
       ) : null}
-      {state.ok && successMessage ? (
+      {state.ok && (state.message ?? successMessage) ? (
         <p role="status" className="mt-3 text-sm text-green-700">
-          {successMessage}
+          {state.message ?? successMessage}
         </p>
       ) : null}
     </form>
@@ -72,11 +72,13 @@ export function ConfirmButton({
   fields,
   label,
   confirmText,
+  pendingText = "Deleting…",
 }: {
   action: (formData: FormData) => Promise<void>;
   fields: Record<string, string>;
   label: string;
   confirmText: string;
+  pendingText?: string;
 }) {
   return (
     <form
@@ -88,7 +90,7 @@ export function ConfirmButton({
       {Object.entries(fields).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <SubmitButton variant="danger" pendingText="Deleting…">
+      <SubmitButton variant="danger" pendingText={pendingText}>
         {label}
       </SubmitButton>
     </form>

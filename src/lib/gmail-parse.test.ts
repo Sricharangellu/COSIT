@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { buildQuery, chunk, extractAddresses, messageToActivity, type ContactEmail } from "./gmail-parse";
+
+const jane: ContactEmail = { id: "c1", email: "jane@vendor.com", company_id: "co1", full_name: "Jane Doe" };
+const contacts = new Map([["jane@vendor.com", jane]]);
+const msg = (from: string, to: string, subject = "Java role at ABC") => ({
+  id: "m1",
+  threadId: "t1",
+  internalDate: "1766300000000",
+  payload: { headers: [
+    { name: "From", value: from },
+    { name: "To", value: to },
+    { name: "Subject", value: subject },
+  ] },
+});
+
+describe("extractAddresses", () => {
+  it("parses display names and lists, lower-cased and unique", () => {
+    expect(extractAddresses('"Jane Doe" <Jane@Vendor.com>, bob@x.io, jane@vendor.com')).toEqual(["jane@vendor.com", "bob@x.io"]);
+    expect(extractAddresses(undefined)).toEqual([]);
+  });
+});
+
+describe("buildQuery", () => {
+  it("matches from/to/cc and adds an after: bound", () => {
+    expect(buildQuery(["a@x.com", "b@y.com"], 1700000000.7)).toBe(
+      "{from:(a@x.com OR b@y.com) to:(a@x.com OR b@y.com) cc:(a@x.com OR b@y.com)} after:1700000000",
+    );
+  });
+  it("strips characters that could change the query", () => {
+    expect(buildQuery(["a@x.com) OR (b"])).not.toContain(") OR (");
+  });
+});
+
+describe("chunk", () => {
+  it("splits into groups", () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+  });
+});
+
+describe("messageToActivity", () => {
+  it("logs an incoming email against the sender contact", () => {
+    const a = messageToActivity(msg("Jane Doe <jane@vendor.com>", "me@gmail.com"), "me@gmail.com", contacts);
+    expect(a).toMatchObject({
+      kind: "email",
+      summary: "Email from Jane Doe: Java role at ABC",
+      contact_id: "c1",
+      company_id: "co1",
+      external_id: "gmail:m1",
+    });
+    expect(a?.link_url).toContain("#all/t1");
+  });
+  it("logs an outgoing email against the recipient contact", () => {
+    const a = messageToActivity(msg("Me <ME@gmail.com>", "jane@vendor.com", ""), "me@gmail.com", contacts);
+    expect(a?.summary).toBe("Email to Jane Doe: (no subject)");
+  });
+  it("ignores emails with no saved contact", () => {
+    expect(messageToActivity(msg("x@spam.com", "me@gmail.com"), "me@gmail.com", contacts)).toBeNull();
+  });
+});

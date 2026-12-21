@@ -126,5 +126,51 @@ do $$ begin
   assert (select count(*) from public.submissions) = 0, 'submissions cascade with job';
 end $$;
 
+-- ---- Gmail connection: private to its owner, synced emails de-duplicated
+insert into public.gmail_connections (user_id, google_email, refresh_token_enc)
+  values ('00000000-0000-0000-0000-00000000000a', 'alice@gmail.com', 'v1.x.y.z');
+insert into public.activities (user_id, kind, summary, external_id)
+  values ('00000000-0000-0000-0000-00000000000a', 'email', 'Email from Vendor', 'gmail:abc');
+do $$ begin
+  begin
+    insert into public.activities (user_id, kind, summary, external_id)
+      values ('00000000-0000-0000-0000-00000000000a', 'email', 'again', 'gmail:abc');
+    raise exception 'duplicate synced email was allowed';
+  exception when unique_violation then null;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+do $$ begin
+  assert (select count(*) from public.gmail_connections) = 0, 'bob cannot see alice gmail connection';
+  begin
+    insert into public.gmail_connections (user_id, google_email, refresh_token_enc)
+      values ('00000000-0000-0000-0000-00000000000a', 'evil@gmail.com', 'v1.a.b.c');
+    raise exception 'gmail connection for another user was allowed';
+  exception when insufficient_privilege or unique_violation then null;
+  end;
+end $$;
+update public.gmail_connections set google_email = 'evil@gmail.com';
+delete from public.gmail_connections;
+-- Bob may use the same Gmail message id; uniqueness is per user.
+insert into public.activities (user_id, kind, summary, external_id)
+  values ('00000000-0000-0000-0000-00000000000b', 'email', 'Bob email', 'gmail:abc');
+
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform count(*) from public.gmail_connections;
+    raise exception 'anon could read gmail connections';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+do $$ begin
+  assert (select google_email from public.gmail_connections
+          where user_id = '00000000-0000-0000-0000-00000000000a') = 'alice@gmail.com', 'alice gmail untouched by bob';
+end $$;
+
 rollback;
 \echo 'ALL RLS TESTS PASSED'
