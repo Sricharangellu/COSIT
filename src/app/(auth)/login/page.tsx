@@ -17,6 +17,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           That link is invalid or has expired. Log in, or sign up again to get a new one.
         </p>
       ) : null}
+      {error === "confirmed" ? (
+        <p role="status" className="mt-4 rounded-md bg-green-50 p-3 text-sm text-green-800">
+          Your email is confirmed. Log in to continue.
+        </p>
+      ) : null}
       <ActionForm action={signIn} className="mt-6 space-y-4" resetOnSuccess={false}>
         <Field label="Email" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required />

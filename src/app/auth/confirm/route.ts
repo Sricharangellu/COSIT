@@ -20,6 +20,11 @@ export async function GET(request: NextRequest) {
   const target = request.nextUrl.clone();
   target.search = "";
   target.pathname = ok ? "/app" : "/login";
-  if (!ok) target.searchParams.set("error", "link");
+  if (!ok) {
+    // A ?code= only arrives after Supabase has already verified the email. The exchange fails when the
+    // link is opened in a different browser than the one used to sign up (no PKCE verifier cookie),
+    // so the account is confirmed and the user just needs to log in.
+    target.searchParams.set("error", code && !searchParams.get("error") ? "confirmed" : "link");
+  }
   return NextResponse.redirect(target);
 }
