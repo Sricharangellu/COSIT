@@ -85,7 +85,10 @@ describe("contact suggestions", () => {
   it("flags automated senders", () => {
     expect(isAutomatedAddress("no-reply@linkedin.com")).toBe(true);
     expect(isAutomatedAddress("notifications@github.com")).toBe(true);
+    expect(isAutomatedAddress("drive-shares-dm-noreply@google.com")).toBe(true);
+    expect(isAutomatedAddress("security@account.meta.com")).toBe(true);
     expect(isAutomatedAddress("jane@acme.com")).toBe(false);
+    expect(isAutomatedAddress("raj.k@mail-tek.com")).toBe(false);
   });
 
   it("ranks real correspondents, skipping self, saved contacts, bulk and automated mail", () => {

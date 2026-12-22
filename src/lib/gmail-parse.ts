@@ -96,9 +96,15 @@ const FREE_MAIL = new Set([
   "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "zoho.com", "gmx.com", "yandex.com", "mail.com",
 ]);
 
+const AUTOMATED_ANYWHERE = /(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|bounce)/;
+const AUTOMATED_ROLE =
+  /^(security|account|accounts|verify|verification|billing|receipts?|orders?|shipping|support|help|info|hello|team|admin|service|services|feedback|press|privacy|legal|payments?|statements?|reminders?|community|events?|webinars?)([._+-]|$)/;
+const AUTOMATED_SUBDOMAIN = /^(account|accounts|mail|email|e|em|news|notify|notifications?|alerts?|bounce|mailer|marketing|info|updates?|reply|txn|send)\./;
+
 export function isAutomatedAddress(email: string): boolean {
   const [local = "", domain = ""] = email.split("@");
-  if (AUTOMATED_LOCAL.test(local)) return true;
+  if (AUTOMATED_LOCAL.test(local) || AUTOMATED_ANYWHERE.test(local) || AUTOMATED_ROLE.test(local)) return true;
+  if (AUTOMATED_SUBDOMAIN.test(domain) && domain.split(".").length > 2) return true;
   return /(^|\.)(bounce|mailer|email|e|em|mail|news|notifications?)\.[^.]+\.[a-z]+$/.test(domain) && local.length > 20;
 }
 
