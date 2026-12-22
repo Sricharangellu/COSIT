@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
-import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import {
-  CLOSED_STATUSES,
   PIPELINE_COLUMNS,
   SUBMISSION_STATUSES,
   SUBMISSION_STATUS_LABEL,
@@ -15,30 +14,24 @@ import { setSubmissionStatus } from "../actions";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+// The board shows active submissions only. Rejected and withdrawn ones stay on their job page.
+export default async function PipelinePage() {
   const { supabase } = await requireUser();
-  const showClosed = (await searchParams).closed === "1";
   const { data } = await supabase
     .from("submissions")
     .select("*, job:jobs(id, title, location, employment_type, end_client:companies(id, name)), vendor:companies(id, name), recruiter:contacts(id, full_name)")
     .order("updated_at", { ascending: false });
-  const submissions = (data ?? []) as SubmissionWithRefs[];
-  const columns = showClosed ? [...PIPELINE_COLUMNS, ...CLOSED_STATUSES] : PIPELINE_COLUMNS;
-  const closedCount = submissions.filter((s) => CLOSED_STATUSES.includes(s.status)).length;
+  const submissions = ((data ?? []) as SubmissionWithRefs[]).filter((s) => PIPELINE_COLUMNS.includes(s.status));
+  const columns = PIPELINE_COLUMNS;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Pipeline"
-        description="Every submission, from prospect to accepted offer."
-        action={
-          <Link href={showClosed ? "/app/pipeline" : "/app/pipeline?closed=1"} className={buttonClass.secondary}>
-            {showClosed ? "Hide closed" : `Show rejected & withdrawn (${closedCount})`}
-          </Link>
-        }
+        description="Active submissions, from prospect to accepted offer."
       />
       {submissions.length === 0 ? (
-        <EmptyState title="No submissions yet">
+        <EmptyState title="No active submissions">
           <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add a job</Link>, then add the vendors that submitted you.
         </EmptyState>
       ) : (
