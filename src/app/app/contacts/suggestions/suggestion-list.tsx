@@ -37,7 +37,12 @@ export function SuggestionList() {
     );
   }
   if (result.suggestions.length === 0) {
-    return <EmptyState title="You're all caught up">Everyone you&apos;ve emailed recently is already a contact.</EmptyState>;
+    return (
+      <EmptyState title="No one to suggest">
+        No real people found in the last 90 days of this Gmail who aren&apos;t already contacts. Newsletters and
+        automated senders are skipped.
+      </EmptyState>
+    );
   }
   return (
     <ul className="space-y-3">
