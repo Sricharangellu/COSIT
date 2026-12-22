@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Details, EmptyState, PageHeader, formatDate } from "@/components/ui";
+import { Badge, Details, EmptyState, PageHeader, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { needsFollowUp } from "@/lib/domain";
 import type { Company, Contact } from "@/lib/types";
@@ -29,7 +29,15 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Contacts" description="Recruiters, account managers and hiring managers." />
+      <PageHeader
+        title="Contacts"
+        description="Recruiters, account managers and hiring managers."
+        action={
+          <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
+            Suggested from Gmail
+          </Link>
+        }
+      />
 
       <Details summary="Add a contact" open={contacts.length === 0 && !q}>
         <ActionForm action={createContact} className="space-y-4">
@@ -52,7 +60,17 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
 
       {contacts.length === 0 ? (
         <EmptyState title={q ? "No matches" : "No contacts yet"}>
-          {q ? "Try a different search." : "Add the recruiters you work with."}
+          {q ? (
+            "Try a different search."
+          ) : (
+            <>
+              Add the recruiters you work with, or{" "}
+              <Link href="/app/contacts/suggestions" className="text-indigo-600 hover:underline">
+                pick them from your Gmail
+              </Link>
+              .
+            </>
+          )}
         </EmptyState>
       ) : (
         <div className="overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200">

@@ -162,6 +162,6 @@ export type GmailMessageMeta = {
 
 export async function getMessageMeta(accessToken: string, id: string): Promise<GmailMessageMeta> {
   const params = new URLSearchParams({ format: "metadata" });
-  for (const h of ["From", "To", "Cc", "Subject", "Date"]) params.append("metadataHeaders", h);
+  for (const h of ["From", "To", "Cc", "Subject", "Date", "List-Unsubscribe"]) params.append("metadataHeaders", h);
   return gmail<GmailMessageMeta>(accessToken, `messages/${encodeURIComponent(id)}`, params);
 }

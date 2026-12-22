@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, buttonClass, formatDate } from "@/components/ui";
@@ -10,7 +11,7 @@ import { disconnectGmail, syncGmail } from "../gmail-actions";
 export const metadata: Metadata = { title: "Profile" };
 
 const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
-  connected: { tone: "ok", text: "Gmail connected. Click Sync now to log emails with your contacts." },
+  connected: { tone: "ok", text: "Gmail connected. Add the people you email from Contacts → Suggested from Gmail." },
   cancelled: { tone: "error", text: "Gmail wasn't connected because the Google sign-in was cancelled." },
   scope: { tone: "error", text: "Gmail wasn't connected. Tick the box that allows CareerOS to read your email, then try again." },
   error: { tone: "error", text: "Gmail couldn't be connected. Please try again." },
@@ -82,6 +83,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
               <div className="flex flex-wrap items-start gap-3">
+                <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
+                  Suggested contacts
+                </Link>
                 <ActionForm action={syncGmail} resetOnSuccess={false}>
                   <SubmitButton pendingText="Syncing…">Sync now</SubmitButton>
                 </ActionForm>
