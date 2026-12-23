@@ -49,7 +49,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 
 | File | Covers | Access check |
 | --- | --- | --- |
-| `src/app/(auth)/actions.ts` | Sign up and log in | none: signed out |
+| `src/app/(auth)/actions.ts` | Sign up, log in and reset a password | none: signed out. A new password needs the session from the emailed link |
 | `src/app/app/actions.ts` | Personal companies, contacts, jobs, submissions, tasks, activities, profile | `requireUser()` |
 | `src/app/app/gmail-actions.ts` | Gmail sync, suggestions, disconnect | `requireUser()` |
 | `src/app/workspace-actions.ts` | Workspaces, invitations, members | `requireUser()`, then database functions |
@@ -97,8 +97,8 @@ A fresh database is not the live one. When live has something the migrations do 
 
 ## Deployment
 
-1. Allow `https://<your-domain>/auth/confirm**` as a redirect address in Supabase, or invited people lose their invitation when they
-   confirm their email.
+1. Allow `https://<your-domain>/auth/confirm**` and `https://<your-domain>/reset-password` as redirect addresses in Supabase, or
+   invited people lose their invitation when they confirm their email and reset links lead to the home page.
 2. Merge to `main` through a pull request with green CI. Vercel builds a preview for each pull request and deploys `main`.
 3. Apply database changes **before** the code that needs them, with the owner's approval. Take a backup first.
 4. SQL run by hand, including `supabase/release/apply.sql`, does not update Supabase's migration history. Afterwards, compare the

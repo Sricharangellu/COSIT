@@ -12,7 +12,7 @@ Requirements, design, status and decisions are in [`docs/`](docs/PROJECT_STATUS.
 
 | Area | What it does |
 | --- | --- |
-| Accounts | Email + password sign-up with email confirmation (Supabase Auth), profile with target rate and work authorization |
+| Accounts | Email + password sign-up with email confirmation and password reset (Supabase Auth), profile with target rate and work authorization |
 | Vendors & companies | Staffing vendors, end clients and direct employers |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration |
@@ -124,7 +124,8 @@ npm run build:test && npm run test:e2e           # in a browser; needs the same 
 ## Deploy (Vercel + Supabase)
 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
-   `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` lets invitation links survive confirmation).
+   `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` lets invitation links survive confirmation) and
+   `https://<your-domain>/reset-password` for password resets.
 2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
    (the built-in sender is rate-limited).
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and

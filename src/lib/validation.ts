@@ -153,6 +153,20 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password").max(72),
 });
 
+export const forgotPasswordSchema = signInSchema.pick({ email: true });
+
+export const resetPasswordSchema = z
+  .object({
+    password: signUpSchema.shape.password,
+    confirm_password: z.string(),
+    access_token: z.string().min(1).max(8192),
+    refresh_token: z.string().min(1).max(1024),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
+
 const workspaceName = reqText(120, "Name");
 
 export const workspaceSchema = z.object({
@@ -165,7 +179,7 @@ export const inviteSchema = z.object({
   role: z.string().min(1, "Choose a role"),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; duplicateId?: string; link?: string; similar?: { id: string; label: string }[]; skipped?: string[] };
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; duplicateId?: string; linkExpired?: boolean; link?: string; similar?: { id: string; label: string }[]; skipped?: string[] };
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

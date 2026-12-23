@@ -36,6 +36,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Log in
         </SubmitButton>
       </ActionForm>
+      <p className="mt-4 text-center text-sm">
+        <Link href="/forgot-password" className="font-medium text-indigo-600 hover:text-indigo-500">
+          Forgot password?
+        </Link>
+      </p>
       <p className="mt-6 text-center text-sm text-slate-600">
         New to COSIT?{" "}
         <Link href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} className="font-medium text-indigo-600 hover:text-indigo-500">
