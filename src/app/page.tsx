@@ -64,9 +64,11 @@ const plans = [
 ];
 
 export default async function Home() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = typeof data?.claims.email === "string" ? data.claims.email : null;
+  // Deployments without Supabase settings (e.g. previews) still show the public page.
+  const claims = process.env.NEXT_PUBLIC_SUPABASE_URL
+    ? (await (await createClient()).auth.getClaims()).data?.claims
+    : undefined;
+  const email = typeof claims?.email === "string" ? claims.email : null;
 
   return (
     <div className="bg-white">
