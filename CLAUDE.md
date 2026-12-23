@@ -72,7 +72,7 @@ access and validate with Zod (the Google callback is the one route handler that 
 - **Writes:** Server Actions: access check → `parseForm(schema, formData)` → query or `rpc` → map the error by SQLSTATE →
   `revalidatePath`. Forms use `src/components/action-form.tsx` and a `FormState`. Workspace actions build on `open()` and
   `changer()` in `src/app/w/[id]/_crm/action-helpers.ts`.
-- **Route handlers** exist only under `src/app/auth/*`.
+- **Route handlers** are for sign-in (`src/app/auth/*`) and downloads (`src/app/app/contacts/export`). Downloads call `requireUser()` too.
 
 ## Code conventions
 

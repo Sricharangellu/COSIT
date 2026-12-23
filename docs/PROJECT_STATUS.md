@@ -47,7 +47,7 @@ The release goes out without these. #9 stays open as the backlog for them, but n
 | --- | --- |
 | Bulk complete and delete for tasks, bulk delete for contacts | No |
 | Drag and drop on the pipeline | No. The dropdown moves a submission |
-| Contact export to CSV | No. **First feature after the release** |
+| Contact export to CSV | No. Built separately on `feat/contact-export`, for after the release |
 | Contact import on the personal pages | Only through the personal workspace, `/w/<id>/contacts/import` |
 | One contact per email | Rejected: the app warns instead |
 
