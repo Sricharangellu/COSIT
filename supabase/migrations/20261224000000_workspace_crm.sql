@@ -122,13 +122,9 @@ end $$;
 
 drop index public.companies_user_name_kind_uniq;
 create unique index companies_workspace_name_kind_uniq on public.companies (workspace_id, kind, lower(name));
--- Pull request 9 adds a rule of one contact per email and person. If it is in place, make it per workspace.
-do $$ begin
-  if to_regclass('public.contacts_user_email_uniq') is not null then
-    drop index public.contacts_user_email_uniq;
-    create unique index contacts_workspace_email_uniq on public.contacts (workspace_id, lower(email)) where email is not null;
-  end if;
-end $$;
+-- Pull request 9's rule of one contact per email was applied to the live database by hand. The app now warns about
+-- duplicates and lets people save anyway, so remove the rule where it exists.
+drop index if exists public.contacts_user_email_uniq;
 create index contacts_workspace_idx on public.contacts (workspace_id, full_name);
 create index contacts_workspace_email_idx on public.contacts (workspace_id, lower(email));
 create index jobs_workspace_idx on public.jobs (workspace_id, status, created_at desc);
