@@ -6,6 +6,8 @@ COSIT is a personal employment CRM for job seekers, starting with US IT consulta
 through staffing vendors. It tracks vendors, recruiters, end clients, jobs and the submissions that
 connect them, so you never lose track of who submitted you where.
 
+Requirements, design, status and decisions are in [`docs/`](docs/PROJECT_STATUS.md).
+
 ## What's in the MVP
 
 | Area | What it does |
@@ -106,7 +108,7 @@ owner, admin and finance roles. Recruiters and members see none of it. Finance s
 ## Run it locally
 
 1. Create a free project at [supabase.com](https://supabase.com) (or run `npx supabase start` with Docker).
-2. Apply the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`
+2. Apply the schema to your new, empty project: `npx supabase link --project-ref <ref>` then `npx supabase db push --remote`
    (or paste each file in `supabase/migrations/` into the SQL editor, in order).
 3. `cp .env.example .env.local` and fill in the project URL and anon key (Project settings → API).
 4. `npm install && npm run dev`, then open http://localhost:3000.
