@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companySchema, contactSchema, jobSchema, parseForm, submissionSchema, taskSchema } from "./validation";
+import { companySchema, contactSchema, jobSchema, parseForm, submissionSchema, taskSchema, resetPasswordSchema } from "./validation";
 
 const fd = (obj: Record<string, string>) => {
   const f = new FormData();
@@ -70,5 +70,14 @@ describe("taskSchema", () => {
     const r = parseForm(taskSchema, fd({ title: "Call John", due_at: "2026-12-22T10:30" }));
     expect(r.data?.due_at).toMatch(/^2026-12-22T/);
     expect(parseForm(taskSchema, fd({ title: "Call John", due_at: "tomorrow-ish" })).error).toBeDefined();
+  });
+});
+
+describe("resetPasswordSchema", () => {
+  it("requires 8+ characters and a matching confirmation", () => {
+    const ok = { password: "long-enough-1", confirm_password: "long-enough-1" };
+    expect(parseForm(resetPasswordSchema, fd(ok)).data).toBeDefined();
+    expect(parseForm(resetPasswordSchema, fd({ password: "short", confirm_password: "short" })).error).toBeDefined();
+    expect(parseForm(resetPasswordSchema, fd({ ...ok, confirm_password: "different-1" })).error?.error).toMatch(/match/);
   });
 });

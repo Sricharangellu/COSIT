@@ -153,6 +153,20 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password").max(72),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email address").max(254),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: signUpSchema.shape.password,
+    confirm_password: z.string(),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
+
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
 
 /**

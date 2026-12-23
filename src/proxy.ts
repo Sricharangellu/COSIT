@@ -22,15 +22,17 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
+  // getClaims() verifies the token and refreshes an expired session.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims);
   const path = request.nextUrl.pathname;
-  if (!data.user && path.startsWith("/app")) {
+  if (!signedIn && path.startsWith("/app")) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";
     return NextResponse.redirect(login);
   }
-  if (data.user && (path === "/login" || path === "/signup")) {
+  if (signedIn && (path === "/login" || path === "/signup")) {
     const app = request.nextUrl.clone();
     app.pathname = "/app";
     app.search = "";
@@ -40,5 +42,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup"],
+  matcher: ["/", "/app/:path*", "/login", "/signup"],
 };
