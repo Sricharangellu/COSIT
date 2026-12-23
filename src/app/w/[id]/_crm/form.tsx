@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { buttonClass } from "@/components/ui";
 import type { FormState } from "@/lib/validation";
 
@@ -34,21 +34,36 @@ export function CrmForm({
   label?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const [edited, setEdited] = useState<FormState | null>(null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state.ok && reset) ref.current?.reset();
   }, [state, reset]);
+  // The last error is stale once another save is running or the user edits.
+  const stale = pending || edited === state;
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     // React clears a form after its action has run, even when saving failed. Sending the data ourselves avoids that.
     e.preventDefault();
     if (pending || (confirmText && !window.confirm(confirmText))) return;
     const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+    setEdited(null);
     startTransition(() => formAction(data));
   };
 
   return (
-    <form ref={ref} action={formAction} onSubmit={onSubmit} className={className} noValidate>
+    <form
+      ref={ref}
+      action={formAction}
+      onSubmit={onSubmit}
+      onChange={() => setEdited(state)}
+      // Enter on a dropdown would otherwise save the form before the rest is filled in.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLSelectElement) e.preventDefault();
+      }}
+      className={className}
+      noValidate
+    >
       <input type="hidden" name="$workspace" value={workspace} />
       {children}
       {/* First, so that the Enter key never means "save as a new contact". */}
@@ -59,7 +74,7 @@ export function CrmForm({
       >
         {pending ? pendingText : submit}
       </button>
-      {state.error ? (
+      {!stale && state.error ? (
         <div role="alert" className="text-sm text-red-700">
           <p>{state.error}</p>
           {state.similar ? (
