@@ -1,4 +1,4 @@
-# CareerOS
+# COSIT
 
 **Your career. Your contacts. Your opportunities. One system.**
 
