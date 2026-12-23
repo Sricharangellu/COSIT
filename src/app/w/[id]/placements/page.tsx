@@ -17,7 +17,7 @@ const COLUMNS =
   "*, submission:submissions!inner(id, job:jobs!inner(title, client:companies(name))), candidate:candidates!inner(id, approved_at, missing_checks, contact:contacts!inner(full_name))";
 
 export default async function PlacementsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { supabase, ctx } = await recruitingPage((await params).id);
+  const { supabase, ctx, can } = await recruitingPage((await params).id);
   const rows = () => supabase.from("placements").select(COLUMNS).eq("workspace_id", ctx.ws);
   const [active, closed] = await Promise.all([
     rows().eq("status", "active").order("start_date", { ascending: false }).limit(300).returns<Row[]>(),
@@ -48,6 +48,11 @@ export default async function PlacementsPage({ params }: { params: Promise<{ id:
                   {p.candidate.missing_checks.length ? (
                     <Link href={`/w/${ctx.ws}/candidates/${p.candidate.id}`}>
                       <Badge tone="red">Renew: {p.candidate.missing_checks.join(", ")}</Badge>
+                    </Link>
+                  ) : null}
+                  {can("finance.read") ? (
+                    <Link href={`/w/${ctx.ws}/finance/placements/${p.id}`} className="text-indigo-700">
+                      Rates and hours<span className="sr-only"> of {p.candidate.contact.full_name}</span>
                     </Link>
                   ) : null}
                 </div>

@@ -77,10 +77,31 @@ roles. Personal workspaces keep the job search under `/app`.
   - a placement needs an accepted offer and checks that are still valid on that day.
 - What was sent, offered or placed cannot be deleted or rewritten. Decisions are in the audit log.
 - An application is a submission in the Prospect stage: linked to the job, not sent yet.
-- Not built yet: bill rates, timesheets, invoices, commissions and splits, resume and document files, and candidate or
-  employer logins.
+- Not built yet: resume and document files, and candidate or employer logins.
 - Rollback: the migration adds to what exists, and the app version before it keeps working. To remove it, restore a backup
   from before it ran.
+
+## Finance
+
+Organizations have rates, hours, one-time fees, invoices, payments, commissions, expenses and revenue splits, for the
+owner, admin and finance roles. Recruiters and members see none of it. Finance sees who is placed where, but no candidate records.
+
+- The rules and every calculation are in the database (`supabase/migrations/20261226000000_finance.sql`). The app can only
+  read these tables; each change goes through a function that checks the role and writes the audit log.
+- Amounts are whole cents and percentages are hundredths of a percent. Each amount is rounded once, half up.
+- Rates belong to a placement and have a first day. Approving hours fixes their amounts, so new rates never change the past.
+- Nothing is edited or deleted after approval. A mistake is cancelled with a reason and entered again; a wrong payment is a refund.
+- Hours are on one invoice at most. An invoice cannot be paid beyond its total, or cancelled while it has payments.
+- A commission is a percentage of bill minus pay, and is due once the client has paid the whole invoice.
+- A split agreement has any parties and shares that add up to 100%, for one placement or all. It shares revenue or margin
+  (billed minus pay, burden, vendor fee and commission), counted when invoiced or when collected. The same money is
+  never shared twice under one agreement, and only one agreement can cover it.
+- The app records money. It does not move any, run payroll, or work out taxes. Overtime is what someone enters: the app
+  does not decide when it is owed. Ask an accountant or attorney about overtime, tax and worker classification.
+- Not built yet: sales tax on invoices, sending invoices by email, currencies other than USD, and splits of net profit or
+  fixed amounts.
+- Rollback: the migration only adds to what exists, except that a placement with entered hours can no longer be
+  cancelled or end before them. The app version before it keeps working. To remove it, restore a backup from before it ran.
 
 ## Run it locally
 

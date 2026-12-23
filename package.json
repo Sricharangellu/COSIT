@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:db": "bash scripts/test-db.sh",
     "build:test": "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54999 NEXT_PUBLIC_SUPABASE_ANON_KEY=test NEXT_PUBLIC_SITE_URL=http://localhost:3111 next build",
-    "test:e2e": "node tests/e2e/workspaces.mjs && node tests/e2e/crm.mjs && node tests/e2e/recruiting.mjs"
+    "test:e2e": "node tests/e2e/workspaces.mjs && node tests/e2e/crm.mjs && node tests/e2e/recruiting.mjs && node tests/e2e/finance.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

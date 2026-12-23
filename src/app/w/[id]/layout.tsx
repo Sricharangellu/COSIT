@@ -24,15 +24,16 @@ export default async function WorkspaceLayout({ children, params }: { children: 
           { href: `${base}/placements`, label: "Placements" },
         ]
       : []),
+    ...(workspace.type === "organization" && can("finance.read") ? [{ href: `${base}/finance`, label: "Finance" }] : []),
     { href: `${base}/tasks`, label: "Tasks" },
     ...(workspace.type === "organization" ? [{ href: `${base}/team`, label: "Team" }] : []),
     { href: `${base}/settings`, label: "Settings" },
     { href: "/app", label: "My job search" },
   ];
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr] print:block">
       <TimeZoneSync current={timeZone} />
-      <aside className="border-b border-slate-200 bg-white px-3 py-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
+      <aside className="border-b border-slate-200 bg-white px-3 py-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0 print:hidden">
         <div className="mb-4 px-2">
           <Link href={base}>
             <Logo />

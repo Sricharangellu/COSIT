@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { CompanyKind } from "@/lib/domain";
 import { getTimeZone } from "@/lib/request-timezone";
 import { localToIso } from "@/lib/timezone";
-import type { FormState } from "@/lib/validation";
+import { parseForm, type FormState } from "@/lib/validation";
 import { requireWorkspace } from "@/lib/workspace";
 
 // The workspace id comes from the browser. requireWorkspace checks membership, and the database checks the role again
@@ -59,4 +59,28 @@ export async function companyId({ supabase, ws, created }: Ctx, name: string | n
     if (again.data?.[0]) return { id: again.data[0].id };
   }
   return added.error ? { error: failure(added.error) } : { id: added.data.id };
+}
+
+type Result = { error: { code?: string; message: string } | null; data?: unknown };
+
+/** For the actions of one area: checks access and input, saves, and reports. `write` may return a form state itself, for example to ask something. */
+export function changer(permission: string) {
+  return async function change<S extends z.ZodType>(
+    schema: S,
+    formData: FormData,
+    write: (ctx: Ctx, data: z.output<S>) => PromiseLike<Result | FormState>,
+    message: string,
+  ): Promise<FormState> {
+    const ctx = await open(formData, permission);
+    if (ctx.denied) return NO_ACCESS;
+    const parsed = parseForm(schema, formData);
+    if (parsed.error) return parsed.error;
+    const result = await write(ctx, parsed.data);
+    if (typeof result.error === "string") return result as FormState;
+    if (result.error) return failure(result.error as NonNullable<Result["error"]>);
+    // An update that changed no row: the record is gone.
+    if ("data" in result && Array.isArray(result.data) && !result.data.length) return GONE;
+    ctx.refresh();
+    return { ok: true, message };
+  }
 }

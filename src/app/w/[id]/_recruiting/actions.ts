@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import type { z } from "zod";
 import { contactSchema } from "@/lib/crm";
 import { SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import {
@@ -20,32 +19,13 @@ import {
   termsSchema,
 } from "@/lib/recruiting";
 import { parseForm, type FormState } from "@/lib/validation";
-import { GONE, NO_ACCESS, companyId, failure, open, uuid, withTimes, type Ctx } from "../_crm/action-helpers";
+import { GONE, NO_ACCESS, changer, companyId, failure, open, uuid, withTimes } from "../_crm/action-helpers";
 
 // The rules (which checks are needed before approving, sending or placing someone) are enforced by the database, so
 // these actions only pass on what was typed and show the database's answer.
 
-type Result = { error: { code?: string; message: string } | null; data?: unknown };
 
-/** Checks access and input, saves, and reports. `save` may return a form state itself, for example to ask something. */
-async function change<S extends z.ZodType>(
-  schema: S,
-  formData: FormData,
-  save: (ctx: Ctx, data: z.output<S>) => PromiseLike<Result | FormState>,
-  message: string,
-): Promise<FormState> {
-  const ctx = await open(formData, "recruiting.write");
-  if (ctx.denied) return NO_ACCESS;
-  const parsed = parseForm(schema, formData);
-  if (parsed.error) return parsed.error;
-  const result = await save(ctx, parsed.data);
-  if (typeof result.error === "string") return result as FormState;
-  if (result.error) return failure(result.error as NonNullable<Result["error"]>);
-  // An update that changed no row: the record is gone.
-  if ("data" in result && Array.isArray(result.data) && !result.data.length) return GONE;
-  ctx.refresh();
-  return { ok: true, message };
-}
+const change = changer("recruiting.write");
 
 // ---- candidates ---------------------------------------------------------------------------------------------------
 export async function createCandidate(_: FormState, formData: FormData): Promise<FormState> {

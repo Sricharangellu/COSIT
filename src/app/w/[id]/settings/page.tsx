@@ -3,6 +3,7 @@ import { renameWorkspace } from "@/app/workspace-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, CardTitle, Field, Input, PageHeader, formatDate } from "@/components/ui";
 import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import { invoiceNo } from "@/lib/finance";
 import { CHECKS } from "@/lib/recruiting";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -36,6 +37,22 @@ const describe: Record<string, (d: Record<string, string>) => string> = {
   "offer.accepted": (d) => `marked the offer to ${d.name} for ${d.job} as accepted`,
   "offer.declined": (d) => `marked the offer to ${d.name} for ${d.job} as declined`,
   "offer.withdrawn": (d) => `marked the offer to ${d.name} for ${d.job} as withdrawn`,
+  "finance.rates_set": (d) => `set the rates of ${d.name}, ${d.job} from ${d.from}: bill ${d.bill}, pay ${d.pay}`,
+  "finance.entry_approved": (d) => `approved ${d.amount} for ${d.name}, ${d.job} until ${d.until}`,
+  "finance.entry_cancelled": (d) => `cancelled hours or a fee of ${d.name}, ${d.job} until ${d.until}: ${d.reason}`,
+  "finance.invoice_created": (d) => `created invoice ${invoiceNo(Number(d.number))} to ${d.company} for ${d.amount}`,
+  "finance.invoice_cancelled": (d) => `cancelled invoice ${invoiceNo(Number(d.number))}: ${d.reason}`,
+  "finance.payment": (d) => `recorded a payment of ${d.amount} on ${invoiceNo(Number(d.number))}`,
+  "finance.refund": (d) => `recorded a refund of ${d.amount} on ${invoiceNo(Number(d.number))}`,
+  "finance.commission_paid": (d) => `marked the commission of ${d.amount} for ${d.name}, ${d.job} as paid`,
+  "finance.commission_reopened": (d) => `marked the commission of ${d.amount} for ${d.name}, ${d.job} as not paid`,
+  "finance.expense_added": (d) => `added an expense of ${d.amount} (${d.category})`,
+  "finance.expense_cancelled": (d) => `cancelled an expense of ${d.amount} (${d.category}): ${d.reason}`,
+  "finance.split_approve": (d) => `approved the split agreement ${d.name}`,
+  "finance.split_discard": (d) => `discarded the split agreement ${d.name}`,
+  "finance.split_end": (d) => `ended the split agreement ${d.name}`,
+  "finance.allocation_approved": (d) => `approved sharing ${d.amount} under ${d.name}`,
+  "finance.allocation_cancelled": (d) => `cancelled sharing ${d.amount} under ${d.name}: ${d.reason}`,
   "placement.created": (d) => `placed ${d.name} in ${d.job}, starting ${d.start}`,
   "placement.ended": (d) => `ended the placement of ${d.name} in ${d.job}: ${d.reason}`,
   "placement.cancelled": (d) => `cancelled the placement of ${d.name} in ${d.job}: ${d.reason}`,
