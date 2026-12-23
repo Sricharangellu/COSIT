@@ -38,25 +38,62 @@ export async function startFakeSupabase(port, database) {
   }
 
   const passwords = new Map();
+  const ended = new Set(); // sessions that were logged out everywhere
+  const sessionsOf = new Map();
+  const resetLinks = new Map();
+  const emails = []; // password reset links, oldest first
   const sign = (data) => createHmac("sha256", secret).update(data).digest("base64url");
   const userOf = (u) => ({ id: u.id, email: u.email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
   const session = (u) => {
     const exp = Math.floor(Date.now() / 1000) + 3600;
-    const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: u.id, email: u.email, exp, role: "authenticated" }))}`;
+    const session_id = randomUUID();
+    sessionsOf.set(u.id, [...(sessionsOf.get(u.id) ?? []), session_id]);
+    const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: u.id, email: u.email, exp, session_id, role: "authenticated" }))}`;
     return { access_token: `${body}.${sign(body)}`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: randomUUID(), user: userOf(u) };
   };
   const caller = (req) => {
     const [head, payload, signature] = (req.headers.authorization ?? "").replace("Bearer ", "").split(".");
-    return signature && signature === sign(`${head}.${payload}`) ? JSON.parse(Buffer.from(payload, "base64url").toString()) : null;
+    if (!signature || signature !== sign(`${head}.${payload}`)) return null;
+    const who = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return ended.has(who.session_id) ? null : who;
   };
 
-  async function auth(path, who, body) {
+  /** Opening an emailed link uses it up and redirects, with the session after the #. */
+  async function openLink(url) {
+    const link = resetLinks.get(url.searchParams.get("token"));
+    resetLinks.delete(url.searchParams.get("token"));
+    const target = new URL(url.searchParams.get("redirect_to"));
+    if (!link || link.expired) target.hash = "error=access_denied&error_code=otp_expired";
+    // A link asked for with PKCE brings a code that only the asking browser can use. The app should not ask for one.
+    else if (link.pkce) target.searchParams.set("code", randomUUID());
+    else {
+      const { access_token, refresh_token } = session(link.user);
+      target.hash = String(new URLSearchParams({ access_token, refresh_token, token_type: "bearer", type: "recovery" }));
+    }
+    return target.href;
+  }
+
+  async function auth(path, who, body, method, query) {
     if (path === "user") {
       const { rows } = await pool.query("select id, email from auth.users where id = $1", [who?.sub]);
+      if (rows[0] && method === "PUT") passwords.set(rows[0].email, body.password);
       return rows[0] ? [200, userOf(rows[0])] : [401, { code: "no_session", msg: "no session" }];
     }
-    if (path === "logout") return [204];
+    if (path === "logout") {
+      if (who && query.get("scope") === "global") for (const id of sessionsOf.get(who.sub) ?? []) ended.add(id);
+      return [204];
+    }
     const email = String(body.email).toLowerCase();
+    if (path === "recover") {
+      const { rows } = await pool.query("select id, email from auth.users where email = $1", [email]);
+      if (rows[0]) {
+        const token = randomUUID();
+        resetLinks.set(token, { user: rows[0], pkce: Boolean(body.code_challenge) });
+        const redirectTo = encodeURIComponent(query.get("redirect_to"));
+        emails.push(`http://localhost:${port}/auth/v1/verify?token=${token}&type=recovery&redirect_to=${redirectTo}`);
+      }
+      return [200, {}];
+    }
     if (path === "signup") {
       const { rows } = await pool.query("insert into auth.users (email, raw_user_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [email, body.data ?? {}]);
       passwords.set(email, body.password);
@@ -88,12 +125,13 @@ export async function startFakeSupabase(port, database) {
       target.on("error", () => res.writeHead(502).end());
       return req.pipe(target);
     }
+    if (url.pathname === "/auth/v1/verify") return res.writeHead(303, { location: await openLink(url) }).end();
     let raw = "";
     for await (const chunk of req) raw += chunk;
     let status = 500;
     let out;
     try {
-      [status, out] = await auth(url.pathname.replace("/auth/v1/", ""), caller(req), raw ? JSON.parse(raw) : {});
+      [status, out] = await auth(url.pathname.replace("/auth/v1/", ""), caller(req), raw ? JSON.parse(raw) : {}, req.method, url.searchParams);
     } catch (e) {
       out = { code: e.code, message: e.message };
     }
@@ -104,6 +142,8 @@ export async function startFakeSupabase(port, database) {
   return {
     pool,
     apiErrors,
+    emails,
+    expireLinks: () => resetLinks.forEach((link) => (link.expired = true)),
     stop: async () => {
       server.closeAllConnections();
       await new Promise((r) => server.close(r));

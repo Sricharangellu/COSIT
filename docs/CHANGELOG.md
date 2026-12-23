@@ -11,6 +11,7 @@ rename the heading to the date.
 - Recruiting: candidates, checks, interviews, offers and placements (#12)
 - Finance: rates, hours, invoices, payments, commissions, expenses and splits (#13)
 - Warning before saving a contact with the same name and email (#8)
+- Password reset by email. The link works in any browser
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**

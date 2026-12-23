@@ -9,7 +9,7 @@ live in GitHub issues.
 | --- | --- | --- | --- |
 | M1 | Foundation: repository, CI, deployment | Completed | `main` |
 | M2 | Accounts: sign up, log in, profile | Completed | `main` |
-| M2b | Password reset | In progress | #16 |
+| M2b | Password reset | In progress | Replaces #16 |
 | M3 | Personal job search CRM | Needs rework | On `main`; user test found issues #1 to #6, fixed in #8 |
 | M4 | Read-only Gmail | Needs rework | On `main`; issue #5, fixed in #8 |
 | M5 | Workspaces and roles | In progress | #10, in release #15 |
@@ -33,11 +33,11 @@ Launch is to **job seekers first**. Staffing companies follow on the same platfo
 
 ## Next
 
-1. Review and merge into the release (#15), in this order: #17, #19, #18.
-2. Try a dropdown by hand on a Mac, then close issue #3. #19 fixes the workspace forms.
-3. Approve [PRD.md](PRD.md).
-4. Release #15: allow the redirect address, back up, run `trial.sql`, run `apply.sql`, compare the schema, mark its versions as applied, merge, walk through live.
-5. Bring #16 up to date with the release and test it with real email.
+1. Review and merge into the release (#15), in this order: #17, #19, #18, then the password reset (`fix/password-reset`).
+2. Reset a password with real email, opening the link in another browser. Then close #16, which this replaces.
+3. Try a dropdown by hand on a Mac, then close issue #3. #19 fixes the workspace forms.
+4. Approve [PRD.md](PRD.md).
+5. Release #15: allow the redirect addresses, back up, run `trial.sql`, run `apply.sql`, compare the schema, mark its versions as applied, merge, walk through live.
 
 ## What only #9 has
 
