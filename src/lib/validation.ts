@@ -165,7 +165,7 @@ export const inviteSchema = z.object({
   role: z.string().min(1, "Choose a role"),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; link?: string };
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; link?: string; similar?: { id: string; label: string }[]; skipped?: string[] };
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

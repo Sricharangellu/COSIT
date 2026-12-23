@@ -1,64 +1,8 @@
-// Browser run-through of workspaces: two companies, invitations, roles, switching and removal.
-// Run: npm run build:test && npm run test:e2e   Needs a local Postgres (PG* variables, superuser) and Playwright's Chromium.
-// Set SHOTS=<folder> to save screenshots.
+// Workspaces: two companies, invitations, roles, switching and removal. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { startFakeSupabase } from "./fake-supabase.mjs";
+import { runInBrowser } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const db = `cosit_e2e_${process.pid}`;
-const base = "http://localhost:3111";
-const sql = (args) => execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", ...args], { cwd: root, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, PGOPTIONS: "-c client_min_messages=error" } });
-
-execFileSync("createdb", [db]);
-let app, api, browser;
-try {
-  sql(["-d", db, "-f", "supabase/tests/stub_auth.sql"]);
-  const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n");
-  sql(["-d", db, ...migrations.flatMap((f) => ["-f", f])]);
-  api = await startFakeSupabase(54999, db);
-  app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
-  for (let i = 0; ; i++) {
-    if (await fetch(base).then((r) => r.ok, () => false)) break;
-    assert(i < 60, "the app did not start");
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  browser = await chromium.launch();
-
-  const errors = [];
-  const step = (name) => console.log("ok  ", name);
-  const person = async () => {
-    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2 })).newPage();
-    page.setDefaultTimeout(10_000);
-    page.on("pageerror", (e) => errors.push(e.message));
-    return page;
-  };
-  const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
-  const signUp = async (page, name) => {
-    await page.getByLabel("Full name").fill(name);
-    await page.getByLabel("Email").fill(`${name.toLowerCase()}@test.invalid`);
-    await page.getByLabel("Password").fill("correct horse 1");
-    await page.getByRole("button", { name: "Create free account" }).click();
-  };
-  const create = async (page, kind, name) => {
-    await page.getByLabel(kind).check();
-    await page.getByLabel("Workspace name").fill(name);
-    await page.getByRole("button", { name: "Create workspace" }).click();
-    await page.waitForURL(/\/w\//);
-    await page.getByRole("heading", { name, exact: true }).waitFor();
-    return page.url();
-  };
-  const invite = async (page, email, role) => {
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByLabel("Role", { exact: true }).selectOption({ label: role });
-    await page.getByRole("button", { name: "Create invitation link" }).click();
-    await page.getByRole("listitem").filter({ hasText: `${email} · ${role}` }).waitFor();
-    return page.getByLabel("Invitation link").inputValue();
-  };
-
+await runInBrowser("Workspaces test", async ({ base, create, invite, person, shot, signUp, step }) => {
   const ann = await person();
   await ann.goto(`${base}/w/not-signed-in`);
   await ann.waitForURL(/\/login$/);
@@ -69,16 +13,17 @@ try {
   assert.match(ann.url(), /\/app$/);
   step("a new account still opens the job search dashboard");
   await ann.getByRole("link", { name: "Workspaces" }).click();
-  await ann.waitForURL(/onboarding/);
-  await shot(ann, "1-create-workspace");
-  const personal = await create(ann, "Just me", "Ann's job search");
+  await ann.waitForURL(/\/w\//);
+  const personal = ann.url();
+  await ann.getByRole("heading", { name: "Personal", exact: true }).waitFor();
   assert.equal(await ann.getByRole("link", { name: "Team" }).count(), 0);
-  step("sign up and create a personal workspace, without a Team page");
+  step("everyone starts with a personal workspace, without a Team page");
   await ann.getByRole("link", { name: "New workspace" }).click();
   await ann.waitForURL(/onboarding/);
   assert.equal(await ann.getByLabel("Just me").count(), 0);
+  await shot(ann, "1-create-workspace");
   const acme = await create(ann, "My company", "Acme Staffing");
-  await ann.getByLabel("Workspace", { exact: true }).selectOption({ label: "Ann's job search (personal)" });
+  await ann.getByLabel("Workspace", { exact: true }).selectOption({ label: "Personal (personal)" });
   await ann.waitForURL(personal);
   await ann.goto(`${base}/workspaces`);
   await ann.waitForURL(personal);
@@ -110,8 +55,7 @@ try {
   await omar.goto(`${base}/signup`);
   await signUp(omar, "Omar");
   await omar.waitForURL(/\/app$/);
-  await omar.goto(`${base}/workspaces`);
-  await omar.waitForURL(/onboarding/);
+  await omar.goto(`${base}/onboarding`);
   await create(omar, "My company", "Other Co");
   for (const url of [acme, `${acme}/team`, `${acme}/settings`, personal]) {
     await omar.goto(url);
@@ -160,7 +104,7 @@ try {
   await rita.goto(`${acme}/team`);
   await rita.getByRole("heading", { name: "Page not found" }).waitFor();
   await rita.goto(`${base}/workspaces`);
-  await rita.waitForURL(/onboarding/);
+  await rita.getByRole("heading", { name: "Personal", exact: true }).waitFor();
   step("a removed person loses access at once");
 
   await ann.setViewportSize({ width: 390, height: 800 });
@@ -178,11 +122,4 @@ try {
   await ann.getByRole("button", { name: "Log in" }).click();
   await ann.waitForURL(/\/app$/);
   step("phone width, log out, wrong password, log in");
-  assert.deepEqual(errors, [], "no page errors");
-  console.log("\nBrowser test passed.");
-} finally {
-  await browser?.close();
-  app?.kill();
-  await api?.stop();
-  execFileSync("dropdb", ["--force", db]);
-}
+});

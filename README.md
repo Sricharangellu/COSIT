@@ -32,26 +32,34 @@ row-level security) · Zod · Vitest · Vercel.
 
 ## Security model
 
-- Every table has `user_id` and row-level security: a user can only select, insert, update or delete their own rows.
-- Child records reference parents through composite `(id, user_id)` foreign keys, so a user cannot attach their
-  record to someone else's company, contact or job even with a guessed id.
+- Every table has row-level security. Records belong to a workspace, and only its members can reach them, as far as their
+  role allows (see Workspaces below). Profiles and Gmail connections are private to one person.
+- Records link to each other through composite `(id, workspace_id)` foreign keys, so nobody can attach a record to
+  another workspace's company, contact or job even with a guessed id.
 - `anon` has no table access at all. Users cannot change their own `plan` (reserved for a future billing webhook).
 - Every server action re-checks the session with `supabase.auth.getUser()` and validates input with Zod.
 - `supabase/tests/rls_test.sql` proves the isolation rules; CI runs it on every push.
 
 ## Workspaces
 
-People can create one personal workspace and any number of organizations, invite colleagues and give them roles.
-The job search pages under `/app` do not use workspaces yet: their records still belong to one person.
+Everyone has a personal workspace and can create organizations, invite colleagues and give them roles. Each workspace has
+its own contacts, companies, tasks and activities, with search, CSV import, duplicate merging and follow-up reminders.
+The job search pages under `/app` show the records of the personal workspace.
 
 - The address contains the workspace (`/w/<id>`). `requireWorkspace` checks membership on every page, and the database
   checks it again. People can only read workspaces they belong to, and nobody writes these tables directly: every change
   goes through a function that checks the caller's role (`supabase/migrations/20261223000000_workspaces.sql`).
-- New business tables need a required `workspace_id` and policies built on `has_permission(workspace_id, '...')`.
+- Every business table has a required `workspace_id` and policies built on `workspaces_with('area.read')` and
+  `workspaces_with('area.write')`. Links between records include the workspace, so they cannot cross it.
+- The server sends the workspace of the page with every query (`x-workspace`). It only narrows what a page can see, so a
+  page never mixes workspaces. Use the `supabase` that `requireWorkspace` or `requireUser` returns.
+- `user_id` on a record means who added it. A company's records stay when that person's account is deleted.
 - Roles and what they allow are rows in `roles` and `role_permissions`. Only owners can choose admins and owners.
 - An invitation link works once, for 7 days, for the invited and confirmed email. Only a hash is stored. The app does
   not send invitation emails: whoever invites copies the link.
 - Rollback: drop the tables and functions the migration creates. It changes nothing that existed before.
+  `20261224000000_workspace_crm.sql` does change the existing tables. Take a backup before running it, and restore that
+  backup to undo it. The app version before it keeps working with the new tables, so the app alone can be rolled back.
 
 ## Run it locally
 
@@ -66,7 +74,7 @@ The job search pages under `/app` do not use workspaces yet: their records still
 ```bash
 npm run lint && npm run typecheck && npm test   # app
 PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Postgres 15+
-npm run build:test && npm run test:e2e           # workspaces in a browser; needs the same Postgres and Playwright
+npm run build:test && npm run test:e2e           # in a browser; needs the same Postgres, Playwright and PostgREST
 ```
 
 ## Deploy (Vercel + Supabase)

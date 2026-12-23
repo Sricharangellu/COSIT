@@ -1,115 +1,114 @@
-// LOCAL TESTING ONLY. A small stand-in for the Supabase web API, so the real app can be tested in a browser against
-// a real Postgres with the real migrations. It runs every request as the anon or authenticated role, so row-level
-// security applies exactly as in Supabase. It supports only the calls this app makes, and confirms emails at once.
-import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+// LOCAL TESTING ONLY. Stands in for a Supabase project: the real PostgREST (Supabase's data API) over a local Postgres
+// with the real migrations, and a small imitation of the sign-in service that confirms emails at once.
+import { spawn } from "node:child_process";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createServer, request } from "node:http";
 import pg from "pg";
 
-const COLUMNS = /^[a-z_, ]+$/;
-const EMBED = "role, workspaces(id, name, type)";
+const b64 = (v) => Buffer.from(v).toString("base64url");
 
+/** Needs the PostgREST program: set POSTGREST to its path, or have it on the PATH. */
 export async function startFakeSupabase(port, database) {
+  const secret = randomBytes(32).toString("hex");
+  const restPort = port + 1;
   const pool = new pg.Pool({ database });
+  const rest = spawn(process.env.POSTGREST ?? "postgrest", [], {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: {
+      ...process.env,
+      PGDATABASE: database,
+      PGRST_DB_URI: "postgresql://",
+      PGRST_DB_SCHEMAS: "public",
+      PGRST_DB_ANON_ROLE: "anon",
+      PGRST_DB_MAX_ROWS: "1000", // Supabase's default
+      PGRST_JWT_SECRET: secret,
+      PGRST_SERVER_HOST: "127.0.0.1",
+      PGRST_SERVER_PORT: String(restPort),
+    },
+  });
+  let log = "";
+  rest.stderr.on("data", (d) => (log += d));
+  let failed;
+  rest.on("error", (e) => (failed = e));
+  for (let i = 0; ; i++) {
+    if (failed || rest.exitCode !== null) throw new Error(`PostgREST did not start: ${failed?.message ?? log}`);
+    if (await fetch(`http://127.0.0.1:${restPort}/roles`).then((r) => r.status < 500, () => false)) break;
+    if (i > 60) throw new Error(`PostgREST did not answer: ${log}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
   const passwords = new Map();
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const sign = (data) => createHmac("sha256", secret).update(data).digest("base64url");
   const userOf = (u) => ({ id: u.id, email: u.email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
   const session = (u) => {
     const exp = Math.floor(Date.now() / 1000) + 3600;
-    const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: u.id, email: u.email, exp, role: "authenticated" })}.${Buffer.from("test").toString("base64url")}`;
-    return { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: randomUUID(), user: userOf(u) };
+    const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: u.id, email: u.email, exp, role: "authenticated" }))}`;
+    return { access_token: `${body}.${sign(body)}`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: randomUUID(), user: userOf(u) };
   };
   const caller = (req) => {
-    const payload = (req.headers.authorization ?? "").split(".")[1];
-    try {
-      return JSON.parse(Buffer.from(payload, "base64url").toString());
-    } catch {
-      return null;
-    }
+    const [head, payload, signature] = (req.headers.authorization ?? "").replace("Bearer ", "").split(".");
+    return signature && signature === sign(`${head}.${payload}`) ? JSON.parse(Buffer.from(payload, "base64url").toString()) : null;
   };
 
-  async function asCaller(who, sql, values) {
-    const c = await pool.connect();
-    try {
-      await c.query("begin");
-      await c.query("select set_config('request.jwt.claim.sub', $1, true)", [who?.sub ?? ""]);
-      await c.query(`set local role ${who ? "authenticated" : "anon"}`);
-      const { rows } = await c.query(sql, values);
-      await c.query("commit");
-      return rows;
-    } catch (e) {
-      await c.query("rollback");
-      throw e;
-    } finally {
-      c.release();
-    }
-  }
-
-  async function rest(url, who, body) {
-    const name = url.pathname.split("/").pop();
-    if (!/^[a-z_]+$/.test(name)) throw new Error("bad name");
-    if (url.pathname.includes("/rpc/")) {
-      const keys = Object.keys(body).filter((k) => /^[a-z_]+$/.test(k));
-      const sql = `select * from public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")})`;
-      const rows = await asCaller(who, sql, keys.map((k) => body[k]));
-      const scalar = rows.length === 1 && Object.keys(rows[0]).length === 1 && name in rows[0];
-      return scalar ? rows[0][name] || null : rows;
-    }
-    const select = url.searchParams.get("select").replaceAll(",", ", ").replace(/ +/g, " ");
-    const values = [];
-    const where = [];
-    let tail = "";
-    for (const [k, v] of url.searchParams) {
-      if (k === "select") continue;
-      if (k === "order") tail = ` order by ${v.replace(/^([a-z_]+)(\.(asc|desc))?.*$/, "$1 $3")}${tail}`;
-      else if (k === "limit") tail += ` limit ${Number(v)}`;
-      else if (v === "is.null") where.push(`${k} is null`);
-      else if (v.startsWith("eq.")) where.push(`${k} = $${values.push(v.slice(3))}`);
-      else throw new Error(`fake Supabase does not support ${k}=${v}`);
-    }
-    const embed = select === EMBED;
-    if (!embed && !COLUMNS.test(select)) throw new Error(`fake Supabase does not support select=${select}`);
-    const columns = embed ? "role, (select jsonb_build_object('id', w.id, 'name', w.name, 'type', w.type) from public.workspaces w where w.id = workspace_id) as workspaces" : select;
-    return asCaller(who, `select ${columns} from public.${name}${where.length ? ` where ${where.join(" and ")}` : ""}${tail}`, values);
-  }
-
-  async function auth(url, who, body) {
-    const path = url.pathname.replace("/auth/v1/", "");
+  async function auth(path, who, body) {
     if (path === "user") {
       const { rows } = await pool.query("select id, email from auth.users where id = $1", [who?.sub]);
       return rows[0] ? [200, userOf(rows[0])] : [401, { code: "no_session", msg: "no session" }];
     }
     if (path === "logout") return [204];
+    const email = String(body.email).toLowerCase();
     if (path === "signup") {
-      const email = body.email.toLowerCase();
       const { rows } = await pool.query("insert into auth.users (email, raw_user_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [email, body.data ?? {}]);
       passwords.set(email, body.password);
       return [200, session(rows[0])];
     }
     if (path === "token") {
-      const { rows } = await pool.query("select id, email from auth.users where email = $1", [String(body.email).toLowerCase()]);
-      if (rows[0] && passwords.get(rows[0].email) === body.password) return [200, session(rows[0])];
+      const { rows } = await pool.query("select id, email from auth.users where email = $1", [email]);
+      if (rows[0] && passwords.get(email) === body.password) return [200, session(rows[0])];
       return [400, { code: "invalid_credentials", msg: "Invalid login credentials" }];
     }
     return [404, {}];
   }
 
+  const apiErrors = [];
   const server = createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname.startsWith("/rest/v1/")) {
+      const headers = { ...req.headers };
+      // Supabase treats the public key as "not signed in"; it is not a token here.
+      if (!caller(req)) delete headers.authorization;
+      const target = request({ host: "127.0.0.1", port: restPort, method: req.method, path: req.url.replace("/rest/v1", ""), headers }, (r) => {
+        if (r.statusCode >= 400) {
+          let text = "";
+          r.on("data", (d) => (text += d)).on("end", () => apiErrors.push(`${req.method} ${url.pathname} ${r.statusCode} ${text}`));
+        }
+        res.writeHead(r.statusCode, r.headers);
+        r.pipe(res);
+      });
+      target.on("error", () => res.writeHead(502).end());
+      return req.pipe(target);
+    }
     let raw = "";
     for await (const chunk of req) raw += chunk;
-    const url = new URL(req.url, "http://localhost");
-    const body = raw ? JSON.parse(raw) : {};
-    let status = 200;
+    let status = 500;
     let out;
     try {
-      if (url.pathname.startsWith("/auth/")) [status, out] = await auth(url, caller(req), body);
-      else out = await rest(url, caller(req), body);
+      [status, out] = await auth(url.pathname.replace("/auth/v1/", ""), caller(req), raw ? JSON.parse(raw) : {});
     } catch (e) {
-      status = 400;
       out = { code: e.code, message: e.message };
     }
     res.writeHead(status, { "content-type": "application/json" });
     res.end(out === undefined ? undefined : JSON.stringify(out));
   });
   await new Promise((r) => server.listen(port, r));
-  return { pool, stop: async () => { server.closeAllConnections(); await new Promise((r) => server.close(r)); await pool.end(); } };
+  return {
+    pool,
+    apiErrors,
+    stop: async () => {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+      rest.kill();
+      await pool.end();
+    },
+  };
 }

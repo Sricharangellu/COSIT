@@ -3,6 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 
 /** Remembers which workspace to open first. It is a convenience only and is never used to decide access. */
 export const LAST_WORKSPACE_COOKIE = "cosit_last_workspace";
@@ -37,5 +38,6 @@ export const requireWorkspace = cache(async (id: string) => {
   const { data, error } = await supabase.from("role_permissions").select("permission").eq("role", workspace.role);
   if (error) throw new Error(`Could not load permissions: ${error.message}`);
   const allowed = new Set(data.map((p) => p.permission as string));
-  return { supabase, user, workspace, can: (permission: string) => allowed.has(permission) };
+  // From here on, queries see this workspace only.
+  return { supabase: await createClient(id), user, workspace, can: (permission: string) => allowed.has(permission) };
 });

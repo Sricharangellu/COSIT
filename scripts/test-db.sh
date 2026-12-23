@@ -7,6 +7,12 @@ DB="careeros_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
 trap 'psql -d postgres -qc "drop database if exists $DB" >/dev/null' EXIT
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/stub_auth.sql
-for f in supabase/migrations/*.sql; do psql -d "$DB" -q -v ON_ERROR_STOP=1 -f "$f"; done
+for f in supabase/migrations/*.sql; do
+  # Records from before workspaces, to check that the migration keeps them.
+  if [[ "$f" == *_workspace_crm.sql ]]; then psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_upgrade_before.sql; fi
+  psql -d "$DB" -q -v ON_ERROR_STOP=1 -f "$f"
+done
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_upgrade_after.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/workspaces_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_test.sql

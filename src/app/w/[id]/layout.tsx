@@ -1,22 +1,28 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
+import { TimeZoneSync } from "@/components/timezone-sync";
+import { getTimeZone } from "@/lib/request-timezone";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 import { Nav } from "./nav";
 import { WorkspaceSwitcher } from "./switcher";
 
 export default async function WorkspaceLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   const { workspace, user } = await requireWorkspace((await params).id);
-  const workspaces = await listWorkspaces();
+  const [workspaces, timeZone] = await Promise.all([listWorkspaces(), getTimeZone()]);
   const base = `/w/${workspace.id}`;
   const items = [
     { href: base, label: "Home" },
+    { href: `${base}/contacts`, label: "Contacts" },
+    { href: `${base}/companies`, label: "Companies" },
+    { href: `${base}/tasks`, label: "Tasks" },
     ...(workspace.type === "organization" ? [{ href: `${base}/team`, label: "Team" }] : []),
     { href: `${base}/settings`, label: "Settings" },
     { href: "/app", label: "My job search" },
   ];
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+      <TimeZoneSync current={timeZone} />
       <aside className="border-b border-slate-200 bg-white px-3 py-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
         <div className="mb-4 px-2">
           <Link href={base}>
@@ -35,7 +41,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
         </div>
       </aside>
       <main className="min-w-0 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-4xl">{children}</div>
+        <div className="mx-auto max-w-5xl">{children}</div>
       </main>
     </div>
   );

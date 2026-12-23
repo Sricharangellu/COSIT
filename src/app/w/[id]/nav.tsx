@@ -9,7 +9,7 @@ export function Nav({ items }: { items: { href: string; label: string }[] }) {
   return (
     <nav aria-label="Main" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
       {items.map((item) => {
-        const active = pathname === item.href;
+        const active = pathname === item.href || (item.href !== items[0]?.href && pathname.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.href}

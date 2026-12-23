@@ -17,6 +17,9 @@ const describe: Record<string, (d: Record<string, string>) => string> = {
   "member.role_changed": (d) => `changed ${d.email} from ${d.from} to ${d.to}`,
   "member.removed": (d) => `removed ${d.email}`,
   "member.left": () => "left the workspace",
+  "contact.merged": (d) => `merged the contact ${d.from} into ${d.to}`,
+  "contact.deleted": (d) => `deleted the contact ${d.name}`,
+  "company.deleted": (d) => `deleted the company ${d.name}`,
 };
 
 export default async function SettingsPage({ params }: { params: Promise<{ id: string }> }) {

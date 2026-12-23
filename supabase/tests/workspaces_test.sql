@@ -29,14 +29,14 @@ from unnest(array['ann', 'adam', 'rita', 'fred', 'omar', 'unconfirmed']) n;
 
 -- ---- creating workspaces
 select pg_temp.act_as('ann');
-insert into t values ('acme', public.create_workspace('organization', '  Acme  ')), ('annme', public.create_workspace('personal', 'Ann'));
+insert into t values ('acme', public.create_workspace('organization', '  Acme  ')), ('annme', public.personal_workspace());
 select pg_temp.refused($$select public.create_workspace('personal', 'Again')$$, 'already have a personal');
 select pg_temp.refused($$select public.create_workspace('team', 'X')$$, 'Choose a personal');
 select pg_temp.refused($$select public.create_workspace('organization', '  ')$$, 'Enter a name');
 select pg_temp.act_as('omar');
 insert into t values ('other', public.create_workspace('organization', 'Other Co'));
 do $$ begin
-  assert (select array_agg(name) from public.workspaces) = array['Other Co'], 'omar sees only his own workspace';
+  assert (select array_agg(name order by type desc) from public.workspaces) = array['Personal', 'Other Co'], 'omar sees only his own workspaces';
 end $$;
 
 -- ---- invitations
@@ -132,7 +132,7 @@ select public.remove_member(pg_temp.v('acme')::uuid, pg_temp.id_of('fred'));
 
 -- ---- access ends at once, and a workspace always keeps an owner
 select pg_temp.act_as('fred');
-do $$ begin assert not exists (select 1 from public.workspaces), 'a removed member sees nothing'; end $$;
+do $$ begin assert (select array_agg(type) from public.workspaces) = array['personal'], 'a removed member keeps only the personal workspace'; end $$;
 select pg_temp.act_as('ann');
 select pg_temp.refused(format('select public.remove_member(%L, auth.uid())', pg_temp.v('acme')), 'at least one owner');
 select pg_temp.refused(format('select public.set_member_role(%L, auth.uid(), ''member'')', pg_temp.v('acme')), 'at least one owner');
