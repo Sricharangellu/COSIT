@@ -1,4 +1,5 @@
 import "server-only";
+import { notFound } from "next/navigation";
 import type { Teammate } from "@/lib/crm";
 import { getTimeZone } from "@/lib/request-timezone";
 import { requireWorkspace } from "@/lib/workspace";
@@ -12,6 +13,14 @@ export async function crmPage(id: string) {
     workspace,
     ctx: { ws: id, write: can("crm.write"), team: must(team) as Teammate[], timeZone, userId: user.id },
   };
+}
+
+/** The same for recruiting pages, which exist only in organizations and only for roles that may see candidates. */
+export async function recruitingPage(id: string) {
+  const { workspace, can } = await requireWorkspace(id);
+  if (workspace.type !== "organization" || !can("recruiting.read")) notFound();
+  const page = await crmPage(id);
+  return { ...page, ctx: { ...page.ctx, write: can("recruiting.write") } };
 }
 
 /** The data of a query, or the error page: a failed query must never look like an empty list. */

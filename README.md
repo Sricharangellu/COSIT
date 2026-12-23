@@ -61,6 +61,27 @@ The job search pages under `/app` show the records of the personal workspace.
   `20261224000000_workspace_crm.sql` does change the existing tables. Take a backup before running it, and restore that
   backup to undo it. The app version before it keeps working with the new tables, so the app alone can be rolled back.
 
+## Recruiting
+
+Organizations have candidates, jobs, submissions, interviews, offers and placements, for the owner, admin and recruiter
+roles. Personal workspaces keep the job search under `/app`.
+
+- A candidate is a contact plus details in `candidates` that only recruiting roles can read. The contact itself (name,
+  email, phone, calls) is visible to everyone who can see contacts.
+- The rules are in the database (`supabase/migrations/20261225000000_recruiting.sql`), so no screen or API call can skip them:
+  - approving a candidate needs all five checks, each with evidence, a name and an optional expiration date. Nobody is
+    approved automatically, any changed check withdraws the approval, and an expired check stops it from counting;
+  - what a candidate says about their visa is stored for reference and never counts as a check;
+  - sending a submission also needs a signed right to represent, the candidate's agreement to that job and rate, and
+    eligibility confirmed for that job. A new rate or vendor needs a new agreement;
+  - a placement needs an accepted offer and checks that are still valid on that day.
+- What was sent, offered or placed cannot be deleted or rewritten. Decisions are in the audit log.
+- An application is a submission in the Prospect stage: linked to the job, not sent yet.
+- Not built yet: bill rates, timesheets, invoices, commissions and splits, resume and document files, and candidate or
+  employer logins.
+- Rollback: the migration adds to what exists, and the app version before it keeps working. To remove it, restore a backup
+  from before it ran.
+
 ## Run it locally
 
 1. Create a free project at [supabase.com](https://supabase.com) (or run `npx supabase start` with Docker).

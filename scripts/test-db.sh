@@ -16,3 +16,4 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_upgrade_after.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/workspaces_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/recruiting_test.sql

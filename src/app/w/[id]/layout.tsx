@@ -8,13 +8,22 @@ import { Nav } from "./nav";
 import { WorkspaceSwitcher } from "./switcher";
 
 export default async function WorkspaceLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
-  const { workspace, user } = await requireWorkspace((await params).id);
+  const { workspace, user, can } = await requireWorkspace((await params).id);
   const [workspaces, timeZone] = await Promise.all([listWorkspaces(), getTimeZone()]);
   const base = `/w/${workspace.id}`;
   const items = [
     { href: base, label: "Home" },
     { href: `${base}/contacts`, label: "Contacts" },
     { href: `${base}/companies`, label: "Companies" },
+    ...(workspace.type === "organization" && can("recruiting.read")
+      ? [
+          { href: `${base}/candidates`, label: "Candidates" },
+          { href: `${base}/jobs`, label: "Jobs" },
+          { href: `${base}/submissions`, label: "Submissions" },
+          { href: `${base}/interviews`, label: "Interviews" },
+          { href: `${base}/placements`, label: "Placements" },
+        ]
+      : []),
     { href: `${base}/tasks`, label: "Tasks" },
     ...(workspace.type === "organization" ? [{ href: `${base}/team`, label: "Team" }] : []),
     { href: `${base}/settings`, label: "Settings" },

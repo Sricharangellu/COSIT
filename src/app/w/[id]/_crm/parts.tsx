@@ -11,12 +11,12 @@ export type PageContext = { ws: string; write: boolean; team: Teammate[]; timeZo
 
 export const TASK_COLUMNS = "id, title, due_at, completed_at, assignee_id, contact:contacts(id, full_name), company:companies(id, name)";
 
-const personName = (team: Teammate[], id: string | null) => {
+export const personName = (team: Teammate[], id: string | null) => {
   const m = team.find((t) => t.user_id === id);
   return m ? m.full_name || m.email : null;
 };
 
-function TeamOptions({ team, none }: { team: Teammate[]; none: string }) {
+export function TeamOptions({ team, none }: { team: Teammate[]; none: string }) {
   return (
     <>
       <option value="">{none}</option>

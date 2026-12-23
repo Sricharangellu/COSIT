@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
@@ -12,64 +11,8 @@ import {
   readContactsCsv,
   taskSchema,
 } from "@/lib/crm";
-import { getTimeZone } from "@/lib/request-timezone";
-import { localToIso } from "@/lib/timezone";
 import { parseForm, type FormState } from "@/lib/validation";
-import { requireWorkspace } from "@/lib/workspace";
-
-// The workspace id comes from the browser. requireWorkspace checks membership, and the database checks the role again
-// for every row, so a forged id can never reach another workspace.
-
-const uuid = (formData: FormData, key: string) => z.uuid().parse(formData.get(key));
-
-const NO_ACCESS: FormState = { error: "Your role can see these records but not change them. Ask an admin for access." };
-const GONE: FormState = { error: "This record no longer exists. It may have been deleted. Refresh the page." };
-
-function failure(error: { code?: string; message: string }): FormState {
-  if (error.code === "P0001") return { error: error.message };
-  if (error.code === "23505") return { error: "That already exists in this workspace." };
-  if (error.code === "23503") return { error: "Something linked here no longer exists. Refresh the page and try again." };
-  if (error.code === "42501") return NO_ACCESS;
-  console.error("database error", error.code, error.message);
-  return { error: "Something went wrong and nothing was saved. Please try again." };
-}
-
-async function open(formData: FormData) {
-  const ctx = await requireWorkspace(uuid(formData, "$workspace"));
-  const ws = ctx.workspace.id;
-  return {
-    ...ctx,
-    ws,
-    denied: !ctx.can("crm.write"),
-    created: { workspace_id: ws, user_id: ctx.user.id },
-    refresh: () => revalidatePath(`/w/${ws}`, "layout"),
-  };
-}
-type Ctx = Awaited<ReturnType<typeof open>>;
-
-/** Turns datetime-local fields, which are in the visitor's time zone, into exact times. */
-async function withTimes(formData: FormData, key: string) {
-  const value = formData.get(key);
-  if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
-  return formData;
-}
-
-/** Finds a company by name in this workspace, or adds it. */
-async function companyId({ supabase, ws, created }: Ctx, name: string | null): Promise<{ id: string | null } | { error: FormState }> {
-  if (!name) return { id: null };
-  const find = () =>
-    supabase.from("companies").select("id").eq("workspace_id", ws).ilike("name", name.replace(/[\\%_]/g, "\\$&")).order("created_at").limit(1);
-  const found = await find();
-  if (found.error) return { error: failure(found.error) };
-  if (found.data[0]) return { id: found.data[0].id };
-  const added = await supabase.from("companies").insert({ ...created, name, kind: "vendor" }).select("id").single();
-  if (added.error?.code === "23505") {
-    // Someone added it a moment ago.
-    const again = await find();
-    if (again.data?.[0]) return { id: again.data[0].id };
-  }
-  return added.error ? { error: failure(added.error) } : { id: added.data.id };
-}
+import { GONE, NO_ACCESS, companyId, failure, open, uuid, withTimes } from "./action-helpers";
 
 // ---- contacts -----------------------------------------------------------------------------------------------------
 export async function createContact(_: FormState, formData: FormData): Promise<FormState> {
@@ -267,6 +210,7 @@ export async function deleteRecord(_: FormState, formData: FormData): Promise<Fo
   if (ctx.denied) return NO_ACCESS;
   const table = z.enum(["contacts", "companies", "tasks", "activities"]).parse(formData.get("$table"));
   const { data, error } = await ctx.supabase.from(table).delete().eq("id", uuid(formData, "$id")).select("id");
+  if (error?.code === "23503") return { error: "Recruiting records use this, so it cannot be deleted." };
   if (error) return failure(error);
   if (!data.length) return GONE;
   ctx.refresh();

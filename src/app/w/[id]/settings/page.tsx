@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import { renameWorkspace } from "@/app/workspace-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, CardTitle, Field, Input, PageHeader, formatDate } from "@/components/ui";
+import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import { CHECKS } from "@/lib/recruiting";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Settings" };
 
 type Entry = { id: number; actor_id: string | null; action: string; details: Record<string, string>; at: string };
+
+const stage = (s?: string) => SUBMISSION_STATUS_LABEL[s as SubmissionStatus] ?? s;
 
 const describe: Record<string, (d: Record<string, string>) => string> = {
   "workspace.created": () => "created the workspace",
@@ -20,6 +24,21 @@ const describe: Record<string, (d: Record<string, string>) => string> = {
   "contact.merged": (d) => `merged the contact ${d.from} into ${d.to}`,
   "contact.deleted": (d) => `deleted the contact ${d.name}`,
   "company.deleted": (d) => `deleted the company ${d.name}`,
+  "candidate.checked": (d) =>
+    `${d.result === "verified" ? "verified" : d.result === "needed" ? "reopened" : "marked as not required"}: ${CHECKS.find((c) => c.kind === d.check)?.label ?? d.check}, for ${d.name}`,
+  "candidate.approved": (d) => `approved the candidate ${d.name}`,
+  "candidate.approval_withdrawn": (d) => `withdrew the approval of ${d.name}`,
+  "candidate.deleted": (d) => `deleted the candidate ${d.name}`,
+  "submission.checked": (d) => `updated the checks of ${d.name} for ${d.job}`,
+  "submission.moved": (d) => `moved ${d.name} for ${d.job} from ${stage(d.from)} to ${stage(d.to)}`,
+  "submission.rate_changed": (d) => `changed the rate of ${d.name} for ${d.job} from ${d.from ?? "none"} to ${d.to ?? "none"}`,
+  "offer.open": (d) => `added an offer of ${d.rate} (${d.unit}) for ${d.name}, ${d.job}`,
+  "offer.accepted": (d) => `marked the offer to ${d.name} for ${d.job} as accepted`,
+  "offer.declined": (d) => `marked the offer to ${d.name} for ${d.job} as declined`,
+  "offer.withdrawn": (d) => `marked the offer to ${d.name} for ${d.job} as withdrawn`,
+  "placement.created": (d) => `placed ${d.name} in ${d.job}, starting ${d.start}`,
+  "placement.ended": (d) => `ended the placement of ${d.name} in ${d.job}: ${d.reason}`,
+  "placement.cancelled": (d) => `cancelled the placement of ${d.name} in ${d.job}: ${d.reason}`,
 };
 
 export default async function SettingsPage({ params }: { params: Promise<{ id: string }> }) {

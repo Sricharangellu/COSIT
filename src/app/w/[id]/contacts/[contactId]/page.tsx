@@ -6,6 +6,7 @@ import { Badge, Card, CardTitle, Details, PageHeader, buttonClass } from "@/comp
 import { CONTACT_TYPE_LABEL, formatDay, formatWhen, type CrmContact, type CrmTask } from "@/lib/crm";
 import type { Activity } from "@/lib/types";
 import { updateContact } from "../../_crm/actions";
+import { requireWorkspace } from "@/lib/workspace";
 import { crmPage, must } from "../../_crm/context";
 import { CrmForm } from "../../_crm/form";
 import { ActivityCard, ContactFields, DeleteButton, TASK_COLUMNS, TaskForm, TaskList } from "../../_crm/parts";
@@ -14,7 +15,8 @@ export const metadata: Metadata = { title: "Contact" };
 
 export default async function ContactPage({ params }: { params: Promise<{ id: string; contactId: string }> }) {
   const { id, contactId } = await params;
-  const { supabase, ctx } = await crmPage(id);
+  const { supabase, workspace, ctx } = await crmPage(id);
+  const { can } = await requireWorkspace(id);
   if (!z.uuid().safeParse(contactId).success) notFound();
   const contact = must(
     await supabase.from("contacts").select("*, company:companies(id, name)").eq("workspace_id", id).eq("id", contactId).maybeSingle<CrmContact>(),
@@ -25,6 +27,8 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     supabase.from("tasks").select(TASK_COLUMNS).eq("contact_id", contactId).order("completed_at", { ascending: false, nullsFirst: true }).order("due_at").limit(50).returns<CrmTask[]>(),
     ctx.write ? supabase.from("companies").select("name").eq("workspace_id", id).order("name").limit(500) : { data: [], error: null },
   ]);
+  const recruiting = workspace.type === "organization" && can("recruiting.read");
+  const candidate = recruiting ? must(await supabase.from("candidates").select("id").eq("contact_id", contactId).maybeSingle<{ id: string }>()) : null;
   const owner = ctx.team.find((m) => m.user_id === contact.owner_id);
 
   return (
@@ -44,6 +48,8 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         {contact.phone ? <a className={buttonClass.secondary} href={`tel:${contact.phone}`}>{contact.phone}</a> : null}
         {contact.linkedin_url ? <a className={buttonClass.secondary} href={contact.linkedin_url} target="_blank" rel="noopener noreferrer nofollow">LinkedIn</a> : null}
         {contact.company ? <Link className={buttonClass.secondary} href={`/w/${id}/companies/${contact.company.id}`}>{contact.company.name}</Link> : null}
+        {candidate ? <Link className={buttonClass.secondary} href={`/w/${id}/candidates/${candidate.id}`}>Candidate details</Link> : null}
+        {recruiting && !candidate && can("recruiting.write") ? <Link className={buttonClass.secondary} href={`/w/${id}/candidates?contact=${contactId}`}>Make candidate</Link> : null}
       </div>
       <Card>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">

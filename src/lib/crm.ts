@@ -46,14 +46,15 @@ export type CrmTask = {
 };
 export type Teammate = { user_id: string; full_name: string | null; email: string };
 
-const text = (max: number) =>
+export const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Must be ${max} characters or fewer`)
     .nullish()
     .transform((v) => v || null);
-const id = text(36).refine((v) => v === null || z.uuid().safeParse(v).success, "Choose from the list");
+export const id = text(36).refine((v) => v === null || z.uuid().safeParse(v).success, "Choose from the list");
+export const idRequired = (message: string) => id.refine((v) => v !== null, message);
 const link = text(300).refine((v) => v === null || /^https?:\/\/\S+$/i.test(v), "Enter a full link starting with https://");
 
 export const MAX_TAGS = 20;
@@ -93,7 +94,7 @@ export const companySchema = z.object({
 });
 
 /** Dates and times from a form are ISO strings by the time they reach these schemas. */
-const when = text(40).refine((v) => v === null || !Number.isNaN(Date.parse(v)), "Enter a valid date and time");
+export const when = text(40).refine((v) => v === null || !Number.isNaN(Date.parse(v)), "Enter a valid date and time");
 
 export const taskSchema = z.object({
   title: z.string().trim().min(1, "Enter what needs doing").max(200, "Must be 200 characters or fewer"),

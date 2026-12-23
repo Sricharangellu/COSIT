@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui";
 import { formatDay, formatWhen, type CrmTask } from "@/lib/crm";
 import { ACTIVITY_KIND_LABEL } from "@/lib/domain";
+import { CHECKS } from "@/lib/recruiting";
 import { dayKey, localToIso } from "@/lib/timezone";
 import type { Activity } from "@/lib/types";
 import { requireWorkspace } from "@/lib/workspace";
@@ -9,6 +10,9 @@ import { crmPage, must } from "./_crm/context";
 import { TASK_COLUMNS, TaskList } from "./_crm/parts";
 
 type Recent = Pick<Activity, "id" | "kind" | "summary" | "occurred_at"> & { contact: { id: string; full_name: string } | null; company: { id: string; name: string } | null };
+
+type Expiring = { kind: string; expires_on: string; candidate: { id: string; contact: { full_name: string } } };
+const none = { count: 0, error: null };
 
 export default async function WorkspaceHome({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -49,7 +53,27 @@ export default async function WorkspaceHome({ params }: { params: Promise<{ id: 
       .limit(8)
       .returns<Recent[]>(),
   ]);
-  for (const c of [contacts, companies, openTasks]) if (c.error) throw new Error("Could not load the workspace numbers");
+  const recruiting = workspace.type === "organization" && can("recruiting.read");
+  const soon = dayKey(new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000), ctx.timeZone);
+  const [candidates, jobs, interviews, expiring] = await Promise.all(
+    recruiting
+      ? ([
+          count("candidates").eq("status", "active"),
+          count("jobs").eq("status", "open"),
+          count("interviews").eq("status", "scheduled").gte("starts_at", now.toISOString()),
+          supabase
+            .from("candidate_checks")
+            .select("kind, expires_on, candidate:candidates!inner(id, status, contact:contacts!inner(full_name))")
+            .eq("workspace_id", id)
+            .eq("candidate.status", "active")
+            .lte("expires_on", soon)
+            .order("expires_on")
+            .limit(10)
+            .returns<Expiring[]>(),
+        ] as const)
+      : ([none, none, none, { data: [] as Expiring[], error: null }] as const),
+  );
+  for (const c of [contacts, companies, openTasks, candidates, jobs, interviews]) if (c.error) throw new Error("Could not load the workspace numbers");
   const base = `/w/${id}`;
   const followUps = must(dueContacts);
 
@@ -71,6 +95,13 @@ export default async function WorkspaceHome({ params }: { params: Promise<{ id: 
           { label: "Contacts", href: `${base}/contacts`, value: contacts.count },
           { label: "Companies", href: `${base}/companies`, value: companies.count },
           { label: "Open tasks", href: `${base}/tasks?show=all`, value: openTasks.count },
+          ...(recruiting
+            ? [
+                { label: "Active candidates", href: `${base}/candidates`, value: candidates.count },
+                { label: "Open jobs", href: `${base}/jobs`, value: jobs.count },
+                { label: "Upcoming interviews", href: `${base}/interviews`, value: interviews.count },
+              ]
+            : []),
         ].map((s) => (
           <Link key={s.label} href={s.href} className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-slate-200 hover:ring-indigo-300">
             <p className="text-sm text-slate-500">{s.label}</p>
@@ -101,6 +132,23 @@ export default async function WorkspaceHome({ params }: { params: Promise<{ id: 
           )}
         </Card>
       </div>
+      {must(expiring).length ? (
+        <Card>
+          <CardTitle>Candidate checks to renew</CardTitle>
+          <ul className="space-y-2 text-sm">
+            {must(expiring).map((e) => (
+              <li key={e.candidate.id + e.kind} className="flex justify-between gap-3">
+                <Link href={`${base}/candidates/${e.candidate.id}`} className="truncate font-medium hover:text-indigo-700">
+                  {e.candidate.contact.full_name}: {CHECKS.find((c) => c.kind === e.kind)?.label}
+                </Link>
+                <span className={`shrink-0 ${e.expires_on < today ? "text-red-700" : "text-slate-500"}`}>
+                  {e.expires_on < today ? "Expired" : "Until"} {formatDay(e.expires_on)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <Card>
         <CardTitle>Recent activity</CardTitle>
         {must(recent).length ? (
