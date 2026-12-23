@@ -10,8 +10,8 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: {
-    default: "CareerOS: the CRM for your job search",
-    template: "%s · CareerOS",
+    default: "COSIT: the CRM for your job search",
+    template: "%s · COSIT",
   },
   description:
     "Manage staffing vendors, recruiters, end clients, submissions, interviews and offers in one place. Built for IT consultants.",

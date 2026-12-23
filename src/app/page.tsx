@@ -9,7 +9,7 @@ const features = [
   },
   {
     title: "One job, many vendors",
-    body: "Track the same role across Vendor A and Vendor B. CareerOS warns you before you get submitted twice to the same client.",
+    body: "Track the same role across Vendor A and Vendor B. COSIT warns you before you get submitted twice to the same client.",
   },
   {
     title: "Rates, RTRs and contract terms",
@@ -80,7 +80,7 @@ export default function Home() {
             Your career. Your contacts. Your opportunities. One system.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600">
-            CareerOS is a personal CRM for your job search. Track vendors, recruiters, end clients, submissions,
+            COSIT is a personal CRM for your job search. Track vendors, recruiters, end clients, submissions,
             interviews and offers without losing track of who submitted you where.
           </p>
           <div className="mt-10 flex justify-center gap-3">
@@ -157,7 +157,7 @@ export default function Home() {
 
       <footer className="border-t border-slate-200 py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-sm text-slate-500">
-          <span>© {new Date().getFullYear()} CareerOS</span>
+          <span>© {new Date().getFullYear()} COSIT</span>
           <nav className="flex gap-4">
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>

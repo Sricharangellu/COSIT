@@ -1,4 +1,4 @@
--- CareerOS initial schema
+-- COSIT initial schema
 -- Every row belongs to exactly one user (user_id = auth.uid()).
 -- Child rows reference parents through composite (id, user_id) foreign keys,
 -- so a user can never link their record to another user's record, even by guessing an id.

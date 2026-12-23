@@ -4,7 +4,7 @@ export function Logo({ className = "" }: { className?: string }) {
       <span aria-hidden className="grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-sm font-bold text-white">
         C
       </span>
-      CareerOS
+      COSIT
     </span>
   );
 }

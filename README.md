@@ -2,7 +2,7 @@
 
 **Your career. Your contacts. Your opportunities. One system.**
 
-CareerOS is a personal employment CRM for job seekers, starting with US IT consultants who work
+COSIT is a personal employment CRM for job seekers, starting with US IT consultants who work
 through staffing vendors. It tracks vendors, recruiters, end clients, jobs and the submissions that
 connect them, so you never lose track of who submitted you where.
 
@@ -68,7 +68,7 @@ PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Post
 ## Gmail setup
 
 1. Google Cloud Console → enable the **Gmail API**.
-2. **OAuth consent screen**: External, app name CareerOS, privacy policy `https://<your-domain>/privacy`,
+2. **OAuth consent screen**: External, app name COSIT, privacy policy `https://<your-domain>/privacy`,
    scopes `openid`, `email`, `gmail.readonly`. While the app is in *Testing*, add each tester's Gmail address
    under Test users (max 100). Public launch needs Google verification of the restricted `gmail.readonly` scope.
 3. **Credentials → OAuth client ID (Web)**, redirect URI `https://<your-domain>/auth/google/callback`.

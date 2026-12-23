@@ -3,7 +3,7 @@
 # Connects with the standard PG* environment variables (PGHOST, PGPORT, PGUSER, ...)
 # as a superuser, e.g. PGHOST=/tmp PGPORT=5433 PGUSER=postgres npm run test:db
 set -euo pipefail
-DB="careeros_test_$$"
+DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
 trap 'psql -d postgres -qc "drop database if exists $DB" >/dev/null' EXIT
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/stub_auth.sql

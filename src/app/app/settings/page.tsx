@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Profile" };
 const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   connected: { tone: "ok", text: "Gmail connected. Add the people you email from Contacts → Suggested from Gmail." },
   cancelled: { tone: "error", text: "Gmail wasn't connected because the Google sign-in was cancelled." },
-  scope: { tone: "error", text: "Gmail wasn't connected. Tick the box that allows CareerOS to read your email, then try again." },
+  scope: { tone: "error", text: "Gmail wasn't connected. Tick the box that allows COSIT to read your email, then try again." },
   error: { tone: "error", text: "Gmail couldn't be connected. Please try again." },
 };
 
@@ -101,7 +101,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           ) : (
             <div className="space-y-3 text-sm text-slate-700">
               <p>
-                Connect Gmail to log emails you exchange with your saved contacts automatically. CareerOS reads only the
+                Connect Gmail to log emails you exchange with your saved contacts automatically. COSIT reads only the
                 sender, recipients, subject and date of those emails. It never sends, deletes or changes mail, and you can
                 disconnect at any time.
               </p>

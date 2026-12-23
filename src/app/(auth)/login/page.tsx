@@ -34,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </SubmitButton>
       </ActionForm>
       <p className="mt-6 text-center text-sm text-slate-600">
-        New to CareerOS?{" "}
+        New to COSIT?{" "}
         <Link href="/signup" className="font-medium text-indigo-600 hover:text-indigo-500">
           Create a free account
         </Link>
