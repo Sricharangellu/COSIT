@@ -2,14 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
-// Handles the links in the sign-up confirmation and password reset emails.
+// Handles the link in the sign-up confirmation email.
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  // Exact match only, so the link can never redirect anywhere else.
-  const isReset = searchParams.get("next") === "/reset-password";
   const supabase = await createClient();
 
   let ok = false;
@@ -21,11 +19,6 @@ export async function GET(request: NextRequest) {
 
   const target = request.nextUrl.clone();
   target.search = "";
-  if (isReset) {
-    target.pathname = ok ? "/reset-password" : "/forgot-password";
-    if (!ok) target.searchParams.set("error", "link");
-    return NextResponse.redirect(target);
-  }
   target.pathname = ok ? "/app" : "/login";
   if (!ok) {
     // A ?code= only arrives after Supabase has already verified the email. The exchange fails when the

@@ -84,7 +84,7 @@ describe("taskSchema", () => {
 
 describe("password reset schemas", () => {
   const reset = (password: string, confirm_password: string) =>
-    parseForm(resetPasswordSchema, fd({ password, confirm_password }));
+    parseForm(resetPasswordSchema, fd({ password, confirm_password, access_token: "a", refresh_token: "r" }));
 
   it("accepts a valid email and rejects a malformed one", () => {
     expect(parseForm(forgotPasswordSchema, fd({ email: "sam@example.com" })).data).toBeDefined();

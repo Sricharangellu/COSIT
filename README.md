@@ -57,8 +57,8 @@ PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Post
 ## Deploy (Vercel + Supabase)
 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
-   `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` covers the password reset link's
-   `?next=` parameter). For local development also add `http://localhost:3000/**`.
+   `https://<your-domain>/auth/confirm` and `https://<your-domain>/reset-password` (password reset) to the redirect
+   URLs. For local development also add `http://localhost:3000/**`.
 2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
    (the built-in sender is rate-limited).
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and

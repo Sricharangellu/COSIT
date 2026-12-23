@@ -160,13 +160,24 @@ export const forgotPasswordSchema = z.object({
 });
 
 export const resetPasswordSchema = z
-  .object({ password: newPassword, confirm_password: z.string() })
+  .object({
+    password: newPassword,
+    confirm_password: z.string(),
+    access_token: z.string().min(1).max(8192),
+    refresh_token: z.string().min(1).max(1024),
+  })
   .refine((v) => v.password === v.confirm_password, {
     message: "Passwords don't match",
     path: ["confirm_password"],
   });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
+export type FormState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  ok?: boolean;
+  message?: string;
+  linkExpired?: boolean;
+};
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined
