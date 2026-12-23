@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:db": "bash scripts/test-db.sh"
+    "test:db": "bash scripts/test-db.sh",
+    "build:test": "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54999 NEXT_PUBLIC_SUPABASE_ANON_KEY=test NEXT_PUBLIC_SITE_URL=http://localhost:3111 next build",
+    "test:e2e": "node tests/e2e/workspaces.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "pg": "^8.23.1",
     "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",

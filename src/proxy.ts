@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/next-path";
 
-// Refreshes the Supabase session cookie and keeps signed-out visitors out of /app.
+// Refreshes the Supabase session cookie and sends signed-out visitors to the login page.
 // This is an optimistic check only; every page and action verifies the user again.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -22,23 +23,24 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  const redirectTo = (path: string) => {
+    const redirect = NextResponse.redirect(new URL(path, request.url));
+    // Keep a session cookie that was refreshed or cleared just now.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
+  };
+
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!data.user && path.startsWith("/app")) {
-    const login = request.nextUrl.clone();
-    login.pathname = "/login";
-    login.search = "";
-    return NextResponse.redirect(login);
+  const authPage = path === "/login" || path === "/signup";
+  if (!data.user && !authPage) {
+    const next = safeNext(path);
+    return redirectTo(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
-  if (data.user && (path === "/login" || path === "/signup")) {
-    const app = request.nextUrl.clone();
-    app.pathname = "/app";
-    app.search = "";
-    return NextResponse.redirect(app);
-  }
+  if (data.user && authPage) return redirectTo(safeNext(request.nextUrl.searchParams.get("next")) ?? "/app");
   return response;
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup"],
+  matcher: ["/app/:path*", "/workspaces", "/onboarding", "/w/:path*", "/invite/:path*", "/login", "/signup"],
 };

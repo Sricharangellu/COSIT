@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { renameWorkspace } from "@/app/workspace-actions";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Card, CardTitle, Field, Input, PageHeader, formatDate } from "@/components/ui";
+import { requireWorkspace } from "@/lib/workspace";
+
+export const metadata: Metadata = { title: "Settings" };
+
+type Entry = { id: number; actor_id: string | null; action: string; details: Record<string, string>; at: string };
+
+const describe: Record<string, (d: Record<string, string>) => string> = {
+  "workspace.created": () => "created the workspace",
+  "workspace.renamed": (d) => `renamed the workspace from ${d.from} to ${d.to}`,
+  "member.invited": (d) => `invited ${d.email} as ${d.role}`,
+  "invitation.cancelled": (d) => `cancelled the invitation for ${d.email}`,
+  "member.joined": (d) => `joined as ${d.role}`,
+  "member.role_changed": (d) => `changed ${d.email} from ${d.from} to ${d.to}`,
+  "member.removed": (d) => `removed ${d.email}`,
+  "member.left": () => "left the workspace",
+};
+
+export default async function SettingsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { supabase, workspace, can } = await requireWorkspace((await params).id);
+  const audit = can("audit.read");
+  const [log, team] = await Promise.all([
+    audit
+      ? supabase.from("audit_logs").select("id, actor_id, action, details, at").eq("workspace_id", workspace.id).order("id", { ascending: false }).limit(50)
+      : { data: [], error: null },
+    supabase.rpc("workspace_team", { ws: workspace.id }),
+  ]);
+  const failed = log.error ?? team.error;
+  if (failed) throw new Error(`Could not load settings: ${failed.message}`);
+  const names = new Map((team.data as { user_id: string; full_name: string | null; email: string }[]).map((m) => [m.user_id, m.full_name || m.email]));
+  const entries = log.data as Entry[];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Settings" description={workspace.name} />
+      <Card>
+        <CardTitle>Workspace name</CardTitle>
+        {can("workspace.manage") ? (
+          <ActionForm action={renameWorkspace} className="space-y-4" resetOnSuccess={false}>
+            <input type="hidden" name="$workspace" value={workspace.id} />
+            <Field label="Name" htmlFor="name">
+              <Input key={workspace.name} id="name" name="name" defaultValue={workspace.name} maxLength={120} required />
+            </Field>
+            <SubmitButton>Save name</SubmitButton>
+          </ActionForm>
+        ) : (
+          <p className="text-sm text-slate-600">{workspace.name}. An owner or admin can change it.</p>
+        )}
+      </Card>
+      {audit ? (
+        <Card>
+          <CardTitle>Recent changes</CardTitle>
+          <ul className="space-y-2 text-sm">
+            {entries.map((e) => (
+              <li key={e.id}>
+                <span className="font-medium">{names.get(e.actor_id ?? "") ?? "Former member"}</span>{" "}
+                {describe[e.action]?.(e.details) ?? e.action}{" "}
+                <span className="text-slate-500">· {formatDate(e.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

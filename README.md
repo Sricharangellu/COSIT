@@ -39,11 +39,25 @@ row-level security) · Zod · Vitest · Vercel.
 - Every server action re-checks the session with `supabase.auth.getUser()` and validates input with Zod.
 - `supabase/tests/rls_test.sql` proves the isolation rules; CI runs it on every push.
 
+## Workspaces
+
+People can create one personal workspace and any number of organizations, invite colleagues and give them roles.
+The job search pages under `/app` do not use workspaces yet: their records still belong to one person.
+
+- The address contains the workspace (`/w/<id>`). `requireWorkspace` checks membership on every page, and the database
+  checks it again. People can only read workspaces they belong to, and nobody writes these tables directly: every change
+  goes through a function that checks the caller's role (`supabase/migrations/20261223000000_workspaces.sql`).
+- New business tables need a required `workspace_id` and policies built on `has_permission(workspace_id, '...')`.
+- Roles and what they allow are rows in `roles` and `role_permissions`. Only owners can choose admins and owners.
+- An invitation link works once, for 7 days, for the invited and confirmed email. Only a hash is stored. The app does
+  not send invitation emails: whoever invites copies the link.
+- Rollback: drop the tables and functions the migration creates. It changes nothing that existed before.
+
 ## Run it locally
 
 1. Create a free project at [supabase.com](https://supabase.com) (or run `npx supabase start` with Docker).
 2. Apply the schema: `npx supabase link --project-ref <ref>` then `npx supabase db push`
-   (or paste `supabase/migrations/20261221000000_init.sql` into the SQL editor).
+   (or paste each file in `supabase/migrations/` into the SQL editor, in order).
 3. `cp .env.example .env.local` and fill in the project URL and anon key (Project settings → API).
 4. `npm install && npm run dev`, then open http://localhost:3000.
 
@@ -52,12 +66,13 @@ row-level security) · Zod · Vitest · Vercel.
 ```bash
 npm run lint && npm run typecheck && npm test   # app
 PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Postgres 15+
+npm run build:test && npm run test:e2e           # workspaces in a browser; needs the same Postgres and Playwright
 ```
 
 ## Deploy (Vercel + Supabase)
 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
-   `https://<your-domain>/auth/confirm` to the redirect URLs.
+   `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` lets invitation links survive confirmation).
 2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
    (the built-in sender is rate-limited).
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and

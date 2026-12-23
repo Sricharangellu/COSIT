@@ -5,18 +5,18 @@ import { SubmitButton } from "@/components/action-form";
 import { Field, Input } from "@/components/ui";
 import { signUp } from "../actions";
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next: string | null }) {
   const [state, action] = useActionState(signUp, {});
   if (state.ok) {
     return (
       <div role="status" className="mt-6 rounded-md bg-green-50 p-4 text-sm text-green-800">
-        Check your inbox. We sent a link to confirm your email. Once you click it, you&apos;ll land in your
-        workspace.
+        Check your inbox. We sent a link to confirm your email. Click it to continue.
       </div>
     );
   }
   return (
     <form action={action} className="mt-6 space-y-4" noValidate>
+      {next ? <input type="hidden" name="$next" value={next} /> : null}
       <Field label="Full name" htmlFor="full_name">
         <Input id="full_name" name="full_name" autoComplete="name" required />
       </Field>

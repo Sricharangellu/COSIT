@@ -41,3 +41,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Migrations and row-level security tests
         run: bash scripts/test-db.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:test
+      - name: Browser test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          npm run test:e2e

@@ -12,6 +12,7 @@ const items = [
   { href: "/app/contacts", label: "Contacts" },
   { href: "/app/tasks", label: "Tasks" },
   { href: "/app/settings", label: "Profile" },
+  { href: "/workspaces", label: "Workspaces" },
 ];
 
 export function Nav() {

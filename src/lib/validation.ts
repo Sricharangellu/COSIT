@@ -153,7 +153,19 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password").max(72),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
+const workspaceName = reqText(120, "Name");
+
+export const workspaceSchema = z.object({
+  type: z.enum(["personal", "organization"], "Choose who the workspace is for"),
+  name: workspaceName,
+});
+export const renameSchema = z.object({ name: workspaceName });
+export const inviteSchema = z.object({
+  email: z.string().trim().pipe(z.email("Enter a valid email address").max(254)),
+  role: z.string().min(1, "Choose a role"),
+});
+
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; link?: string };
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined
