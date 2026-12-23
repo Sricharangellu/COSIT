@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
+import { safeNext } from "@/lib/next-path";
 import { parseForm, signInSchema, signUpSchema, type FormState } from "@/lib/validation";
 
 export async function signIn(_: FormState, formData: FormData): Promise<FormState> {
@@ -20,7 +21,7 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
           : "Email or password is incorrect.",
     };
   }
-  redirect("/app");
+  redirect(safeNext(formData.get("$next")) ?? "/app");
 }
 
 export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
@@ -28,12 +29,13 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
   const origin = (await headers()).get("origin") ?? env.siteUrl();
+  const next = safeNext(formData.get("$next"));
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.full_name },
-      emailRedirectTo: `${origin}/auth/confirm`,
+      emailRedirectTo: `${origin}/auth/confirm${next ? `?next=${encodeURIComponent(next)}` : ""}`,
     },
   });
   if (error) {
@@ -43,5 +45,5 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   }
   // With email confirmation on (recommended), there is no session yet.
   if (!data.session) return { ok: true };
-  redirect("/app");
+  redirect(next ?? "/app");
 }

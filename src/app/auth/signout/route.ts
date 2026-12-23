@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/next-path";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
+  const next = safeNext((await request.formData()).get("next"));
   await supabase.auth.signOut();
   const target = request.nextUrl.clone();
   target.pathname = "/login";
-  target.search = "";
+  target.search = next ? `?next=${encodeURIComponent(next)}` : "";
   return NextResponse.redirect(target, { status: 303 });
 }
