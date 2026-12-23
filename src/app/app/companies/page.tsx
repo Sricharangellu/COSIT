@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Details, EmptyState, PageHeader, cn } from "@/components/ui";
+import { Badge, Details, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KINDS, COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
 import type { Company } from "@/lib/types";
@@ -29,7 +29,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Vendors & companies" description="Staffing vendors, end clients and direct employers." />
+      <PageHeader title={`Vendors & companies (${companies.length})`} description="Staffing vendors, end clients and direct employers." />
 
       <Details summary="Add a company" open={companies.length === 0 && !kind && !q}>
         <ActionForm action={createCompany} className="space-y-4">
@@ -54,16 +54,19 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
             </Link>
           ))}
         </div>
-        <form className="w-full sm:w-64">
+        <form className="flex w-full items-center gap-2 sm:w-96">
           {kind ? <input type="hidden" name="kind" value={kind} /> : null}
           <label htmlFor="company-search" className="sr-only">Search companies</label>
           <input
+            key={q}
             id="company-search"
             name="q"
             defaultValue={q}
             placeholder="Search by name"
-            className="block w-full rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
+            className="block w-full min-w-0 rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
           />
+          <button type="submit" className={buttonClass.secondary}>Search</button>
+          {q ? <Link href={kind ? `/app/companies?kind=${kind}` : "/app/companies"} className={buttonClass.ghost}>Clear</Link> : null}
         </form>
       </div>
 

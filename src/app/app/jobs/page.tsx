@@ -35,7 +35,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Jobs"
+        title={`Jobs (${jobs.length})`}
         description="Each job is one real role at one end client. Add every vendor that submitted you to it."
         action={<Link href="/app/jobs/new" className={buttonClass.primary}>Add a job</Link>}
       />
@@ -54,8 +54,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </div>
       {jobs.length === 0 ? (
-        <EmptyState title="No jobs here">
-          <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add your first job</Link>
+        <EmptyState title={status ? `No ${JOB_STATUS_LABEL[status].toLowerCase()} jobs` : "No jobs yet"}>
+          <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add a job</Link>
         </EmptyState>
       ) : (
         <ul className="grid gap-3">

@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -27,6 +28,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     .maybeSingle<Row>();
   if (!contact) notFound();
 
+  const timeZone = await getTimeZone();
   const [subsRes, actsRes, tasksRes, companiesRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -47,7 +49,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         description={
           <span>
             {[contact.title, contact.company?.name].filter(Boolean).join(" at ") || "No title"}
-            {" · "}Last contact {formatDate(contact.last_contacted_at)}
+            {" · "}Last contact {formatDate(contact.last_contacted_at, false, timeZone)}
           </span>
         }
         action={<ConfirmButton action={deleteContact} fields={{ id }} label="Delete" confirmText={`Delete ${contact.full_name} and their activity log?`} />}
@@ -104,7 +106,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       </div>
 
       <Details summary="Edit contact details">
-        <ActionForm action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+        <ActionForm requireChanges action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
           <ContactFields value={contact} companies={(companiesRes.data ?? []) as Company[]} />
           <SubmitButton>Save changes</SubmitButton>

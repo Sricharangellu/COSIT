@@ -42,7 +42,7 @@ const plans = [
     name: "Pro",
     price: "$9.99",
     note: "per month, coming soon",
-    items: ["Everything in Free", "Gmail and Outlook sync", "Calendar integration", "Analytics"],
+    items: ["Everything in Free", "Outlook sync", "Calendar integration", "Analytics"],
     cta: null,
     highlight: false,
   },

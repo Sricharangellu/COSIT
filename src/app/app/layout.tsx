@@ -1,13 +1,21 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { CreatedNotice } from "@/components/created-notice";
+import { TimeZoneSync } from "@/components/timezone-sync";
 import { Logo } from "@/components/logo";
 import { requireUser } from "@/lib/auth";
 import { Nav } from "./_components/nav";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user } = await requireUser();
+  const timeZone = await getTimeZone();
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+      <TimeZoneSync current={timeZone} />
+      <Suspense>
+        <CreatedNotice />
+      </Suspense>
       <aside className="border-b border-slate-200 bg-white px-3 py-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
         <div className="mb-4 flex items-center justify-between px-2 md:mb-6">
           <Link href="/app">

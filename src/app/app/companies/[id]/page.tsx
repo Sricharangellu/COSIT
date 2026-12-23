@@ -77,7 +77,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           )}
           <div className="mt-4">
             <Details summary="Add a contact here">
-              <ActionForm action={createContact} className="space-y-4">
+              <ActionForm action={createContact} className="space-y-4" successMessage="Contact added.">
                 <ContactFields companies={(allCompaniesRes.data ?? []) as Company[]} defaultCompanyId={id} />
                 <SubmitButton>Save contact</SubmitButton>
               </ActionForm>
@@ -143,7 +143,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       </div>
 
       <Details summary="Edit company details">
-        <ActionForm action={updateCompany} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+        <ActionForm requireChanges action={updateCompany} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
           <CompanyFields value={company} />
           <SubmitButton>Save changes</SubmitButton>

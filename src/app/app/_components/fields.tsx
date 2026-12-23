@@ -192,7 +192,7 @@ export function SubmissionFields({
         </Select>
       </Field>
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <Field label="Rate" htmlFor={`${p}-rate`}>
+        <Field label="Rate (USD)" htmlFor={`${p}-rate`}>
           <Input id={`${p}-rate`} name="rate" inputMode="decimal" placeholder="65" defaultValue={value?.rate ?? ""} />
         </Field>
         <Field label="Per" htmlFor={`${p}-rate_unit`}>
