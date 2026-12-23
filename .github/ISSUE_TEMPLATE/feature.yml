@@ -1,0 +1,18 @@
+name: Feature
+description: Something COSIT should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: "Who needs this, and what for?" }
+    validations: { required: true }
+  - type: textarea
+    id: criteria
+    attributes: { label: Acceptance criteria, description: What someone can check when it is done. }
+    validations: { required: true }
+  - type: input
+    id: milestone
+    attributes: { label: Milestone, description: "From docs/PROJECT_STATUS.md", placeholder: M6 }
+  - type: textarea
+    id: notes
+    attributes: { label: "Depends on, access and data", description: "Other issues, who may see or change it, database changes." }
