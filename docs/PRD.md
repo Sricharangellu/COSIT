@@ -30,7 +30,7 @@ Neither side sees the other's records.
 
 ## Scope
 
-**MVP, personal job search:** accounts and profile, companies, contacts, jobs, submissions with duplicate warning,
+**MVP, personal job search:** accounts, password reset and profile, companies, contacts, jobs, submissions with duplicate warning,
 pipeline, tasks, activity log, dashboard, optional read-only Gmail connection.
 
 **Current release, organizations:** workspaces and roles, shared CRM with import and merge, recruiting, finance.
