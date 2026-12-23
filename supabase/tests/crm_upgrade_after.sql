@@ -19,6 +19,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1
 insert into public.contacts (user_id, full_name) values ('00000000-0000-0000-0000-0000000000e1', 'Added by the old version');
 do $$ begin assert (select count(distinct workspace_id) from public.contacts) = 1, 'in the personal workspace'; end $$;
 
+-- "Save anyway" keeps a second contact with the same email, also where pull request 9's unique rule was in place.
+insert into public.contacts (user_id, full_name, email) values
+  ('00000000-0000-0000-0000-0000000000e1', 'Rick', 'rick@test.invalid'),
+  ('00000000-0000-0000-0000-0000000000e1', 'Rick', 'Rick@test.invalid');
+
 -- Deleting an account deletes its personal records.
 reset role;
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
