@@ -18,6 +18,10 @@ rename the heading to the date.
 - Form errors appear at the field, and typed text is kept (#8)
 - Plan and Gmail wording matches what the app does (#8)
 - "Save anyway" works when another contact has the same email (#17)
+- Enter on a dropdown no longer saves workspace forms (#19)
+
+**Security**
+- Claude Code connects to the live Supabase project read-only
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live

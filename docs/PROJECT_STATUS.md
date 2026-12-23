@@ -23,6 +23,8 @@ live in GitHub issues.
 
 "In progress" here means built and in review, not released.
 
+Launch is to **job seekers first**. Staffing companies follow on the same platform.
+
 ## Live database
 
 - History lists `20261221000000` and `20261221010000`. The schema matches them, plus the index `contacts_user_email_uniq`, which came
@@ -31,16 +33,29 @@ live in GitHub issues.
 
 ## Next
 
-1. Review #17 and merge it into the release (#15).
-2. Check issue #3 by hand: choosing a dropdown value must not submit the form.
-3. Close #9, which #15 replaces.
-4. Release #15: back up, run `trial.sql`, run `apply.sql`, compare the schema, mark its versions as applied, merge, walk through live.
+1. Review and merge into the release (#15), in this order: #17, #19, #18.
+2. Try a dropdown by hand on a Mac, then close issue #3. #19 fixes the workspace forms.
+3. Approve [PRD.md](PRD.md).
+4. Release #15: allow the redirect address, back up, run `trial.sql`, run `apply.sql`, compare the schema, mark its versions as applied, merge, walk through live.
 5. Bring #16 up to date with the release and test it with real email.
+
+## What only #9 has
+
+The release goes out without these. #9 stays open as the backlog for them, but never merge it: its migration clashes with the release.
+
+| Feature | In the release |
+| --- | --- |
+| Bulk complete and delete for tasks, bulk delete for contacts | No |
+| Drag and drop on the pipeline | No. The dropdown moves a submission |
+| Contact export to CSV | No. **First feature after the release** |
+| Contact import on the personal pages | Only through the personal workspace, `/w/<id>/contacts/import` |
+| One contact per email | Rejected: the app warns instead |
 
 ## Known problems and debt
 
 - GitHub cannot protect `main` on the current plan for a private repository. Pull requests and green CI are a habit, not a lock.
-- The browser tests took about 16 minutes in the CI run of #17.
+- Dates on the workspace settings and team pages use the server's time zone, not the user's.
+- Nothing checks that `supabase/release/*.sql` still matches the migrations.
 - See also the known gaps in [EDD.md](EDD.md#known-gaps).
 
 ## Definition of done

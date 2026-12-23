@@ -44,11 +44,12 @@ Browser ── Next.js on Vercel ── Supabase client with the user's session 
 
 ## Server interface
 
-There is no public API. The browser calls Server Actions, which return a `FormState` (`src/lib/validation.ts`): `ok`, `error` or
-`fieldErrors`.
+There is no public API. The browser calls Server Actions. Those behind forms return a `FormState` (`src/lib/validation.ts`): `ok`,
+`error` or `fieldErrors`. Some delete and toggle actions return nothing.
 
 | File | Covers | Access check |
 | --- | --- | --- |
+| `src/app/(auth)/actions.ts` | Sign up and log in | none: signed out |
 | `src/app/app/actions.ts` | Personal companies, contacts, jobs, submissions, tasks, activities, profile | `requireUser()` |
 | `src/app/app/gmail-actions.ts` | Gmail sync, suggestions, disconnect | `requireUser()` |
 | `src/app/workspace-actions.ts` | Workspaces, invitations, members | `requireUser()`, then database functions |
@@ -56,7 +57,7 @@ There is no public API. The browser calls Server Actions, which return a `FormSt
 | `src/app/w/[id]/_recruiting/actions.ts` | Candidates to placements | `recruiting.write` |
 | `src/app/w/[id]/_finance/actions.ts` | Rates, hours, invoices, payments, splits | `finance.write` |
 
-Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, `/auth/google/callback`.
+Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/auth/google/callback`, which saves the Gmail connection.
 
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.
@@ -64,7 +65,7 @@ written for the user.
 ## Security
 
 1. `src/proxy.ts` refreshes the session and redirects signed-out visitors. It is a convenience, not a boundary.
-2. `requireUser()` or `requireWorkspace(id)` runs first in every page and action. A workspace id from the browser proves nothing.
+2. `requireUser()` or `requireWorkspace(id)` runs first in every signed-in page and action. A workspace id from the browser proves nothing.
 3. Row-level security is the boundary. Policies use `workspaces_with('<permission>')`; profiles and Gmail connections belong to one person.
 4. Links between records are composite keys that include the workspace, so they cannot cross it.
 5. `anon` has no table access. New functions are revoked from `public` and `anon`.
@@ -83,21 +84,30 @@ written for the user.
 CI runs all four on every pull request. Add a test at the lowest layer that can catch the problem. A bug fix starts with a test
 that fails.
 
+**Run `build` and `typecheck` one after the other**, as CI does. The build rewrites `.next/types` while the type check reads it, so
+together they can fail with "Cannot find module './routes.js'". The browser suites also run one at a time: they share ports 3111,
+54999 and 55000.
+
+**Browser tests on a Mac:** `npm install --no-save playwright && npx playwright install chromium`, then download the PostgREST version
+named in `.github/workflows/ci.yml` and set `POSTGREST` to its path. It needs `libpq` (`brew install libpq`).
+
 A fresh database is not the live one. When live has something the migrations do not, add it to the upgrade test
 (`supabase/tests/crm_upgrade_before.sql` is an example).
 
 ## Deployment
 
-1. Merge to `main` through a pull request with green CI. Vercel builds a preview for each pull request and deploys `main`.
-2. Apply database changes **before** the code that needs them, with the owner's approval. Take a backup first.
-3. SQL run by hand, including `supabase/release/apply.sql`, does not update Supabase's migration history. Afterwards, compare the
+1. Allow `https://<your-domain>/auth/confirm**` as a redirect address in Supabase, or invited people lose their invitation when they
+   confirm their email.
+2. Merge to `main` through a pull request with green CI. Vercel builds a preview for each pull request and deploys `main`.
+3. Apply database changes **before** the code that needs them, with the owner's approval. Take a backup first.
+4. SQL run by hand, including `supabase/release/apply.sql`, does not update Supabase's migration history. Afterwards, compare the
    live schema with the files, then mark exactly those versions with
    `npx supabase migration repair --remote --status applied <versions>`. From CLI 3.7, commands act on the local database unless
    given `--remote`.
-4. Walk through the changed journey on the live address.
+5. Walk through the changed journey on the live address.
 
-**Rollback:** promote the previous deployment in Vercel. Database rollback is described for each area in the README; for the
-workspace migration it means restoring a backup.
+**Rollback:** promote the previous deployment in Vercel. Database rollback is described for each area in the README; for
+`20261224000000_workspace_crm.sql` it means restoring a backup.
 
 ## Known gaps
 

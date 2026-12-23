@@ -5,6 +5,8 @@ entries: add a new one that replaces it. Entries marked *recorded later* were re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| Dec 23, 2026 | **Serve job seekers and small staffing companies** on one platform, with separate experiences and permissions. **Launch to job seekers first** | The owner's decision. The personal pages have had a user test, and workspaces keep the two apart |
+| Dec 23, 2026 | **Release without the remaining features of #9.** Contact export comes first afterwards | The owner's decision. People should be able to take their data with them |
 | Dec 23, 2026 | **Warn about duplicate contacts, do not forbid them** (pull request 17) | People can share an email. A unique rule would break "Save anyway" |
 | Dec 23, 2026 | **Short-lived branches into `main`, no `develop` branch** | Vercel previews every pull request, and one person approves. Revisit when several people release together |
 | Dec 23, 2026 | **Keep Supabase for database and sign-in.** No Clerk or MongoDB | Row-level security relies on Supabase Auth, and the data is relational. A second source of truth adds risk |

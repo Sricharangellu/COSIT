@@ -7,8 +7,17 @@ What COSIT is for and what it must do. How it is built is in [EDD.md](EDD.md); w
 
 ## Vision
 
-One place for a career in contract work: who you know, which jobs you were sent to, by whom and at what rate. The same
-records also serve the small staffing companies on the other side of that work.
+One platform for contract work, with two experiences: job seekers track who they know and where they were sent, and small staffing
+companies run recruiting and finance. Decided Dec 23, 2026: both are supported, and COSIT launches to **job seekers first**.
+
+| | Job seekers | Small staffing companies |
+| --- | --- | --- |
+| Where | `/app`, the personal workspace | `/w/<id>`, an organization's workspace |
+| Manage | Applications, vendors, contacts, follow-ups, offers | Clients, candidates, submissions, placements, finance |
+| Access | Only that person | Five roles |
+| Shared | Accounts, contacts, companies, jobs, submissions, tasks, activity log | the same |
+
+Neither side sees the other's records.
 
 ## Users
 
@@ -26,7 +35,9 @@ pipeline, tasks, activity log, dashboard, optional read-only Gmail connection.
 
 **Current release, organizations:** workspaces and roles, shared CRM with import and merge, recruiting, finance.
 
-**Later:** communication, billing, WhatsApp Business, AI, Outlook, calendar, browser extension, mobile app. The order is in
+**Next after the release:** contact export for job seekers, so they can take their data with them.
+
+**Later:** the rest of #9 (bulk actions, pipeline drag and drop, import on the personal pages), communication, billing, WhatsApp Business, AI, Outlook, calendar, browser extension, mobile app. The order is in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 **Not planned:** moving money, running payroll, tax advice, deciding work eligibility, unsolicited bulk messages.
@@ -48,7 +59,8 @@ pipeline, tasks, activity log, dashboard, optional read-only Gmail connection.
    - A person sees only the workspaces they belong to, and only the areas their role allows.
 6. **Place a candidate.** Check, approve, submit, interview, offer, place.
    - Approval needs all five checks with evidence. Nobody is approved automatically.
-   - A submission needs a signed right to represent and the candidate's agreement to that job and rate.
+   - A submission needs a signed right to represent, the candidate's agreement to that job and rate, and eligibility confirmed
+     for that job.
 7. **Bill for a placement.** Set rates, enter and approve hours, invoice, record payment.
    - Approved amounts never change. Mistakes are cancelled with a reason and entered again.
    - An invoice cannot be paid beyond its total.

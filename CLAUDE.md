@@ -63,8 +63,8 @@ Every feature must honor all three layers:
    record. `profiles` and `gmail_connections` belong to one person. `anon` has no table access.
 
 Rules that must never be skipped (approvals, placements, all of finance) are database functions, and those tables have no direct
-writes. Never use a service-role key. For a new table follow `docs/DATABASE_SCHEMA.md`. Every mutation is a server action that checks
-access and validates with Zod.
+writes. Never use a service-role key. For a new table follow `docs/DATABASE_SCHEMA.md`. Mutations are server actions that check
+access and validate with Zod (the Google callback is the one route handler that writes).
 
 ## How a request flows
 
@@ -88,6 +88,7 @@ access and validates with Zod.
 - Check open pull requests before building: the work may already exist.
 - Branch from `main` (`feat/`, `fix/`, `docs/`), open a pull request, never push to `main`. GitHub does not enforce this here.
 - In the same pull request, add a line to `docs/CHANGELOG.md` and correct the documents the change made untrue. No others.
+- Run `build` and `typecheck` one after the other: the build rewrites files the type check reads.
 - Fix causes, not symptoms. A bug fix starts with a failing test. Say what was not tested.
 
 ## Live database
