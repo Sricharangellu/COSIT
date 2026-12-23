@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { getTimeZone } from "@/lib/request-timezone";
+import { localToIso } from "@/lib/timezone";
 import {
   activitySchema,
   companySchema,
@@ -29,6 +31,12 @@ function dbFailure(error: DbError, duplicateMessage = "That already exists."): F
   return { error: "Something went wrong saving that. Please try again." };
 }
 
+/** datetime-local inputs carry no zone, so read them in the visitor's. */
+async function zoned(formData: FormData, key: string) {
+  const value = formData.get(key);
+  if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
+}
+
 const idSchema = z.uuid();
 function getId(formData: FormData, key = "id"): string {
   const parsed = idSchema.safeParse(formData.get(key));
@@ -39,6 +47,12 @@ function getId(formData: FormData, key = "id"): string {
 function refresh(...paths: string[]) {
   revalidatePath("/app", "layout");
   for (const p of paths) revalidatePath(p);
+}
+
+/** A prospect has not been submitted; anything further gets stamped once. */
+function submittedAt(status: string, existing: string | null | undefined) {
+  if (status === "prospect") return { submitted_at: null };
+  return existing ? {} : { submitted_at: new Date().toISOString() };
 }
 
 // ---------------------------------------------------------------------------
@@ -55,7 +69,7 @@ export async function createCompany(_: FormState, formData: FormData): Promise<F
     .single();
   if (error) return dbFailure(error, "You already have a company with that name and type.");
   refresh();
-  if (formData.get("$redirect") === "detail") redirect(`/app/companies/${data.id}`);
+  if (formData.get("$redirect") === "detail") redirect(`/app/companies/${data.id}?created=1`);
   return { ok: true };
 }
 
@@ -84,6 +98,17 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
   const { supabase, user } = await requireUser();
   const parsed = parseForm(contactSchema, formData);
   if (parsed.error) return parsed.error;
+  if (formData.get("$allowDuplicate") !== "1") {
+    const exact = (v: string) => v.replace(/[%_\\]/g, (m) => `\\${m}`);
+    const query = supabase.from("contacts").select("id").ilike("full_name", exact(parsed.data.full_name));
+    const { data: same } = await (parsed.data.email
+      ? query.ilike("email", exact(parsed.data.email))
+      : query.is("email", null)
+    ).limit(1);
+    if (same?.length) {
+      return { error: "You already have a contact with this name and email.", duplicateId: same[0]!.id as string };
+    }
+  }
   const { data, error } = await supabase
     .from("contacts")
     .insert({ ...parsed.data, user_id: user.id })
@@ -91,7 +116,7 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
     .single();
   if (error) return dbFailure(error);
   refresh();
-  if (formData.get("$redirect") === "detail") redirect(`/app/contacts/${data.id}`);
+  if (formData.get("$redirect") === "detail") redirect(`/app/contacts/${data.id}?created=1`);
   return { ok: true };
 }
 
@@ -127,7 +152,7 @@ export async function createJob(_: FormState, formData: FormData): Promise<FormS
     .single();
   if (error) return dbFailure(error);
   refresh();
-  redirect(`/app/jobs/${data.id}`);
+  redirect(`/app/jobs/${data.id}?created=1`);
 }
 
 export async function updateJob(_: FormState, formData: FormData): Promise<FormState> {
@@ -178,7 +203,11 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   const id = getId(formData);
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("submissions").update(parsed.data).eq("id", id);
+  const { data: current } = await supabase.from("submissions").select("submitted_at").eq("id", id).single();
+  const { error } = await supabase
+    .from("submissions")
+    .update({ ...parsed.data, ...submittedAt(parsed.data.status, current?.submitted_at) })
+    .eq("id", id);
   if (error) return dbFailure(error, "This vendor already has a submission for this job.");
   refresh();
   return { ok: true };
@@ -197,11 +226,10 @@ export async function setSubmissionStatus(formData: FormData) {
     .select("submitted_at")
     .eq("id", id)
     .single();
-  const update: Record<string, unknown> = { status };
-  if (status !== "prospect" && current && !current.submitted_at) {
-    update.submitted_at = new Date().toISOString();
-  }
-  await supabase.from("submissions").update(update).eq("id", id);
+  await supabase
+    .from("submissions")
+    .update({ status, ...submittedAt(status, current?.submitted_at) })
+    .eq("id", id);
   refresh();
 }
 
@@ -216,6 +244,7 @@ export async function deleteSubmission(formData: FormData) {
 // ---------------------------------------------------------------------------
 export async function createTask(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  await zoned(formData, "due_at");
   const parsed = parseForm(taskSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("tasks").insert({ ...parsed.data, user_id: user.id });
@@ -245,6 +274,7 @@ export async function deleteTask(formData: FormData) {
 // ---------------------------------------------------------------------------
 export async function createActivity(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  await zoned(formData, "occurred_at");
   const parsed = parseForm(activitySchema, formData);
   if (parsed.error) return parsed.error;
   const { occurred_at, ...rest } = parsed.data;

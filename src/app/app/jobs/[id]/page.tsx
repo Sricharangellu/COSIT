@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -47,6 +48,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     .maybeSingle<JobRow>();
   if (!job) notFound();
 
+  const timeZone = await getTimeZone();
   const [subsRes, companiesRes, contactsRes, actsRes, tasksRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -137,7 +139,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
-                      {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at)}` : ""}
+                      {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
                     </p>
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
@@ -147,7 +149,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     <form action={setSubmissionStatus}>
                       <input type="hidden" name="id" value={s.id} />
                       <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
-                      <AutoSubmitSelect id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
+                      <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
                         {SUBMISSION_STATUSES.map((st) => (
                           <option key={st} value={st}>
                             {SUBMISSION_STATUS_LABEL[st]}
@@ -161,7 +163,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 <details className="mt-3">
                   <summary className="cursor-pointer text-sm text-indigo-700">Edit submission</summary>
                   <div className="mt-3 space-y-3">
-                    <ActionForm action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+                    <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
                       <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} />
                       <SubmitButton>Save submission</SubmitButton>
@@ -178,7 +180,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {companies.some((c) => c.kind === "vendor" && !usedVendors.has(c.id)) || !usedVendors.has("direct") ? null : (
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
-            <ActionForm action={createSubmission} className="space-y-4">
+            <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
               <SubmissionFields jobId={id} companies={companies} contacts={contacts} />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
@@ -208,7 +210,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       ) : null}
 
       <Details summary="Edit job details">
-        <ActionForm action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+        <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
           <JobFields value={job} companies={companies} />
           <SubmitButton>Save changes</SubmitButton>

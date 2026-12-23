@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Field, Input, Select, Textarea, formatDate } from "@/components/ui";
 import { ACTIVITY_KINDS, ACTIVITY_KIND_LABEL } from "@/lib/domain";
@@ -7,12 +8,13 @@ import { createActivity, deleteActivity } from "../actions";
 type Links = { company_id?: string; contact_id?: string; job_id?: string; submission_id?: string };
 
 /** Notes, call logs, email links and meetings for one record, with a form to add more. */
-export function ActivityLog({ activities, links, title = "Activity" }: { activities: Activity[]; links: Links; title?: string }) {
+export async function ActivityLog({ activities, links, title = "Activity" }: { activities: Activity[]; links: Links; title?: string }) {
+  const timeZone = await getTimeZone();
   const p = Object.values(links)[0] ?? "x";
   return (
     <Card>
       <CardTitle>{title}</CardTitle>
-      <ActionForm action={createActivity} className="space-y-3">
+      <ActionForm successMessage="Logged." action={createActivity} className="space-y-3">
         {Object.entries(links).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
         <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
           <Field label="Type" htmlFor={`${p}-act-kind`}>
@@ -47,7 +49,7 @@ export function ActivityLog({ activities, links, title = "Activity" }: { activit
               <div className="min-w-0 flex-1">
                 <p className="text-sm whitespace-pre-wrap text-slate-800">{a.summary}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {formatDate(a.occurred_at, true)}
+                  {formatDate(a.occurred_at, true, timeZone)}
                   {a.link_url ? (
                     <>
                       {" · "}

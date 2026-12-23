@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -25,12 +26,13 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     supabase.from("companies").select("id, name, kind").order("name"),
   ]);
   const contacts = (data ?? []) as Row[];
+  const timeZone = await getTimeZone();
   const now = new Date();
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Contacts"
+        title={`Contacts (${contacts.length})`}
         description="Recruiters, account managers and hiring managers."
         action={
           <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
@@ -47,15 +49,18 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         </ActionForm>
       </Details>
 
-      <form className="max-w-xs">
+      <form className="flex max-w-md items-center gap-2">
         <label htmlFor="contact-search" className="sr-only">Search contacts</label>
         <input
+          key={q}
           id="contact-search"
           name="q"
           defaultValue={q}
           placeholder="Search name, email or title"
-          className="block w-full rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
+          className="block w-full min-w-0 rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
         />
+        <button type="submit" className={buttonClass.secondary}>Search</button>
+        {q ? <Link href="/app/contacts" className={buttonClass.ghost}>Clear</Link> : null}
       </form>
 
       {contacts.length === 0 ? (
@@ -110,9 +115,9 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="px-4 py-3">
                     {needsFollowUp(c.last_contacted_at, now) ? (
-                      <Badge tone="amber">{c.last_contacted_at ? formatDate(c.last_contacted_at) : "Never"}</Badge>
+                      <Badge tone="amber">{c.last_contacted_at ? formatDate(c.last_contacted_at, false, timeZone) : "Never"}</Badge>
                     ) : (
-                      <span className="text-slate-600">{formatDate(c.last_contacted_at)}</span>
+                      <span className="text-slate-600">{formatDate(c.last_contacted_at, false, timeZone)}</span>
                     )}
                   </td>
                 </tr>

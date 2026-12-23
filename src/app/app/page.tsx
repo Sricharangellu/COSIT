@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
@@ -14,6 +15,7 @@ export default async function Dashboard() {
   const now = new Date();
   const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
+  const timeZone = await getTimeZone();
   const [subsRes, tasksRes, contactsRes, profileRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -87,7 +89,7 @@ export default async function Dashboard() {
           <CardTitle action={<Link href="/app/pipeline" className="text-sm text-indigo-600">Open pipeline</Link>}>
             Pipeline
           </CardTitle>
-          <div className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="mb-5 grid grid-cols-3 gap-2 xl:grid-cols-6">
             {PIPELINE_COLUMNS.map((s) => (
               <div key={s} className="rounded-md bg-slate-50 p-2 text-center">
                 <p className="text-lg font-semibold">{stats.byStatus[s]}</p>
@@ -141,7 +143,7 @@ export default async function Dashboard() {
                       {c.full_name}
                     </Link>
                     <span className="shrink-0 text-xs text-slate-500">
-                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at)}` : "Never logged"}
+                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at, false, timeZone)}` : "Never logged"}
                     </span>
                   </li>
                 ))}
@@ -172,7 +174,7 @@ function Onboarding({ name }: { name?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome{name ? `, ${name}` : ""}</h1>
-      <p className="mt-1 text-sm text-slate-600">Three steps to get your search organised.</p>
+      <p className="mt-1 text-sm text-slate-600">Three steps to get your search organized.</p>
       <ol className="mt-6 grid gap-4 md:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.href}>

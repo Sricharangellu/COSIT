@@ -1,3 +1,5 @@
+import { dayKey } from "@/lib/timezone";
+
 // Pure domain logic and shared types. No I/O here, so it is easy to unit test.
 
 export const COMPANY_KINDS = ["vendor", "client", "employer"] as const;
@@ -181,20 +183,16 @@ export function formatPercent(value: number | null): string {
 
 export type TaskLike = { due_at: string | null; completed_at: string | null };
 
-export function taskState(task: TaskLike, now: Date = new Date()): "done" | "overdue" | "today" | "upcoming" | "someday" {
+export function taskState(
+  task: TaskLike,
+  now: Date = new Date(),
+  timeZone?: string,
+): "done" | "overdue" | "today" | "upcoming" | "someday" {
   if (task.completed_at) return "done";
   if (!task.due_at) return "someday";
   const due = new Date(task.due_at);
-  if (due.getTime() < now.getTime()) {
-    return sameDay(due, now) ? "today" : "overdue";
-  }
-  return sameDay(due, now) ? "today" : "upcoming";
-}
-
-function sameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-  );
+  if (dayKey(due, timeZone) === dayKey(now, timeZone)) return "today";
+  return due.getTime() < now.getTime() ? "overdue" : "upcoming";
 }
 
 /** Contacts you have not spoken to in a while are worth a check-in. */

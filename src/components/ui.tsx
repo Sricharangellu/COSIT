@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import { isValidElement, type ComponentProps, type ReactNode } from "react";
+import { FieldError } from "@/components/form-context";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -16,7 +17,7 @@ export const buttonClass = {
 };
 
 const inputBase =
-  "block w-full rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-600 focus:ring-inset";
+  "block w-full min-w-0 rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-600 focus:ring-inset";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputBase, props.className)} />;
@@ -41,13 +42,21 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const control = isValidElement<{ name?: string; required?: boolean }>(children) ? children.props : undefined;
   return (
-    <div className={className}>
+    <div className={cn("min-w-0 [&:has([data-field-error])_:is(input,select,textarea)]:ring-red-500", className)}>
       <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
         {label}
+        {control?.required ? (
+          <span aria-hidden className="text-red-700">
+            {" "}
+            *
+          </span>
+        ) : null}
       </label>
       {children}
       {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+      <FieldError name={control?.name} />
     </div>
   );
 }
@@ -138,13 +147,15 @@ export function Details({ summary, children, open }: { summary: string; children
   );
 }
 
-export function formatDate(value: string | null | undefined, withTime = false): string {
+export function formatDate(value: string | null | undefined, withTime = false, timeZone?: string): string {
   if (!value) return "—";
   const d = new Date(value);
+  const year = (x: Date) => x.toLocaleString("en-US", { year: "numeric", timeZone });
   return d.toLocaleString("en-US", {
+    timeZone,
     month: "short",
     day: "numeric",
-    year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    year: year(d) === year(new Date()) ? undefined : "numeric",
     ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
   });
 }
