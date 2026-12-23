@@ -1,10 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSignedInUser } from "@/lib/auth";
 import { SignUpForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Sign up" };
 
-export default function SignUpPage() {
+export default async function SignUpPage() {
+  if (await getSignedInUser()) redirect("/app");
   return (
     <>
       <h1 className="text-xl font-semibold text-slate-900">Create your account</h1>

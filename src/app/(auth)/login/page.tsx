@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, Input } from "@/components/ui";
+import { getSignedInUser } from "@/lib/auth";
 import { signIn } from "../actions";
 
 export const metadata: Metadata = { title: "Log in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  if (await getSignedInUser()) redirect("/app");
   const { error } = await searchParams;
   return (
     <>
@@ -33,6 +36,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Log in
         </SubmitButton>
       </ActionForm>
+      <p className="mt-4 text-center text-sm">
+        <Link href="/forgot-password" className="font-medium text-indigo-600 hover:text-indigo-500">
+          Forgot password?
+        </Link>
+      </p>
       <p className="mt-6 text-center text-sm text-slate-600">
         New to COSIT?{" "}
         <Link href="/signup" className="font-medium text-indigo-600 hover:text-indigo-500">

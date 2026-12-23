@@ -10,7 +10,7 @@ connect them, so you never lose track of who submitted you where.
 
 | Area | What it does |
 | --- | --- |
-| Accounts | Email + password sign-up with email confirmation (Supabase Auth), profile with target rate and work authorization |
+| Accounts | Email + password sign-up with email confirmation and password reset (Supabase Auth), profile with target rate and work authorization |
 | Vendors & companies | Staffing vendors, end clients and direct employers |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration |
@@ -57,7 +57,8 @@ PGHOST=localhost PGUSER=postgres npm run test:db # schema + RLS against any Post
 ## Deploy (Vercel + Supabase)
 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
-   `https://<your-domain>/auth/confirm` to the redirect URLs.
+   `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` covers the password reset link's
+   `?next=` parameter). For local development also add `http://localhost:3000/**`.
 2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
    (the built-in sender is rate-limited).
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and

@@ -22,23 +22,20 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
+  // Refreshes an expired session. Keep this call directly after creating the client.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  if (!data.user && path.startsWith("/app")) {
+  if (!data?.claims && path.startsWith("/app")) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";
     return NextResponse.redirect(login);
   }
-  if (data.user && (path === "/login" || path === "/signup")) {
-    const app = request.nextUrl.clone();
-    app.pathname = "/app";
-    app.search = "";
-    return NextResponse.redirect(app);
-  }
+  // Signed-in visitors are sent from /login and /signup to /app by those pages, not here: getClaims() can
+  // accept a revoked session that requireUser() rejects, which would loop between /login and /app.
   return response;
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/login", "/signup"],
+  matcher: ["/", "/app/:path*", "/login", "/signup", "/forgot-password", "/reset-password"],
 };

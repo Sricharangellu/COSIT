@@ -142,16 +142,29 @@ export const profileSchema = z.object({
   target_rate_unit: z.enum(RATE_UNITS).default("hourly"),
 });
 
+const newPassword = z.string().min(8, "Use at least 8 characters").max(72, "Use 72 characters or fewer");
+
 export const signUpSchema = z.object({
   full_name: reqText(120, "Name"),
   email: z.email("Enter a valid email address").max(254),
-  password: z.string().min(8, "Use at least 8 characters").max(72, "Use 72 characters or fewer"),
+  password: newPassword,
 });
 
 export const signInSchema = z.object({
   email: z.email("Enter a valid email address").max(254),
   password: z.string().min(1, "Enter your password").max(72),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email address").max(254),
+});
+
+export const resetPasswordSchema = z
+  .object({ password: newPassword, confirm_password: z.string() })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
 

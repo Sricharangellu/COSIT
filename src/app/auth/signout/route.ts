@@ -5,7 +5,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   await supabase.auth.signOut();
   const target = request.nextUrl.clone();
-  target.pathname = "/login";
+  target.pathname = "/";
   target.search = "";
   return NextResponse.redirect(target, { status: 303 });
 }

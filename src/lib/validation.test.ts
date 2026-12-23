@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { companySchema, contactSchema, jobSchema, parseForm, submissionSchema, taskSchema } from "./validation";
+import {
+  companySchema,
+  contactSchema,
+  forgotPasswordSchema,
+  jobSchema,
+  parseForm,
+  resetPasswordSchema,
+  submissionSchema,
+  taskSchema,
+} from "./validation";
 
 const fd = (obj: Record<string, string>) => {
   const f = new FormData();
@@ -70,5 +79,22 @@ describe("taskSchema", () => {
     const r = parseForm(taskSchema, fd({ title: "Call John", due_at: "2026-12-22T10:30" }));
     expect(r.data?.due_at).toMatch(/^2026-12-22T/);
     expect(parseForm(taskSchema, fd({ title: "Call John", due_at: "tomorrow-ish" })).error).toBeDefined();
+  });
+});
+
+describe("password reset schemas", () => {
+  const reset = (password: string, confirm_password: string) =>
+    parseForm(resetPasswordSchema, fd({ password, confirm_password }));
+
+  it("accepts a valid email and rejects a malformed one", () => {
+    expect(parseForm(forgotPasswordSchema, fd({ email: "sam@example.com" })).data).toBeDefined();
+    expect(parseForm(forgotPasswordSchema, fd({ email: "sam@" })).error?.error).toBe("Enter a valid email address");
+  });
+  it("accepts matching passwords", () => {
+    expect(reset("long-enough", "long-enough").data).toBeDefined();
+  });
+  it("rejects short and mismatched passwords", () => {
+    expect(reset("short", "short").error?.error).toBe("Use at least 8 characters");
+    expect(reset("long-enough", "different-one").error?.fieldErrors?.confirm_password).toBe("Passwords don't match");
   });
 });
