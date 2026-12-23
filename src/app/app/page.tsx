@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
   const { supabase } = await requireUser();
+  const timeZone = await getTimeZone();
   const now = new Date();
   const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -82,12 +84,12 @@ export default async function Dashboard() {
         <Stat label="Interview → offer" value={formatPercent(stats.offerRate)} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardTitle action={<Link href="/app/pipeline" className="text-sm text-indigo-600">Open pipeline</Link>}>
             Pipeline
           </CardTitle>
-          <div className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PIPELINE_COLUMNS.map((s) => (
               <div key={s} className="rounded-md bg-slate-50 p-2 text-center">
                 <p className="text-lg font-semibold">{stats.byStatus[s]}</p>
@@ -119,7 +121,7 @@ export default async function Dashboard() {
           )}
         </Card>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardTitle action={<Link href="/app/tasks" className="text-sm text-indigo-600">All tasks</Link>}>
               Due this week
@@ -141,7 +143,7 @@ export default async function Dashboard() {
                       {c.full_name}
                     </Link>
                     <span className="shrink-0 text-xs text-slate-500">
-                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at)}` : "Never logged"}
+                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at, false, timeZone)}` : "Never logged"}
                     </span>
                   </li>
                 ))}

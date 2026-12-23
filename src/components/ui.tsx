@@ -1,4 +1,6 @@
+import { dayKey } from "@/lib/timezone";
 import Link from "next/link";
+import { FieldError } from "@/components/field-error";
 import type { ComponentProps, ReactNode } from "react";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
@@ -47,6 +49,7 @@ export function Field({
         {label}
       </label>
       {children}
+      <FieldError htmlFor={htmlFor} />
       {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
     </div>
   );
@@ -138,13 +141,14 @@ export function Details({ summary, children, open }: { summary: string; children
   );
 }
 
-export function formatDate(value: string | null | undefined, withTime = false): string {
+export function formatDate(value: string | null | undefined, withTime = false, timeZone = "UTC"): string {
   if (!value) return "—";
   const d = new Date(value);
   return d.toLocaleString("en-US", {
+    timeZone,
     month: "short",
     day: "numeric",
-    year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    year: dayKey(d, timeZone).slice(0, 4) === dayKey(new Date(), timeZone).slice(0, 4) ? undefined : "numeric",
     ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
   });
 }

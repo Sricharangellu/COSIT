@@ -54,8 +54,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ))}
       </div>
       {jobs.length === 0 ? (
-        <EmptyState title="No jobs here">
-          <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add your first job</Link>
+        <EmptyState title={status ? `No ${JOB_STATUS_LABEL[status].toLowerCase()} jobs` : "No jobs yet"}>
+          <Link href={status && status !== "open" ? "/app/jobs?status=all" : "/app/jobs/new"} className="text-indigo-600 hover:underline">
+            {status && status !== "open" ? "See all jobs" : "Add a job"}
+          </Link>
         </EmptyState>
       ) : (
         <ul className="grid gap-3">

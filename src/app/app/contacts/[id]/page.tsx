@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -20,6 +21,7 @@ type SubRow = Submission & { job: Pick<Job, "id" | "title"> & { end_client: { na
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
+  const timeZone = await getTimeZone();
   const { data: contact } = await supabase
     .from("contacts")
     .select("*, company:companies(id, name)")
@@ -47,7 +49,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         description={
           <span>
             {[contact.title, contact.company?.name].filter(Boolean).join(" at ") || "No title"}
-            {" · "}Last contact {formatDate(contact.last_contacted_at)}
+            {" · "}Last contact {formatDate(contact.last_contacted_at, false, timeZone)}
           </span>
         }
         action={<ConfirmButton action={deleteContact} fields={{ id }} label="Delete" confirmText={`Delete ${contact.full_name} and their activity log?`} />}

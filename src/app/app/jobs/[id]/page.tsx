@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -40,6 +41,7 @@ type SubRow = Submission & {
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
+  const timeZone = await getTimeZone();
   const { data: job } = await supabase
     .from("jobs")
     .select("*, end_client:companies(id, name)")
@@ -137,7 +139,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
-                      {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at)}` : ""}
+                      {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
                     </p>
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
@@ -147,7 +149,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     <form action={setSubmissionStatus}>
                       <input type="hidden" name="id" value={s.id} />
                       <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
-                      <AutoSubmitSelect id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
+                      <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
                         {SUBMISSION_STATUSES.map((st) => (
                           <option key={st} value={st}>
                             {SUBMISSION_STATUS_LABEL[st]}

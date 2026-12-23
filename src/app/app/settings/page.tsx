@@ -1,3 +1,4 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
@@ -21,6 +22,7 @@ type GmailConnection = { google_email: string; connected_at: string; last_synced
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
   const { supabase, user } = await requireUser();
+  const timeZone = await getTimeZone();
   const [{ data }, { data: gmail }, params] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single<Profile>(),
     supabase
@@ -53,7 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <Input id="work_authorization" name="work_authorization" placeholder="H-1B, GC, US Citizen…" defaultValue={profile?.work_authorization ?? ""} />
             </Field>
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <Field label="Target rate" htmlFor="target_rate">
+              <Field label="Target rate (USD)" htmlFor="target_rate">
                 <Input id="target_rate" name="target_rate" inputMode="decimal" defaultValue={profile?.target_rate ?? ""} />
               </Field>
               <Field label="Per" htmlFor="target_rate_unit">
@@ -78,8 +80,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {gmail ? (
             <div className="space-y-4 text-sm text-slate-700">
               <p>
-                Connected as <strong>{gmail.google_email}</strong>. Last synced{" "}
-                {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true) : "never"}.
+                Connected as <strong>{gmail.google_email}</strong>. Last email sync:{" "}
+                {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true, timeZone) : "never. Press Sync now (viewing suggestions doesn't log email)"}.
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
               <div className="flex flex-wrap items-start gap-3">
@@ -116,7 +118,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">
           You&apos;re on the <Badge tone="indigo">{(profile?.plan ?? "free").toUpperCase()}</Badge> plan. Everything is free
-          during the beta. Pro and Premium (email sync, AI assistant) are coming soon.
+          during the beta. {gmailConfigured() ? "Gmail sync is included. " : ""}Pro and Premium (Outlook sync, calendar, AI assistant) are coming soon.
         </p>
       </Card>
     </div>

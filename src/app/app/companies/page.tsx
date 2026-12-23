@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, Details, EmptyState, PageHeader, cn } from "@/components/ui";
+import { SearchBox } from "@/components/search-box";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KINDS, COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
 import type { Company } from "@/lib/types";
@@ -54,17 +55,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
             </Link>
           ))}
         </div>
-        <form className="w-full sm:w-64">
-          {kind ? <input type="hidden" name="kind" value={kind} /> : null}
-          <label htmlFor="company-search" className="sr-only">Search companies</label>
-          <input
-            id="company-search"
-            name="q"
-            defaultValue={q}
-            placeholder="Search by name"
-            className="block w-full rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
-          />
-        </form>
+        <SearchBox id="company-search" label="Search companies" placeholder="Search by name" q={q} clearHref={kind ? `/app/companies?kind=${kind}` : "/app/companies"} hidden={kind ? { kind } : undefined} />
       </div>
 
       {companies.length === 0 ? (

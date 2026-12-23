@@ -1,12 +1,17 @@
-import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Field, Input, cn, formatDate } from "@/components/ui";
+import { getTimeZone } from "@/lib/request-timezone";
+import Link from "next/link";
+import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
+import { Badge, Field, Input, Select, cn, formatDate } from "@/components/ui";
 import { taskState } from "@/lib/domain";
 import type { Task } from "@/lib/types";
+import { ContactOptions, JobOptions } from "./options";
 import { createTask, deleteTask, toggleTask } from "../actions";
 
 type Links = { company_id?: string; contact_id?: string; job_id?: string; submission_id?: string };
 
-export function TaskForm({ links = {}, compact = false }: { links?: Links; compact?: boolean }) {
+type Choices = { contacts: { id: string; full_name: string }[]; jobs: { id: string; title: string }[] };
+
+export function TaskForm({ links = {}, compact = false, choices }: { links?: Links; compact?: boolean; choices?: Choices }) {
   const p = Object.values(links)[0] ?? "global";
   return (
     <ActionForm action={createTask} className={cn("grid gap-3", compact ? "" : "sm:grid-cols-[1fr_14rem_auto] sm:items-end")}>
@@ -20,6 +25,22 @@ export function TaskForm({ links = {}, compact = false }: { links?: Links; compa
       <div>
         <SubmitButton>Add</SubmitButton>
       </div>
+      {choices ? (
+        <div className="grid gap-3 sm:col-span-3 sm:grid-cols-2">
+          <Field label="Contact (optional)" htmlFor={`${p}-task-contact`}>
+            <Select id={`${p}-task-contact`} name="contact_id" defaultValue="">
+              <option value="">None</option>
+              <ContactOptions contacts={choices.contacts} />
+            </Select>
+          </Field>
+          <Field label="Job (optional)" htmlFor={`${p}-task-job`}>
+            <Select id={`${p}-task-job`} name="job_id" defaultValue="">
+              <option value="">None</option>
+              <JobOptions jobs={choices.jobs} />
+            </Select>
+          </Field>
+        </div>
+      ) : null}
     </ActionForm>
   );
 }
@@ -32,14 +53,16 @@ const stateBadge = {
   done: null,
 };
 
-export function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Task[]; now: Date; empty?: string }) {
+export async function TaskList({ tasks, now, empty = "No tasks.", bulkForm }: { tasks: Task[]; now: Date; empty?: string; bulkForm?: string }) {
+  const timeZone = await getTimeZone();
   if (tasks.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
   return (
     <ul className="divide-y divide-slate-100">
       {tasks.map((t) => {
-        const state = taskState(t, now);
+        const state = taskState(t, now, timeZone);
         return (
           <li key={t.id} className="flex items-center gap-3 py-2.5">
+            {bulkForm ? <input type="checkbox" name="ids" value={t.id} form={bulkForm} aria-label={`Select "${t.title}"`} /> : null}
             <form action={toggleTask}>
               <input type="hidden" name="id" value={t.id} />
               <input type="hidden" name="done" value={t.completed_at ? "false" : "true"} />
@@ -56,15 +79,16 @@ export function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Task[]; n
             </form>
             <div className="min-w-0 flex-1">
               <p className={cn("text-sm", t.completed_at ? "text-slate-400 line-through" : "text-slate-800")}>{t.title}</p>
-              {t.due_at ? <p className="text-xs text-slate-500">Due {formatDate(t.due_at, true)}</p> : null}
+              {t.due_at ? <p className="text-xs text-slate-500">Due {formatDate(t.due_at, true, timeZone)}</p> : null}
+              {t.contact_id || t.job_id ? (
+                <p className="flex gap-2 text-xs">
+                  {t.contact_id ? <Link className="text-indigo-600 hover:underline" href={`/app/contacts/${t.contact_id}`}>Contact</Link> : null}
+                  {t.job_id ? <Link className="text-indigo-600 hover:underline" href={`/app/jobs/${t.job_id}`}>Job</Link> : null}
+                </p>
+              ) : null}
             </div>
             {stateBadge[state]}
-            <form action={deleteTask}>
-              <input type="hidden" name="id" value={t.id} />
-              <button type="submit" className="text-xs text-slate-400 hover:text-red-600" aria-label={`Delete "${t.title}"`}>
-                Delete
-              </button>
-            </form>
+            <ConfirmButton action={deleteTask} fields={{ id: t.id }} label="Delete" confirmText="Delete task?" variant="ghost" />
           </li>
         );
       })}

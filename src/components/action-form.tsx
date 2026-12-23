@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { FieldErrors } from "@/components/field-error";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/validation";
 import { buttonClass, cn } from "@/components/ui";
@@ -16,7 +17,7 @@ export function ActionForm({
   children,
   className,
   resetOnSuccess = true,
-  successMessage,
+  successMessage = "Saved.",
 }: {
   action: Action;
   children: ReactNode;
@@ -24,21 +25,34 @@ export function ActionForm({
   resetOnSuccess?: boolean;
   successMessage?: string;
 }) {
-  const [state, formAction] = useActionState(action, {});
+  const [state, formAction, isPending] = useActionState(action, {});
   const ref = useRef<HTMLFormElement>(null);
+  const allowReset = useRef(false);
   useEffect(() => {
-    if (state.ok && resetOnSuccess) ref.current?.reset();
+    if (!state.ok || !resetOnSuccess) return;
+    allowReset.current = true;
+    ref.current?.reset();
+    allowReset.current = false;
   }, [state, resetOnSuccess]);
 
   return (
-    <form ref={ref} action={formAction} className={className} noValidate>
-      {children}
-      {state.error ? (
+    <form
+      ref={ref}
+      action={formAction}
+      // React 19 resets a form after any action, which would wipe input on an error.
+      onReset={(e) => {
+        if (!allowReset.current) e.preventDefault();
+      }}
+      className={className}
+      noValidate
+    >
+      <FieldErrors.Provider value={isPending ? undefined : state.fieldErrors}>{children}</FieldErrors.Provider>
+      {state.error && !state.fieldErrors && !isPending ? (
         <p role="alert" className="mt-3 text-sm text-red-700">
           {state.error}
         </p>
       ) : null}
-      {state.ok && (state.message ?? successMessage) ? (
+      {state.ok && !isPending ? (
         <p role="status" className="mt-3 text-sm text-green-700">
           {state.message ?? successMessage}
         </p>
@@ -66,33 +80,42 @@ export function SubmitButton({
   );
 }
 
-/** A one-button form for destructive actions, with a browser confirm step. */
+/** A destructive action behind an in-app second click, so nothing is deleted by one tap. */
 export function ConfirmButton({
   action,
   fields,
   label,
   confirmText,
   pendingText = "Deleting…",
+  variant = "danger",
 }: {
   action: (formData: FormData) => Promise<void>;
   fields: Record<string, string>;
   label: string;
   confirmText: string;
   pendingText?: string;
+  variant?: keyof typeof buttonClass;
 }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" onClick={() => setAsking(true)} className={buttonClass[variant]}>
+        {label}
+      </button>
+    );
+  }
   return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm(confirmText)) e.preventDefault();
-      }}
-    >
+    <form action={action} className="flex flex-wrap items-center gap-2">
       {Object.entries(fields).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
+      <span className="text-xs text-slate-700">{confirmText}</span>
       <SubmitButton variant="danger" pendingText={pendingText}>
-        {label}
+        Confirm
       </SubmitButton>
+      <button type="button" onClick={() => setAsking(false)} className={buttonClass.ghost}>
+        Cancel
+      </button>
     </form>
   );
 }

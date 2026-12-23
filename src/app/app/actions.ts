@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { getTimeZone } from "@/lib/request-timezone";
+import { localToIso } from "@/lib/timezone";
 import {
   activitySchema,
   companySchema,
@@ -27,6 +29,28 @@ function dbFailure(error: DbError, duplicateMessage = "That already exists."): F
   if (error?.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
   console.error("database error", error);
   return { error: "Something went wrong saving that. Please try again." };
+}
+
+async function toUtc(formData: FormData, key: string) {
+  const value = formData.get(key);
+  if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
+}
+
+async function emailTaken(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  email: string | null,
+  exceptId?: string,
+) {
+  if (!email) return false;
+  let query = supabase.from("contacts").select("id").ilike("email", email.replace(/[\\%_]/g, "\\$&"));
+  if (exceptId) query = query.neq("id", exceptId);
+  const { data } = await query.limit(1);
+  return Boolean(data?.length);
+}
+
+/** Prospects haven't been sent yet; anything later keeps its first sent time. */
+function submittedAt(status: string, current: string | null | undefined) {
+  return status === "prospect" ? null : (current ?? new Date().toISOString());
 }
 
 const idSchema = z.uuid();
@@ -84,12 +108,13 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
   const { supabase, user } = await requireUser();
   const parsed = parseForm(contactSchema, formData);
   if (parsed.error) return parsed.error;
+  if (await emailTaken(supabase, parsed.data.email)) return { error: "You already have a contact with that email." };
   const { data, error } = await supabase
     .from("contacts")
     .insert({ ...parsed.data, user_id: user.id })
     .select("id")
     .single();
-  if (error) return dbFailure(error);
+  if (error) return dbFailure(error, "You already have a contact with that email.");
   refresh();
   if (formData.get("$redirect") === "detail") redirect(`/app/contacts/${data.id}`);
   return { ok: true };
@@ -100,6 +125,7 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
   const id = getId(formData);
   const parsed = parseForm(contactSchema, formData);
   if (parsed.error) return parsed.error;
+  if (await emailTaken(supabase, parsed.data.email, id)) return { error: "You already have a contact with that email." };
   const { error } = await supabase.from("contacts").update(parsed.data).eq("id", id);
   if (error) return dbFailure(error);
   refresh();
@@ -178,7 +204,11 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   const id = getId(formData);
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("submissions").update(parsed.data).eq("id", id);
+  const { data: current } = await supabase.from("submissions").select("submitted_at").eq("id", id).single();
+  const { error } = await supabase
+    .from("submissions")
+    .update({ ...parsed.data, submitted_at: submittedAt(parsed.data.status, current?.submitted_at) })
+    .eq("id", id);
   if (error) return dbFailure(error, "This vendor already has a submission for this job.");
   refresh();
   return { ok: true };
@@ -197,10 +227,7 @@ export async function setSubmissionStatus(formData: FormData) {
     .select("submitted_at")
     .eq("id", id)
     .single();
-  const update: Record<string, unknown> = { status };
-  if (status !== "prospect" && current && !current.submitted_at) {
-    update.submitted_at = new Date().toISOString();
-  }
+  const update = { status, submitted_at: submittedAt(status, current?.submitted_at) };
   await supabase.from("submissions").update(update).eq("id", id);
   refresh();
 }
@@ -216,6 +243,7 @@ export async function deleteSubmission(formData: FormData) {
 // ---------------------------------------------------------------------------
 export async function createTask(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  await toUtc(formData, "due_at");
   const parsed = parseForm(taskSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("tasks").insert({ ...parsed.data, user_id: user.id });
@@ -245,6 +273,7 @@ export async function deleteTask(formData: FormData) {
 // ---------------------------------------------------------------------------
 export async function createActivity(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  await toUtc(formData, "occurred_at");
   const parsed = parseForm(activitySchema, formData);
   if (parsed.error) return parsed.error;
   const { occurred_at, ...rest } = parsed.data;
@@ -275,4 +304,31 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   if (error) return dbFailure(error);
   refresh();
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Bulk actions (row-level security limits them to the caller's own rows)
+// ---------------------------------------------------------------------------
+function selectedIds(formData: FormData): string[] {
+  return z.array(idSchema).max(500).parse(formData.getAll("ids"));
+}
+
+export async function bulkTasks(formData: FormData) {
+  const { supabase } = await requireUser();
+  const ids = selectedIds(formData);
+  if (ids.length === 0) return;
+  if (formData.get("intent") === "delete") {
+    await supabase.from("tasks").delete().in("id", ids);
+  } else {
+    await supabase.from("tasks").update({ completed_at: new Date().toISOString() }).in("id", ids);
+  }
+  refresh();
+}
+
+export async function bulkDeleteContacts(formData: FormData) {
+  const { supabase } = await requireUser();
+  const ids = selectedIds(formData);
+  if (ids.length === 0) return;
+  await supabase.from("contacts").delete().in("id", ids);
+  refresh();
 }
