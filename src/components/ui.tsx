@@ -48,10 +48,8 @@ export function Field({
       <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
         {label}
         {control?.required ? (
-          <span aria-hidden className="text-red-700">
-            {" "}
-            *
-          </span>
+          // Drawn with CSS so the field's name stays "Email", not "Email *".
+          <span aria-hidden className="text-red-700 after:content-['_*']" />
         ) : null}
       </label>
       {children}
