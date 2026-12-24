@@ -114,6 +114,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 sender, recipients, subject and date of those emails. It never sends, deletes or changes mail, and you can
                 disconnect at any time.
               </p>
+              <p className="text-slate-500">
+                Early access with limited places. Google has not reviewed COSIT yet, so it shows a warning before you connect.
+              </p>
               <a href="/auth/google/start" className={buttonClass.primary}>
                 Connect Gmail
               </a>

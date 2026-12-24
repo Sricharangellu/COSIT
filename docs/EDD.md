@@ -66,6 +66,7 @@ written for the user.
 
 1. `src/proxy.ts` refreshes the session and redirects signed-out visitors. It is a convenience, not a boundary.
 2. `requireUser()` or `requireWorkspace(id)` runs first in every signed-in page and action. A workspace id from the browser proves nothing.
+   `COSIT_COMPANIES` hides the workspace pages at launch, in `src/proxy.ts` and `src/app/workspace-actions.ts`. It is not a boundary either.
 3. Row-level security is the boundary. Policies use `workspaces_with('<permission>')`; profiles and Gmail connections belong to one person.
 4. Links between records are composite keys that include the workspace, so they cannot cross it.
 5. `anon` has no table access. New functions are revoked from `public` and `anon`.

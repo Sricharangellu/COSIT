@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { SupportLink } from "@/components/support-link";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
 
@@ -15,7 +16,10 @@ export default function PrivacyPage() {
         <p>We do not sell your data and we do not share it with recruiters, vendors or employers.</p>
         <p><strong>Gmail (optional).</strong> If you choose Connect Gmail, you grant COSIT read-only access to your Gmail through Google. We use it only to (1) find emails exchanged with contacts you have saved, storing the sender, recipients, subject, date and a link to each such email as an activity in your account, and (2) when you open Suggested contacts, show you the people you have emailed in the last 90 days so you can choose whom to save. Suggestions are computed when you ask and are not stored unless you save a contact. We do not store message bodies or attachments, do not send, delete or change any email, do not use your Gmail data for advertising or to train AI models, and do not transfer it to anyone else. Your Google access token is stored encrypted. Disconnecting removes the token and revokes our access with Google; you can also revoke it at myaccount.google.com/permissions. COSIT&apos;s use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
         <p>We use Supabase to store data and run sign-in, and Vercel to host the application. Both process data on our behalf.</p>
-        <p>You can delete any record at any time. To delete your account and all its data, contact us and we will remove it within 30 days.</p>
+        <p>
+          You can delete any record at any time. To delete your account and all its data, write to{" "}
+          <SupportLink fallback="us" /> from the email address of your account, and we will remove it within 30 days.
+        </p>
       </div>
     </main>
   );

@@ -1,0 +1,75 @@
+// What job seekers get at launch: the whole job search, and no sign of the company side. How to run: see harness.mjs.
+import assert from "node:assert/strict";
+import { runInBrowser } from "./harness.mjs";
+
+await runInBrowser(
+  "Launch test",
+  async ({ api, base, person, shot, signUp, step }) => {
+    // Pages show a placeholder first. Wait for the real content before checking that something is absent.
+    const open = async (page, path) => {
+      await page.goto(base + path);
+      await page.locator("main h1").first().waitFor();
+    };
+    const ann = await person();
+    for (const path of ["/", "/privacy", "/terms"]) {
+      await ann.goto(base + path);
+      await ann.locator('a[href="mailto:support@test.invalid"]').waitFor();
+    }
+    step("the landing page, privacy page and terms show the support address");
+
+    await ann.goto(`${base}/signup`);
+    await signUp(ann, "Ann");
+    await ann.getByRole("heading", { name: /^Welcome/ }).waitFor();
+    await ann.goto(`${base}/app/companies`);
+    await ann.getByLabel("Name", { exact: true }).fill("Vendor A");
+    await ann.getByRole("button", { name: "Save company" }).click();
+    await ann.waitForURL(/companies\/[0-9a-f-]{36}/);
+    await ann.goto(`${base}/app/contacts`);
+    await ann.getByLabel("Name", { exact: true }).fill("Rita");
+    await ann.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
+    await ann.getByRole("button", { name: "Save contact" }).click();
+    await ann.waitForURL(/contacts\/[0-9a-f-]{36}/);
+    await ann.goto(`${base}/app/jobs/new`);
+    await ann.getByLabel("Job title").fill("BI Developer");
+    await ann.getByRole("button", { name: "Save job" }).click();
+    await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
+    const form = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Add submission" }) });
+    await form.getByLabel("Vendor").selectOption({ label: "Vendor A" });
+    await form.getByRole("button", { name: "Add submission" }).click();
+    await ann.getByText("Submissions (1)").waitFor();
+    await ann.goto(`${base}/app/pipeline`);
+    await ann.getByText("BI Developer").first().waitFor();
+    await ann.goto(`${base}/app/tasks`);
+    await ann.getByLabel("New follow-up").fill("Call Rita");
+    await ann.getByRole("button", { name: "Add", exact: true }).click();
+    await ann.getByText("Call Rita").waitFor();
+    step("sign up, company, contact, job, submission, pipeline and task work");
+
+    await open(ann, "/app");
+    await shot(ann, "launch-dashboard");
+    for (const path of ["", "/pipeline", "/jobs", "/companies", "/contacts", "/tasks", "/settings"]) {
+      await open(ann, `/app${path}`);
+      assert.equal(await ann.locator('a[href^="/w"], a[href="/onboarding"]').count(), 0, `no company links on /app${path}`);
+    }
+    const { rows } = await api.pool.query("select id from public.workspaces where type = 'personal'");
+    const hidden = ["/workspaces", "/onboarding", `/w/${rows[0].id}`, `/w/${rows[0].id}/finance`, `/invite/${"a".repeat(64)}`];
+    for (const path of hidden) {
+      await ann.goto(base + path);
+      assert.equal(ann.url(), `${base}/app`, path);
+    }
+    step("no page links to the company side, and its addresses lead back to the job search");
+
+    const bob = await person();
+    await bob.goto(`${base}/signup`);
+    await signUp(bob, "Bob");
+    await bob.getByRole("heading", { name: /^Welcome/ }).waitFor();
+    for (const path of ["/companies", "/contacts", "/jobs", "/tasks"]) {
+      await open(ann, `/app${path}`);
+      assert.notEqual(await ann.getByText(/Vendor A|Rita|BI Developer/).count(), 0, `Ann sees hers on ${path}`);
+      await open(bob, `/app${path}`);
+      assert.equal(await bob.getByText(/Vendor A|Rita|BI Developer/).count(), 0, path);
+    }
+    step("another person sees none of it");
+  },
+  { companies: false },
+);

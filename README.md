@@ -44,6 +44,9 @@ row-level security) · Zod · Vitest · Vercel.
 
 ## Workspaces
 
+**Hidden at launch.** Set `COSIT_COMPANIES=on` to open this side. Without it, `/w`, `/workspaces`, `/onboarding` and `/invite`
+lead back to `/app`. The setting hides features; the database rules below protect the data either way.
+
 Everyone has a personal workspace and can create organizations, invite colleagues and give them roles. Each workspace has
 its own contacts, companies, tasks and activities, with search, CSV import, duplicate merging and follow-up reminders.
 The job search pages under `/app` show the records of the personal workspace.
@@ -126,10 +129,10 @@ npm run build:test && npm run test:e2e           # in a browser; needs the same 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
    `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` lets invitation links survive confirmation) and
    `https://<your-domain>/reset-password` for password resets.
-2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
-   (the built-in sender is rate-limited).
+2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. Set up custom SMTP before
+   inviting anyone: the built-in sender only delivers to members of your Supabase team.
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
-   `NEXT_PUBLIC_SITE_URL`. Deploy.
+   `NEXT_PUBLIC_SITE_URL`. Set `NEXT_PUBLIC_SUPPORT_EMAIL` too, so people know whom to ask. Deploy.
 4. Sign up with a real email, confirm, and walk through: add vendor → contact → job → two submissions → mark both
    submitted (duplicate warning should appear) → log a call → add a task.
 

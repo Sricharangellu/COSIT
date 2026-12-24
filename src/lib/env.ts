@@ -11,4 +11,11 @@ export const env = {
   supabaseAnonKey: () =>
     required("NEXT_PUBLIC_SUPABASE_ANON_KEY", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   siteUrl: () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  supportEmail: () => process.env.NEXT_PUBLIC_SUPPORT_EMAIL || null,
 };
+
+/**
+ * Whether people can open and create workspaces: teams, recruiting and finance. Off unless COSIT_COMPANIES=on, because
+ * COSIT launches to job seekers first. This only hides features; access rules in the database apply either way.
+ */
+export const companiesEnabled = () => process.env.COSIT_COMPANIES === "on";
