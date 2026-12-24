@@ -21,6 +21,7 @@ npm run typecheck    # tsc --noEmit
 npm test             # vitest run — unit tests, src/**/*.test.ts only
 npm run test:db      # applies migrations to a throwaway DB + runs the SQL tests (needs local Postgres 15+)
 npm run build:test && npm run test:e2e   # browser tests (also need Playwright and PostgREST)
+# npm run dev hides the company side, as at launch. COSIT_COMPANIES=on npm run dev shows it
 ```
 
 - **Full local gate (matches CI):** `npm run lint && npm run typecheck && npm test && npm run build`,

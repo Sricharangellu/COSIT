@@ -14,7 +14,8 @@ const db = `cosit_e2e_${process.pid}`;
 const base = "http://localhost:3111";
 const sql = (args) => execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", ...args], { cwd: root, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, PGOPTIONS: "-c client_min_messages=error" } });
 
-export async function runInBrowser(name, test) {
+/** `companies: false` runs the app as job seekers get it at launch, without workspaces. */
+export async function runInBrowser(name, test, { companies = true } = {}) {
   execFileSync("createdb", [db]);
   let app, api, browser;
   try {
@@ -22,7 +23,11 @@ export async function runInBrowser(name, test) {
     const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n");
     sql(["-d", db, ...migrations.flatMap((f) => ["-f", f])]);
     api = await startFakeSupabase(54999, db);
-    app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+    app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], {
+      cwd: root,
+      stdio: ["ignore", "ignore", "inherit"],
+      env: { ...process.env, COSIT_COMPANIES: companies ? "on" : "" },
+    });
     for (let i = 0; ; i++) {
       if (await fetch(base).then((r) => r.ok, () => false)) break;
       assert(i < 60, "the app did not start");
