@@ -92,7 +92,12 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             ) : null}
           </span>
         }
-        action={<ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />}
+        action={
+          // The database refuses this too. What was sent stays on record.
+          submissions.some((s) => s.submitted_at) ? null : (
+            <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
+          )
+        }
       />
 
       {duplicates.length > 0 ? (
@@ -168,7 +173,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                       <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>
-                    <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission?" />
+                    {s.submitted_at ? (
+                      <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it.</p>
+                    ) : (
+                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission?" />
+                    )}
                   </div>
                 </details>
               </li>

@@ -1,0 +1,70 @@
+# Job search data dictionary
+
+The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql`. The SQL is the source of truth. **There are no
+screens for most of this yet**: they come in phases C to G of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
+
+Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
+person, also when that person is in an organization.
+
+```
+job ─┬─ submission (application) ─┬─ resume version ── resume
+     │                            └─ interview ── questions
+     ├─ scores
+     └─ history (also of its submissions)
+person ─┬─ facts
+        └─ preferences
+```
+
+## New tables
+
+| Table | Column | Meaning |
+| --- | --- | --- |
+| `resumes` | `kind` | `master` (one per person), `role` (a variant), `job` (for one job) |
+| | `target_role`, `job_id` | What a variant is for |
+| | `reason` | Why a resume for one job is needed. Required for `job` |
+| | `archived_at` | Hidden from choices. The master cannot be archived |
+| `resume_versions` | `number` | 1, 2, 3… within a resume. Set by the database |
+| | `based_on` | The version it was made from |
+| | `change_note` | What changed. Required |
+| | `content` | The text, for comparing and scoring |
+| | `file_path`, `file_name`, `file_sha256` | The file and its fingerprint. All three or none |
+| `job_events` | `kind` | `stage` (job), `status` (submission) or `resume` (version used) |
+| | `old_value`, `new_value`, `created_at` | What changed, and when |
+| `profile_facts` | `kind`, `title`, `details`, `years` | A skill, job, project, degree, certificate or achievement |
+| | `skills` | The skills this fact is evidence for |
+| | `evidence` | Where it can be checked |
+| | `origin` | `person` or `ai` |
+| | `confirmed_at` | Empty: a suggestion only. Emptied again when the fact is edited |
+| `search_preferences` | `roles`, `locations`, `work_modes`, `employment_types`, `min_pay` | Empty means "no preference given" |
+| | `minutes_per_day`, `follow_up_days`, `weights` | Daily time budget, days until a follow-up (7 unless changed), weights for the score |
+| `job_scores` | `score` | 0 to 100. Empty when too little is known |
+| | `reasons`, `rules_version` | Why, and which version of the rules calculated it |
+| `interview_questions` | `kind` | `technical`, `coding`, `system_design`, `ai_ml`, `llm`, `behavioral`, `other` |
+| | `question`, `answer`, `asked` | `asked` is false for a prepared question and true if it came up |
+
+## New columns
+
+| Table | Columns |
+| --- | --- |
+| `jobs` | `stage`, `source`, `posted_on`, `salary_min`, `salary_max`, `salary_unit`, `preferred_skills`, `min_years`, `verified_on` |
+| `submissions` | `resume_version_id`, `resume_used_on`, `tailoring_notes`, `portal`, `confirmed_on`, `confirmation_ref`, `follow_up_on` |
+| `interviews` | `round`, `preparation`, `feedback`, `improve` |
+| `companies`, `contacts` | `verified_on` |
+
+The date a job was discovered is its `created_at`.
+
+## Rules the database enforces
+
+- A resume version, a score and the history cannot be changed or deleted, not even through the API.
+- A resume cannot be deleted, only archived. Deleting the account removes everything.
+- A submission that was sent cannot be deleted, nor its job. Withdraw it instead. If it was marked as sent by mistake, set it back to
+  Prospect first. The history keeps both changes until the record is deleted.
+- An application can point to another resume version later, for example to correct a mistake. The history keeps the old one.
+- A suggestion from AI cannot be saved as already confirmed.
+- `similar_jobs()` warns about the same link (without tracking codes) or a similar title at the same company. It never blocks.
+
+## Limits
+
+- History starts when the migration runs. Earlier changes are unknown.
+- The private storage for resume files is not set up yet. It comes with the upload in Phase D.
+- Someone who uploads the wrong resume cannot remove that version themselves. Decide in Phase D whether an unused version may be deleted.

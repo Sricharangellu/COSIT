@@ -49,10 +49,10 @@ function refresh(...paths: string[]) {
   for (const p of paths) revalidatePath(p);
 }
 
-/** A prospect has not been submitted; anything further gets stamped once. */
+/** A prospect has not been submitted; anything further gets stamped once. Withdrawing does not mean it was sent. */
 function submittedAt(status: string, existing: string | null | undefined) {
   if (status === "prospect") return { submitted_at: null };
-  return existing ? {} : { submitted_at: new Date().toISOString() };
+  return existing || status === "withdrawn" ? {} : { submitted_at: new Date().toISOString() };
 }
 
 // ---------------------------------------------------------------------------
@@ -180,11 +180,10 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
   const { supabase, user } = await requireUser();
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const sent = parsed.data.status !== "prospect";
   const { error } = await supabase.from("submissions").insert({
     ...parsed.data,
     user_id: user.id,
-    submitted_at: sent ? new Date().toISOString() : null,
+    ...submittedAt(parsed.data.status, null),
   });
   if (error) {
     return dbFailure(

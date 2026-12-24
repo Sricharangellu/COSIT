@@ -8,6 +8,7 @@ import type {
   SubmissionStatus,
   WorkMode,
 } from "@/lib/domain";
+import type { JobStage } from "@/lib/job-search";
 
 // Row shapes for the tables in supabase/migrations. Keep in sync with the schema.
 
@@ -56,6 +57,16 @@ export type Job = {
   description: string | null;
   source_url: string | null;
   status: JobStatus;
+  stage: JobStage;
+  source: string | null;
+  posted_on: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_unit: RateUnit;
+  skills: string[];
+  preferred_skills: string[];
+  min_years: number | null;
+  verified_on: string | null;
   created_at: string;
 };
 
@@ -69,6 +80,13 @@ export type Submission = {
   rate_unit: RateUnit;
   rtr: RtrStatus;
   submitted_at: string | null;
+  resume_version_id: string | null;
+  resume_used_on: string | null;
+  tailoring_notes: string | null;
+  portal: string | null;
+  confirmed_on: string | null;
+  confirmation_ref: string | null;
+  follow_up_on: string | null;
   next_step: string | null;
   notes: string | null;
   created_at: string;

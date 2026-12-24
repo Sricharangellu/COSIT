@@ -2,6 +2,14 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
+const expectSoon = async (check) => {
+  for (let i = 0; i < 50; i++) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail("did not happen in 5 seconds");
+};
+
 await runInBrowser(
   "Launch test",
   async ({ api, base, person, shot, signUp, step }) => {
@@ -44,6 +52,23 @@ await runInBrowser(
     await ann.getByRole("button", { name: "Add", exact: true }).click();
     await ann.getByText("Call Rita").waitFor();
     step("sign up, company, contact, job, submission, pipeline and task work");
+
+    await open(ann, "/app/jobs");
+    await ann.getByRole("link", { name: "BI Developer" }).first().click();
+    await ann.getByRole("button", { name: "Delete job" }).waitFor();
+    const status = ann.getByLabel("Change status");
+    await status.selectOption("withdrawn");
+    await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
+    const sentOn = async () => (await api.pool.query("select submitted_at from public.submissions")).rows[0].submitted_at;
+    await expectSoon(async () => (await api.pool.query("select status from public.submissions")).rows[0].status === "withdrawn");
+    assert.equal(await sentOn(), null, "withdrawing something never sent does not mark it as sent");
+    await status.selectOption("submitted");
+    await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
+    assert.notEqual(await sentOn(), null);
+    await ann.getByText("Edit submission").click();
+    await ann.getByText("This was sent, so it stays on record.").waitFor();
+    assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
+    step("a submission that was sent cannot be deleted, nor its job");
 
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");

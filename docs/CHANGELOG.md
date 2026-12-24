@@ -22,12 +22,14 @@ rename the heading to the date.
 - Plan and Gmail wording matches what the app does (#8)
 - "Save anyway" works when another contact has the same email (#17)
 - Enter on a dropdown no longer saves workspace forms (#19)
+- Withdrawing a submission that was never sent no longer marks it as submitted
 
 **Security**
 - Claude Code connects to the live Supabase project read-only
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
+- After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026
 
