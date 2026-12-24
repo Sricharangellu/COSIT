@@ -2,13 +2,17 @@ import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
-import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, buttonClass, formatDate } from "@/components/ui";
+import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, Textarea, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { WORK_MODES, WORK_MODE_LABEL } from "@/lib/domain";
+import { DEFAULT_WEIGHTS, PARTS, PART_LABEL } from "@/lib/job-score";
+import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
 import { savePreferences, updateProfile } from "../actions";
 import { loadPreferences } from "../_components/search-data";
+import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -78,6 +82,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </Card>
+      {prefs ? <LookingFor prefs={prefs} /> : null}
       {prefs ? (
         <Card>
           <div id="your-day" className="scroll-mt-6">
@@ -153,5 +158,63 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </p>
       </Card>
     </div>
+  );
+}
+
+function LookingFor({ prefs }: { prefs: SearchPreferences }) {
+  const boxes = <T extends string>(name: string, legend: string, options: readonly T[], labels: Record<T, string>, chosen: T[]) => (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium text-slate-700">{legend}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {options.map((o) => (
+          <label key={o} className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" name={name} value={o} defaultChecked={chosen.includes(o)} className="size-4" />
+            {labels[o]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+  return (
+    <Card>
+      <div id="looking-for" className="scroll-mt-6">
+        <CardTitle action={<Link href="/app/profile-facts" className="text-sm text-indigo-600 hover:underline">Skills and experience</Link>}>What you look for</CardTitle>
+      </div>
+      <p className="mb-4 text-sm text-slate-600">Used to score jobs. What you leave empty is not judged.</p>
+      <ActionForm requireChanges action={saveLookingFor} className="space-y-4" resetOnSuccess={false}>
+        <Field label="Target roles" htmlFor="roles" hint="One per line.">
+          <Textarea id="roles" name="roles" rows={4} placeholder={"Power BI Developer\nData Analyst"} defaultValue={prefs.roles.join("\n")} />
+        </Field>
+        {boxes("levels", "Levels", LEVELS, LEVEL_LABEL, prefs.levels)}
+        {boxes("work_modes", "Work arrangement", WORK_MODES, WORK_MODE_LABEL, prefs.work_modes)}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Years of experience" htmlFor="years_experience">
+            <Input id="years_experience" name="years_experience" inputMode="decimal" defaultValue={prefs.years_experience ?? ""} />
+          </Field>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Field label="Lowest pay (USD)" htmlFor="min_pay">
+              <Input id="min_pay" name="min_pay" inputMode="decimal" defaultValue={prefs.min_pay ?? ""} />
+            </Field>
+            <Field label="Per" htmlFor="pay_unit">
+              <Select id="pay_unit" name="pay_unit" defaultValue={prefs.pay_unit}>
+                <option value="annual">Year</option>
+                <option value="hourly">Hour</option>
+              </Select>
+            </Field>
+          </div>
+        </div>
+        <details>
+          <summary className="cursor-pointer text-sm text-indigo-700">How much each part counts</summary>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {PARTS.map((p) => (
+              <Field key={p} label={PART_LABEL[p]} htmlFor={`weight_${p}`} hint={p === "role" ? "All six add up to 100." : undefined}>
+                <Input id={`weight_${p}`} name={`weight_${p}`} inputMode="numeric" defaultValue={prefs.weights[p] ?? DEFAULT_WEIGHTS[p]} />
+              </Field>
+            ))}
+          </div>
+        </details>
+        <SubmitButton>Save what you look for</SubmitButton>
+      </ActionForm>
+    </Card>
   );
 }

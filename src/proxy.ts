@@ -39,7 +39,7 @@ export async function proxy(request: NextRequest) {
     return redirectTo(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
   if (!companiesEnabled() && !authPage && !path.startsWith("/app")) return redirectTo("/app");
-  if (!jobSearchEnabled() && path === "/app/today") return redirectTo("/app");
+  if (!jobSearchEnabled() && ["/app/today", "/app/jobs/import", "/app/profile-facts"].includes(path)) return redirectTo("/app");
   if (data.user && authPage) return redirectTo(safeNext(request.nextUrl.searchParams.get("next")) ?? "/app");
   return response;
 }

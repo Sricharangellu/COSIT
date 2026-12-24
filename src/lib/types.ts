@@ -52,7 +52,7 @@ export type Job = {
   end_client_id: string | null;
   location: string | null;
   work_mode: WorkMode | null;
-  employment_type: EmploymentType;
+  employment_type: EmploymentType | null; // null: the posting does not say
   duration: string | null;
   description: string | null;
   source_url: string | null;
@@ -66,6 +66,8 @@ export type Job = {
   skills: string[];
   preferred_skills: string[];
   min_years: number | null;
+  more_links: string[];
+  pay_note: string | null;
   verified_on: string | null;
   created_at: string;
 };

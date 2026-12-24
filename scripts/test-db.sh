@@ -19,3 +19,4 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/crm_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/recruiting_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/finance_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_search_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_intake_test.sql

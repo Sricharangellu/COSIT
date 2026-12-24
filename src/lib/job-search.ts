@@ -1,7 +1,8 @@
 import { CLOSED_STATUSES, type EmploymentType, type JobStatus, type RateUnit, type SubmissionStatus, type WorkMode } from "@/lib/domain";
 import { dayKey, localToIso } from "@/lib/timezone";
 
-// Personal job search. No I/O here. Mirrors supabase/migrations/20261227000000_job_search.sql; keep the two in sync.
+// Personal job search. No I/O here. Mirrors supabase/migrations/20261227000000_job_search.sql and
+// 20261228000000_job_intake.sql; keep them in sync.
 
 /** Before applying. Once a submission is sent, its status is the stage. */
 export const JOB_STAGES = ["discovered", "analyzing", "qualified", "approved", "skipped"] as const;
@@ -14,11 +15,25 @@ export const JOB_STAGE_LABEL: Record<JobStage, string> = {
   skipped: "Skipped",
 };
 
+/** Levels a job title can state. Mirrors the check on search_preferences.levels. */
+export const LEVELS = ["junior", "senior", "staff", "principal", "manager"] as const;
+export type SeniorityLevel = (typeof LEVELS)[number];
+export const LEVEL_LABEL: Record<SeniorityLevel, string> = { junior: "Junior", senior: "Senior or lead", staff: "Staff", principal: "Principal", manager: "Manager" };
+
 export const RESUME_KINDS = ["master", "role", "job"] as const;
 export type ResumeKind = (typeof RESUME_KINDS)[number];
 
 export const FACT_KINDS = ["skill", "experience", "project", "education", "certification", "achievement", "other"] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
+export const FACT_KIND_LABEL: Record<FactKind, string> = {
+  skill: "Skill",
+  experience: "Experience",
+  project: "Project",
+  education: "Education",
+  certification: "Certificate",
+  achievement: "Achievement",
+  other: "Other",
+};
 
 export const QUESTION_KINDS = ["technical", "coding", "system_design", "ai_ml", "llm", "behavioral", "other"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
@@ -72,7 +87,9 @@ export type SearchPreferences = {
   pay_unit: RateUnit;
   minutes_per_day: number | null;
   follow_up_days: number;
-  weights: Record<string, number>;
+  weights: Partial<Record<string, number>>;
+  years_experience: number | null;
+  levels: SeniorityLevel[];
 };
 
 export type JobEvent = { id: number; job_id: string; submission_id: string | null; created_at: string } & (

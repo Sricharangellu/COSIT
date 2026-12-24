@@ -18,7 +18,8 @@ Requirements, design, status and decisions are in [`docs/`](docs/PROJECT_STATUS.
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration |
 | Submissions | Many per job (Vendor A, Vendor B, direct). Rate, RTR status, next step. The same vendor can't submit you twice to one job |
 | Duplicate warning | Flags a job when more than one route has sent your profile to the client |
-| Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`, which needs the migration `20261227000000_job_search.sql` |
+| Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`, which needs the migrations `20261227000000_job_search.sql` and `20261228000000_job_intake.sql` |
+| Job import and match | Import jobs from a CSV file, and see how well each one fits what you confirmed about yourself, with reasons. Same setting |
 | Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |

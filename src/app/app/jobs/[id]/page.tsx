@@ -2,11 +2,13 @@ import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { scoreJob } from "@/lib/job-score";
 import { JOB_STAGES, JOB_STAGE_LABEL } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
@@ -29,6 +31,8 @@ import {
   updateSubmission,
 } from "../../actions";
 import { JobFields, SubmissionFields } from "../../_components/fields";
+import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
+import { loadMe, must } from "../../_components/search-data";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -67,6 +71,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const companies = (companiesRes.data ?? []) as Company[];
   const contacts = (contactsRes.data ?? []) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
+  const sent = submissions.some((s) => s.submitted_at);
+  const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
   const usedVendors = new Set(submissions.map((s) => s.vendor_id ?? "direct"));
 
   return (
@@ -85,7 +91,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             )}
             {job.location ? <span>· {job.location}</span> : null}
             {job.work_mode ? <span>· {WORK_MODE_LABEL[job.work_mode]}</span> : null}
-            <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span>
+            {job.employment_type ? <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span> : null}
+            {search ? <SearchFacts job={job} /> : null}
             {job.duration ? <span>· {job.duration}</span> : null}
             {job.status !== "open" ? <Badge>{JOB_STATUS_LABEL[job.status]}</Badge> : null}
             {job.source_url ? (
@@ -93,29 +100,51 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 Posting
               </a>
             ) : null}
+            {search
+              ? job.more_links.map((l, i) => (
+                  <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
+                    Link {i + 2}
+                  </a>
+                ))
+              : null}
           </span>
         }
         action={
           // The database refuses this too. What was sent stays on record.
-          submissions.some((s) => s.submitted_at) ? null : (
+          sent ? null : (
             <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
           )
         }
       />
 
-      {jobSearchEnabled() && !submissions.some((s) => s.submitted_at) ? (
+      {search && !sent ? (
         <ActionForm action={setJobStage} resetOnSuccess={false} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={id} />
           <label htmlFor="job-stage" className="text-sm font-medium text-slate-700">Stage</label>
-          <AutoSubmitSelect key={job.stage} id="job-stage" name="stage" defaultValue={job.stage} className="w-40 py-1.5">
+          <div className="w-40">
+          <AutoSubmitSelect key={job.stage} id="job-stage" name="stage" defaultValue={job.stage} className="py-1.5">
             {JOB_STAGES.map((s) => (
               <option key={s} value={s}>
                 {JOB_STAGE_LABEL[s]}
               </option>
             ))}
           </AutoSubmitSelect>
+          </div>
           <span className="text-sm text-slate-500">Once you apply, the submission&apos;s status takes over.</span>
         </ActionForm>
+      ) : null}
+
+      {search && !sent && search.similar.length > 0 ? (
+        <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p className="font-semibold">You may have this job twice</p>
+          <ul className="mt-1 space-y-1">
+            {search.similar.map((s) => (
+              <li key={s.id}>
+                <Link href={`/app/jobs/${s.id}`} className="underline">{s.title}</Link>: {s.reason.toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {duplicates.length > 0 ? (
@@ -129,6 +158,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </p>
         </div>
       ) : null}
+
+      {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}
+      {search ? <RequirementsCard job={job} /> : null}
 
       <Card>
         <CardTitle>Submissions ({submissions.length})</CardTitle>
@@ -239,10 +271,30 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <Details summary="Edit job details">
         <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
-          <JobFields value={job} companies={companies} />
+          <JobFields value={job} companies={companies} search={search !== null} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
       </Details>
     </div>
+  );
+}
+
+async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
+  const [me, saved, similar] = await Promise.all([
+    loadMe(supabase),
+    supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
+  ]);
+  return { match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+}
+
+function SearchFacts({ job }: { job: Job }) {
+  const range = [...new Set([job.salary_min, job.salary_max].filter((v) => v !== null))].map((v) => formatRate(v, job.salary_unit)).join(" to ");
+  return (
+    <>
+      {range || job.pay_note ? <span className="wrap-anywhere">· {range || job.pay_note}</span> : null}
+      {job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
+      {job.source ? <span>· {job.source}</span> : null}
+    </>
   );
 }

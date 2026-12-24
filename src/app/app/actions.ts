@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { RULES_VERSION, scoreJob } from "@/lib/job-score";
+import type { Job } from "@/lib/types";
+import { loadMe } from "./_components/search-data";
 import { addDays } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey, localToIso } from "@/lib/timezone";
@@ -11,6 +15,7 @@ import {
   activitySchema,
   companySchema,
   contactSchema,
+  jobDetailsSchema,
   jobSchema,
   jobStageSchema,
   parseForm,
@@ -169,7 +174,7 @@ export async function createJob(_: FormState, formData: FormData): Promise<FormS
 export async function updateJob(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  const parsed = parseForm(jobSchema, formData);
+  const parsed = jobSearchEnabled() ? parseForm(jobDetailsSchema, formData) : parseForm(jobSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("jobs").update(parsed.data).eq("id", id);
   if (error) return dbFailure(error);
@@ -189,6 +194,16 @@ export async function setJobStage(_: FormState, formData: FormData): Promise<For
   const parsed = parseForm(jobStageSchema, formData);
   if (parsed.error) return { error: "Choose a stage from the list." };
   const { id, stage } = parsed.data;
+  // A decision keeps the score it was based on, because the job and the person's facts can change later.
+  if (stage === "approved" || stage === "skipped") {
+    const job = await supabase.from("jobs").select("*").eq("id", id).maybeSingle<Job>();
+    if (job.error) return dbFailure(job.error);
+    if (!job.data) return { error: "That no longer exists. Refresh and try again." };
+    const s = scoreJob(job.data, await loadMe(supabase));
+    const reasons = [...s.parts, ...s.warnings.map((why) => ({ part: "warning", why }))];
+    const { error } = await supabase.from("job_scores").insert({ job_id: id, score: s.score, reasons, rules_version: RULES_VERSION });
+    if (error) return dbFailure(error);
+  }
   return changed(await supabase.from("jobs").update({ stage }).eq("id", id).select("id"));
 }
 

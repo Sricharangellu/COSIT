@@ -16,6 +16,8 @@ rename the heading to the date.
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
 - Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
   dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
+- Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your
+  confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**

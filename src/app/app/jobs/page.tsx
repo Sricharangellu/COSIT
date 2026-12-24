@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Badge, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { scoreJob } from "@/lib/job-score";
 import { JOB_STAGES, JOB_STAGE_LABEL, type JobStage } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
@@ -13,7 +14,8 @@ import {
   type SubmissionStatus,
 } from "@/lib/domain";
 import type { Job } from "@/lib/types";
-import { StageBadge, StatusBadge } from "../_components/status";
+import { POSTING, all, loadMe } from "../_components/search-data";
+import { ScoreBadge, StageBadge, StatusBadge } from "../_components/status";
 
 export const metadata: Metadata = { title: "Jobs" };
 
@@ -26,25 +28,37 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const { supabase } = await requireUser();
   const sp = await searchParams;
   const status = JOB_STATUSES.includes(sp.status as JobStatus) ? (sp.status as JobStatus) : sp.status === "all" ? null : "open";
-  let query = supabase
-    .from("jobs")
-    .select("*, end_client:companies(id, name), submissions(id, status, submitted_at, vendor_id, vendor:companies(name))")
-    .order("created_at", { ascending: false });
-  if (status) query = query.eq("status", status);
   const stages = jobSearchEnabled();
   const stage = stages && JOB_STAGES.includes(sp.stage as JobStage) ? (sp.stage as JobStage) : null;
-  if (stage) query = query.eq("stage", stage);
-  const { data } = await query;
+  const query = () => {
+    let q = supabase
+      .from("jobs")
+      .select(`id, title, status, location, employment_type, ${stages ? `stage, ${POSTING}, ` : ""}end_client:companies(id, name), submissions(id, status, submitted_at, vendor_id, vendor:companies(name))`)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (status) q = q.eq("status", status);
+    return stage ? q.eq("stage", stage) : q;
+  };
+  const [rows, me] = await Promise.all([all<Row>((from, to) => query().range(from, to)), stages ? loadMe(supabase) : null]);
   // Once an application is sent, its status is the stage.
   const applied = (j: Row) => j.submissions.some((s) => s.submitted_at);
-  const jobs = ((data ?? []) as Row[]).filter((j) => !stage || !applied(j));
+  // The best matches first. The rest keep the newest first.
+  const jobs = rows
+    .filter((j) => !stage || !applied(j))
+    .map((j) => ({ ...j, score: me && !applied(j) ? scoreJob(j, me).score : null }))
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`Jobs (${jobs.length})`}
         description="Each job is one real role at one end client. Add every vendor that submitted you to it."
-        action={<Link href="/app/jobs/new" className={buttonClass.primary}>Add a job</Link>}
+        action={
+          <div className="flex gap-2">
+            {stages ? <Link href="/app/jobs/import" className={buttonClass.secondary}>Import</Link> : null}
+            <Link href="/app/jobs/new" className={buttonClass.primary}>Add a job</Link>
+          </div>
+        }
       />
       <div className="flex gap-1">
         {[...JOB_STATUSES, "all" as const].map((s) => (
@@ -95,8 +109,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       {j.end_client ? <span className="font-normal text-slate-500"> · {j.end_client.name}</span> : null}
                     </p>
                     <p className="text-sm text-slate-500">
-                      {[j.location, EMPLOYMENT_TYPE_LABEL[j.employment_type]].filter(Boolean).join(" · ")}
-                      {" · "}
+                      {[j.location, j.employment_type && EMPLOYMENT_TYPE_LABEL[j.employment_type]].filter(Boolean).map((x) => `${x} · `).join("")}
                       {j.submissions.length === 0
                         ? "No submissions"
                         : `${j.submissions.length} vendor${j.submissions.length > 1 ? "s" : ""}: ${j.submissions
@@ -106,6 +119,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   </div>
                   <div className="flex items-center gap-2">
                     {dupes.length > 0 ? <Badge tone="amber">Duplicate risk</Badge> : null}
+                    {j.score === null ? null : <ScoreBadge score={j.score} />}
                     {stages && !applied(j) ? <StageBadge stage={j.stage} /> : lead ? <StatusBadge status={lead.status} /> : null}
                     {j.status !== "open" ? <Badge>{JOB_STATUS_LABEL[j.status]}</Badge> : null}
                   </div>

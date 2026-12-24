@@ -1,7 +1,8 @@
 # Job search data dictionary
 
-The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql`. The SQL is the source of truth. **Only
-stages, follow-up dates and the time per day have screens so far**, and only with `COSIT_JOB_SEARCH=on`. The rest comes in phases D to G of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
+The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql` and
+`20261228000000_job_intake.sql`. The SQL is the source of truth. **Resumes, interview notes and questions have no screens yet**, and the others
+show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
 
 Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
 person, also when that person is in an organization.
@@ -36,6 +37,7 @@ person ─┬─ facts
 | | `origin` | `person` or `ai` |
 | | `confirmed_at` | Empty: a suggestion only. Emptied again when the fact is edited |
 | `search_preferences` | `roles`, `locations`, `work_modes`, `employment_types`, `min_pay` | Empty means "no preference given" |
+| | `years_experience`, `levels` | What the person states about themselves, for the score |
 | | `minutes_per_day`, `follow_up_days`, `weights` | Daily time budget, days until a follow-up (7 unless changed), weights for the score |
 | `job_scores` | `score` | 0 to 100. Empty when too little is known |
 | | `reasons`, `rules_version` | Why, and which version of the rules calculated it |
@@ -47,6 +49,8 @@ person ─┬─ facts
 | Table | Columns |
 | --- | --- |
 | `jobs` | `stage`, `source`, `posted_on`, `salary_min`, `salary_max`, `salary_unit`, `preferred_skills`, `min_years`, `verified_on` |
+| | `more_links`, `pay_note` | Other links to the same job, and the pay as the posting words it |
+| | `employment_type` | Can be empty now: the posting does not say |
 | `submissions` | `resume_version_id`, `resume_used_on`, `tailoring_notes`, `portal`, `confirmed_on`, `confirmation_ref`, `follow_up_on` |
 | `interviews` | `round`, `preparation`, `feedback`, `improve` |
 | `companies`, `contacts` | `verified_on` |

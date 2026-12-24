@@ -1,24 +1,25 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { taskState } from "@/lib/domain";
-import { addDays, dayStart, followUpDay, openJobs, type ApplicationLike, type JobEvent, type JobLike, type WorkItem } from "@/lib/job-search";
+import { DEFAULT_WEIGHTS, bandOf, scoreJob, type Me, type Posting } from "@/lib/job-score";
+import { addDays, dayStart, followUpDay, openJobs, type ApplicationLike, type JobEvent, type JobLike, type ProfileFact, type SearchPreferences, type WorkItem } from "@/lib/job-search";
 import { dayKey } from "@/lib/timezone";
 
 // Reads what the dashboard and the Today page need. Only called when jobSearchEnabled().
 
 type Named = { name: string } | null;
-export type SearchJob = JobLike & { title: string; created_at: string; end_client: Named };
+export type SearchJob = JobLike & Posting & { title: string; created_at: string; end_client: Named };
 export type SearchApplication = ApplicationLike & { follow_up_on: string | null; next_step: string | null; vendor: Named };
 
 /** A missing number must not look like a zero. */
-function must<T>(result: { data: unknown; error: { message: string } | null }): T {
+export function must<T>(result: { data: unknown; error: { message: string } | null }): T {
   if (result.error) throw new Error(`Could not load your job search: ${result.error.message}`);
   return result.data as T;
 }
 
 const PAGE = 1000;
 /** Supabase returns at most 1000 rows at a time, and a count from a part would be wrong. The query needs a fixed order. */
-async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+export async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
     const page = must<T[]>(await query(rows.length, rows.length + PAGE - 1));
@@ -27,16 +28,40 @@ async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: u
   }
 }
 
-export async function loadPreferences(supabase: SupabaseClient) {
-  const saved = must<{ minutes_per_day: number | null; follow_up_days: number } | null>(
-    await supabase.from("search_preferences").select("minutes_per_day, follow_up_days").maybeSingle(),
-  );
-  return { minutes_per_day: saved?.minutes_per_day ?? null, follow_up_days: saved?.follow_up_days ?? 7 };
+const NO_PREFERENCES: SearchPreferences = {
+  roles: [], locations: [], work_modes: [], employment_types: [], min_pay: null, pay_unit: "annual", minutes_per_day: null, follow_up_days: 7, weights: {}, years_experience: null, levels: [],
+};
+export async function loadPreferences(supabase: SupabaseClient): Promise<SearchPreferences> {
+  return must<SearchPreferences | null>(await supabase.from("search_preferences").select("*").maybeSingle()) ?? NO_PREFERENCES;
 }
+
+/** What a score may use: preferences and confirmed facts, nothing else. */
+export async function loadMe(supabase: SupabaseClient): Promise<Me> {
+  const [prefs, facts] = await Promise.all([
+    loadPreferences(supabase),
+    all<Pick<ProfileFact, "kind" | "title" | "skills">>((from, to) =>
+      supabase.from("profile_facts").select("kind, title, skills").not("confirmed_at", "is", null).order("created_at").order("id").range(from, to),
+    ),
+  ]);
+  return {
+    roles: prefs.roles,
+    levels: prefs.levels,
+    years: prefs.years_experience,
+    work_modes: prefs.work_modes,
+    min_pay: prefs.min_pay,
+    pay_unit: prefs.pay_unit,
+    weights: { ...DEFAULT_WEIGHTS, ...prefs.weights },
+    skills: [...new Set(facts.flatMap((f) => (f.kind === "skill" ? [f.title, ...f.skills] : f.skills)))],
+    projects: facts.filter((f) => f.kind === "project" && f.skills.length).map((f) => ({ name: f.title, skills: f.skills })),
+  };
+}
+
+/** The columns a score needs. Without the description, which only adds warnings on the job's own page. */
+export const POSTING = "title, skills, preferred_skills, min_years, work_mode, salary_max, salary_unit";
 
 export async function loadSearch(supabase: SupabaseClient) {
   const [jobs, apps, prefs] = await Promise.all([
-    all<SearchJob>((from, to) => supabase.from("jobs").select("id, title, stage, status, created_at, end_client:companies(name)").order("created_at").order("id").range(from, to)),
+    all<SearchJob>((from, to) => supabase.from("jobs").select(`id, stage, status, created_at, ${POSTING}, end_client:companies(name)`).order("created_at").order("id").range(from, to)),
     all<SearchApplication>((from, to) =>
       supabase.from("submissions").select("id, job_id, status, submitted_at, follow_up_on, next_step, vendor:companies(name)").order("created_at").order("id").range(from, to),
     ),
@@ -60,7 +85,8 @@ export async function loadProgress(supabase: SupabaseClient): Promise<JobEvent[]
 
 export async function loadWork(supabase: SupabaseClient, { jobs, apps, prefs }: Search, now: Date, timeZone: string): Promise<WorkItem[]> {
   const today = dayKey(now, timeZone);
-  const [tasksRes, activityRes] = await Promise.all([
+  const [me, tasksRes, activityRes] = await Promise.all([
+    loadMe(supabase),
     supabase.from("tasks").select("id, title, due_at, completed_at, job_id, contact_id").is("completed_at", null).lt("due_at", dayStart(addDays(today, 1), timeZone)).order("due_at"),
     supabase
       .from("activities")
@@ -95,11 +121,13 @@ export async function loadWork(supabase: SupabaseClient, { jobs, apps, prefs }: 
     if (day && day <= today)
       items.push({ ...base, key: `follow-${a.id}`, kind: "follow_up", title: `Follow up: ${named(jobOf.get(a.job_id))}`, detail: `Via ${a.vendor?.name ?? "direct application"}`, overdue: day < today });
   }
-  for (const j of openJobs(jobs, apps)) {
+  // The best matches first, so they are the ones that fit into the day.
+  const open = openJobs(jobs, apps).map((j) => ({ j, score: scoreJob(j, me).score }));
+  for (const { j, score } of open.sort((a, b) => (b.score ?? -1) - (a.score ?? -1))) {
     const kind = j.stage === "qualified" ? "approve" : j.stage === "approved" ? "apply" : j.stage === "skipped" ? null : "review";
     if (!kind) continue;
     const verb = { approve: "Decide on", apply: "Apply to", review: "Review" }[kind];
-    items.push({ key: `job-${j.id}`, kind, title: `${verb} ${named(j)}`, detail: null, href: `/app/jobs/${j.id}`, overdue: false, recordId: j.id, source: "job" });
+    items.push({ key: `job-${j.id}`, kind, title: `${verb} ${named(j)}`, detail: score === null ? null : `Match ${score}, ${bandOf(score).toLowerCase()}`, href: `/app/jobs/${j.id}`, overdue: false, recordId: j.id, source: "job" });
   }
   return items;
 }

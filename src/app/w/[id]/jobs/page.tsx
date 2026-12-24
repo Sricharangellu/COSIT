@@ -71,7 +71,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
                 <Link href={`${base}/${j.id}`} className="font-medium hover:text-indigo-700">
                   {j.title}
                 </Link>
-                <p className="truncate text-xs text-slate-500">{[j.client?.name, j.location, EMPLOYMENT_TYPE_LABEL[j.employment_type]].filter(Boolean).join(" · ")}</p>
+                <p className="truncate text-xs text-slate-500">{[j.client?.name, j.location, j.employment_type && EMPLOYMENT_TYPE_LABEL[j.employment_type]].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="flex flex-wrap gap-1">
                 {j.skills.slice(0, 6).map((s) => (
