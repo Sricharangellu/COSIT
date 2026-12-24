@@ -4,14 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { addDays } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
-import { localToIso } from "@/lib/timezone";
+import { dayKey, localToIso } from "@/lib/timezone";
 import {
   activitySchema,
   companySchema,
   contactSchema,
   jobSchema,
+  jobStageSchema,
   parseForm,
+  preferencesSchema,
   profileSchema,
   submissionSchema,
   submissionStatusSchema,
@@ -35,6 +38,14 @@ function dbFailure(error: DbError, duplicateMessage = "That already exists."): F
 async function zoned(formData: FormData, key: string) {
   const value = formData.get(key);
   if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
+}
+
+/** The result of changing one record that may be gone by now. */
+function changed({ data, error }: { data: unknown[] | null; error: DbError }): FormState {
+  if (error) return dbFailure(error);
+  if (!data?.length) return { error: "That no longer exists. Refresh and try again." };
+  refresh();
+  return { ok: true };
 }
 
 const idSchema = z.uuid();
@@ -173,6 +184,14 @@ export async function deleteJob(formData: FormData) {
   redirect("/app/jobs");
 }
 
+export async function setJobStage(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = parseForm(jobStageSchema, formData);
+  if (parsed.error) return { error: "Choose a stage from the list." };
+  const { id, stage } = parsed.data;
+  return changed(await supabase.from("jobs").update({ stage }).eq("id", id).select("id"));
+}
+
 // ---------------------------------------------------------------------------
 // Submissions
 // ---------------------------------------------------------------------------
@@ -232,6 +251,15 @@ export async function setSubmissionStatus(formData: FormData) {
   refresh();
 }
 
+/** The person followed up, so ask again after their usual number of days. */
+export async function followedUp(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("search_preferences").select("follow_up_days").maybeSingle();
+  if (error) return dbFailure(error);
+  const next = addDays(dayKey(new Date(), await getTimeZone()), data?.follow_up_days ?? 7);
+  return changed(await supabase.from("submissions").update({ follow_up_on: next }).eq("id", getId(formData)).select("id"));
+}
+
 export async function deleteSubmission(formData: FormData) {
   const { supabase } = await requireUser();
   await supabase.from("submissions").delete().eq("id", getId(formData));
@@ -250,6 +278,11 @@ export async function createTask(_: FormState, formData: FormData): Promise<Form
   if (error) return dbFailure(error);
   refresh();
   return { ok: true };
+}
+
+export async function finishTask(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  return changed(await supabase.from("tasks").update({ completed_at: new Date().toISOString() }).eq("id", getId(formData)).select("id"));
 }
 
 export async function toggleTask(formData: FormData) {
@@ -301,6 +334,17 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   const parsed = parseForm(profileSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
+  if (error) return dbFailure(error);
+  refresh();
+  return { ok: true };
+}
+
+export async function savePreferences(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = parseForm(preferencesSchema, formData);
+  if (parsed.error) return parsed.error;
+  // The database fills in the person's own workspace.
+  const { error } = await supabase.from("search_preferences").upsert(parsed.data, { onConflict: "workspace_id" });
   if (error) return dbFailure(error);
   refresh();
   return { ok: true };

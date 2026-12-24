@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { JOB_STAGES, JOB_STAGE_LABEL, type JobStage } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUSES,
@@ -11,26 +13,31 @@ import {
   type SubmissionStatus,
 } from "@/lib/domain";
 import type { Job } from "@/lib/types";
-import { StatusBadge } from "../_components/status";
+import { StageBadge, StatusBadge } from "../_components/status";
 
 export const metadata: Metadata = { title: "Jobs" };
 
 type Row = Job & {
   end_client: { id: string; name: string } | null;
-  submissions: { id: string; status: SubmissionStatus; vendor_id: string | null; vendor: { name: string } | null }[];
+  submissions: { id: string; status: SubmissionStatus; submitted_at: string | null; vendor_id: string | null; vendor: { name: string } | null }[];
 };
 
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string; stage?: string }> }) {
   const { supabase } = await requireUser();
   const sp = await searchParams;
   const status = JOB_STATUSES.includes(sp.status as JobStatus) ? (sp.status as JobStatus) : sp.status === "all" ? null : "open";
   let query = supabase
     .from("jobs")
-    .select("*, end_client:companies(id, name), submissions(id, status, vendor_id, vendor:companies(name))")
+    .select("*, end_client:companies(id, name), submissions(id, status, submitted_at, vendor_id, vendor:companies(name))")
     .order("created_at", { ascending: false });
   if (status) query = query.eq("status", status);
+  const stages = jobSearchEnabled();
+  const stage = stages && JOB_STAGES.includes(sp.stage as JobStage) ? (sp.stage as JobStage) : null;
+  if (stage) query = query.eq("stage", stage);
   const { data } = await query;
-  const jobs = (data ?? []) as Row[];
+  // Once an application is sent, its status is the stage.
+  const applied = (j: Row) => j.submissions.some((s) => s.submitted_at);
+  const jobs = ((data ?? []) as Row[]).filter((j) => !stage || !applied(j));
 
   return (
     <div className="space-y-6">
@@ -53,8 +60,22 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           </Link>
         ))}
       </div>
+      {stages ? (
+        <nav aria-label="Stage" className="flex flex-wrap gap-1">
+          {[null, ...JOB_STAGES].map((s) => (
+            <Link
+              key={s ?? "any"}
+              href={`/app/jobs?status=${status ?? "all"}${s ? `&stage=${s}` : ""}`}
+              aria-current={stage === s ? "true" : undefined}
+              className={cn("rounded-md px-3 py-1.5 text-sm", stage === s ? "bg-indigo-50 font-medium text-indigo-700" : "text-slate-600 hover:bg-slate-200")}
+            >
+              {s ? JOB_STAGE_LABEL[s] : "Any stage"}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {jobs.length === 0 ? (
-        <EmptyState title={status ? `No ${JOB_STATUS_LABEL[status].toLowerCase()} jobs` : "No jobs yet"}>
+        <EmptyState title={stage ? `No ${JOB_STAGE_LABEL[stage].toLowerCase()} jobs` : status ? `No ${JOB_STATUS_LABEL[status].toLowerCase()} jobs` : "No jobs yet"}>
           <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add a job</Link>
         </EmptyState>
       ) : (
@@ -85,7 +106,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   </div>
                   <div className="flex items-center gap-2">
                     {dupes.length > 0 ? <Badge tone="amber">Duplicate risk</Badge> : null}
-                    {lead ? <StatusBadge status={lead.status} /> : null}
+                    {stages && !applied(j) ? <StageBadge stage={j.stage} /> : lead ? <StatusBadge status={lead.status} /> : null}
                     {j.status !== "open" ? <Badge>{JOB_STATUS_LABEL[j.status]}</Badge> : null}
                   </div>
                 </Link>

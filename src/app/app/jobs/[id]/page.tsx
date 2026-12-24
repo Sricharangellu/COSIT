@@ -6,6 +6,8 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-for
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { JOB_STAGES, JOB_STAGE_LABEL } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUS_LABEL,
@@ -21,6 +23,7 @@ import {
   createSubmission,
   deleteJob,
   deleteSubmission,
+  setJobStage,
   setSubmissionStatus,
   updateJob,
   updateSubmission,
@@ -100,6 +103,21 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         }
       />
 
+      {jobSearchEnabled() && !submissions.some((s) => s.submitted_at) ? (
+        <ActionForm action={setJobStage} resetOnSuccess={false} className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="id" value={id} />
+          <label htmlFor="job-stage" className="text-sm font-medium text-slate-700">Stage</label>
+          <AutoSubmitSelect key={job.stage} id="job-stage" name="stage" defaultValue={job.stage} className="w-40 py-1.5">
+            {JOB_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {JOB_STAGE_LABEL[s]}
+              </option>
+            ))}
+          </AutoSubmitSelect>
+          <span className="text-sm text-slate-500">Once you apply, the submission&apos;s status takes over.</span>
+        </ActionForm>
+      ) : null}
+
       {duplicates.length > 0 ? (
         <div role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <p className="font-semibold">Duplicate submission risk</p>
@@ -170,7 +188,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   <div className="mt-3 space-y-3">
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
-                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} />
+                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} followUp={jobSearchEnabled()} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>
                     {s.submitted_at ? (
@@ -190,7 +208,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
-              <SubmissionFields jobId={id} companies={companies} contacts={contacts} />
+              <SubmissionFields jobId={id} companies={companies} contacts={contacts} followUp={jobSearchEnabled()} />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">

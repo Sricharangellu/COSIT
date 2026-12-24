@@ -38,6 +38,9 @@ Decided Dec 23, 2026. `COSIT_COMPANIES=on` opens it. Contact import is hidden wi
 
 **Next after the release:** contact export for job seekers, so they can take their data with them.
 
+**After that, for all job seekers** (owner, Dec 24, 2026): the full job search, from discovery to interview. The plan is in
+[JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
+
 **Later:** the rest of #9 (bulk actions, pipeline drag and drop, import on the personal pages), communication, billing, WhatsApp Business, AI, Outlook, calendar, browser extension, mobile app. The order is in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 

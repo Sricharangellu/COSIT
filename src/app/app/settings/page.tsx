@@ -4,9 +4,11 @@ import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
-import { updateProfile } from "../actions";
+import { savePreferences, updateProfile } from "../actions";
+import { loadPreferences } from "../_components/search-data";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -39,6 +41,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .eq("user_id", user.id)
     .maybeSingle<{ last_scanned_at: string | null }>();
   const profile = data;
+  const prefs = jobSearchEnabled() ? await loadPreferences(supabase) : null;
   const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
   return (
@@ -75,6 +78,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </Card>
+      {prefs ? (
+        <Card>
+          <div id="your-day" className="scroll-mt-6">
+            <CardTitle>Your day</CardTitle>
+          </div>
+          <ActionForm requireChanges action={savePreferences} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Minutes per day for your job search" htmlFor="minutes_per_day" hint="The Today page fits your work into this time. Empty: show everything.">
+                <Input id="minutes_per_day" name="minutes_per_day" inputMode="numeric" defaultValue={prefs.minutes_per_day ?? ""} />
+              </Field>
+              <Field label="Days until a follow-up" htmlFor="follow_up_days" hint="Counted from the day an application was sent.">
+                <Input id="follow_up_days" name="follow_up_days" inputMode="numeric" defaultValue={prefs.follow_up_days} />
+              </Field>
+            </div>
+            <SubmitButton>Save your day</SubmitButton>
+          </ActionForm>
+        </Card>
+      ) : null}
       {gmailConfigured() ? (
         <Card>
           <CardTitle>Gmail</CardTitle>

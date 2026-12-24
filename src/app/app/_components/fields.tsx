@@ -151,8 +151,10 @@ export function SubmissionFields({
   jobId,
   companies,
   contacts,
+  followUp = false,
 }: {
   value?: Partial<Submission>;
+  followUp?: boolean;
   jobId: string;
   companies: CompanyRef[];
   contacts: ContactRef[];
@@ -205,6 +207,11 @@ export function SubmissionFields({
       <Field label="Next step" htmlFor={`${p}-next_step`}>
         <Input id={`${p}-next_step`} name="next_step" placeholder="Client interview Tue 2pm" defaultValue={value?.next_step ?? ""} />
       </Field>
+      {followUp ? (
+        <Field label="Follow up on" htmlFor={`${p}-follow_up_on`} hint="Empty: some days after it was sent.">
+          <Input id={`${p}-follow_up_on`} name="follow_up_on" type="date" defaultValue={value?.follow_up_on ?? ""} />
+        </Field>
+      ) : null}
       <Field label="Notes" htmlFor={`${p}-notes`} className="sm:col-span-2">
         <Textarea id={`${p}-notes`} name="notes" defaultValue={value?.notes ?? ""} />
       </Field>

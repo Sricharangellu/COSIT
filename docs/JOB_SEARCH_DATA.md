@@ -1,7 +1,7 @@
 # Job search data dictionary
 
-The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql`. The SQL is the source of truth. **There are no
-screens for most of this yet**: they come in phases C to G of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
+The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql`. The SQL is the source of truth. **Only
+stages, follow-up dates and the time per day have screens so far**, and only with `COSIT_JOB_SEARCH=on`. The rest comes in phases D to G of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
 
 Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
 person, also when that person is in an organization.

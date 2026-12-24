@@ -1,6 +1,6 @@
 # AI/ML job search CRM: Phase A, requirements and architecture
 
-**Status: Dec 24, 2026. Phase B (tables, rules, tests) is built on `feat/job-search-schema`, not merged and not live.** "Today" means the code on `release/workspaces-finance` (`4a8b0db`),
+**Status: Dec 24, 2026. Phase B (tables, #24) and Phase C (dashboard and Today page) are built, not merged and not live.** "Today" means the code on `release/workspaces-finance` (`4a8b0db`),
 which is not live yet. Everything under "To build" is a proposal.
 
 ## Recommendation

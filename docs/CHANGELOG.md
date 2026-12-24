@@ -14,6 +14,8 @@ rename the heading to the date.
 - Password reset by email. The link works in any browser
 - A support address on the privacy page, the terms and the landing page
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
+- Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
+  dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**

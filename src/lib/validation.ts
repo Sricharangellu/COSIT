@@ -9,6 +9,7 @@ import {
   SUBMISSION_STATUSES,
   WORK_MODES,
 } from "@/lib/domain";
+import { JOB_STAGES } from "@/lib/job-search";
 
 /** Optional text: trims, turns "" into null, caps length. */
 const optText = (max: number) =>
@@ -62,6 +63,17 @@ const optDateTime = z
     return d.toISOString();
   });
 
+/** HTML date input: a calendar day without a time zone. */
+const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
+
+const wholeNumber = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .transform(Number)
+    .refine((n) => n >= min && n <= max, `Enter a number from ${min} to ${max}`);
+
 export const companySchema = z.object({
   name: reqText(160, "Name"),
   kind: z.enum(COMPANY_KINDS),
@@ -105,12 +117,20 @@ export const submissionSchema = z.object({
   rate_unit: z.enum(RATE_UNITS).default("hourly"),
   rtr: z.enum(RTR_STATUSES).default("not_requested"),
   next_step: optText(300),
+  follow_up_on: optDay.optional(), // left alone when the form does not have it
   notes: optText(5000),
 });
 
 export const submissionStatusSchema = z.object({
   id: z.uuid(),
   status: z.enum(SUBMISSION_STATUSES),
+});
+
+export const jobStageSchema = z.object({ id: z.uuid(), stage: z.enum(JOB_STAGES) });
+
+export const preferencesSchema = z.object({
+  minutes_per_day: z.literal("").transform(() => null).or(wholeNumber(5, 960)),
+  follow_up_days: wholeNumber(1, 90),
 });
 
 export const taskSchema = z.object({

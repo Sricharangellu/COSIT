@@ -19,3 +19,9 @@ export const env = {
  * COSIT launches to job seekers first. This only hides features; access rules in the database apply either way.
  */
 export const companiesEnabled = () => process.env.COSIT_COMPANIES === "on";
+
+/**
+ * Stages before applying, the Today page and the wider dashboard. Off unless COSIT_JOB_SEARCH=on. Turn it on only after
+ * 20261227000000_job_search.sql ran on that database.
+ */
+export const jobSearchEnabled = () => process.env.COSIT_JOB_SEARCH === "on";
