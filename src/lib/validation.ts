@@ -10,7 +10,7 @@ import {
   WORK_MODES,
 } from "@/lib/domain";
 import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
-import { FACT_KINDS, JOB_STAGES, LEVELS } from "@/lib/job-search";
+import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
 
 /** Optional text: trims, turns "" into null, caps length. */
 const optText = (max: number) =>
@@ -194,6 +194,18 @@ export const factSchema = z.object({
   evidence: optText(1000),
 });
 
+const resumeName = reqText(120, "Name");
+export const resumeSchema = z
+  .object({ name: resumeName, kind: z.enum(RESUME_KINDS), target_role: optText(120), job_id: optUuid, reason: optText(500) })
+  .refine((v) => v.kind !== "job" || (v.reason ?? "").length >= 3, { message: "Say why this job needs its own resume", path: ["reason"] })
+  .transform((v) => ({ ...v, job_id: v.kind === "job" ? v.job_id : null }));
+export const resumeDetailsSchema = z.object({ name: resumeName, target_role: optText(120), reason: optText(500) });
+export const resumeVersionSchema = z.object({
+  change_note: reqText(2000, "What changed").refine((v) => v.length >= 3, "Say what changed"),
+  based_on: optUuid,
+  content: optText(100_000),
+});
+
 export const submissionSchema = z.object({
   job_id: z.uuid("Pick a job"),
   vendor_id: optUuid,
@@ -203,7 +215,10 @@ export const submissionSchema = z.object({
   rate_unit: z.enum(RATE_UNITS).default("hourly"),
   rtr: z.enum(RTR_STATUSES).default("not_requested"),
   next_step: optText(300),
-  follow_up_on: optDay.optional(), // left alone when the form does not have it
+  // Left alone when the form does not have them.
+  follow_up_on: optDay.optional(),
+  resume_version_id: optUuid.optional(),
+  tailoring_notes: optText(2000).optional(),
   notes: optText(5000),
 });
 

@@ -28,13 +28,11 @@ insert into t values ('ws', public.personal_workspace());
 with c as (insert into public.companies (user_id, name, kind) values (auth.uid(), 'Example Labs, Inc.', 'employer') returning id) insert into t select 'company', id from c;
 with j as (insert into public.jobs (user_id, title, end_client_id, source_url) values (auth.uid(), 'Senior ML Engineer', pg_temp.v('company'), 'https://www.jobs.test/view?id=7&utm_source=x#top') returning id) insert into t select 'job', id from j;
 with r as (insert into public.resumes (name, kind) values ('Master', 'master') returning id) insert into t select 'master', id from r;
-with v as (insert into public.resume_versions (resume_id, change_note, content, number, created_at) values (pg_temp.v('master'), 'First version', 'Invented text', 99, '2000-01-01') returning id) insert into t select 'v1', id from v;
-with v as (insert into public.resume_versions (resume_id, change_note, based_on, file_path, file_name, file_sha256)
-  values (pg_temp.v('master'), 'Clearer summary', pg_temp.v('v1'), pg_temp.v('ws') || '/a.pdf', 'a.pdf', repeat('a', 64)) returning id) insert into t select 'v2', id from v;
+insert into t values ('v1', public.add_resume_version(pg_temp.v('master'), 'First version', p_content => 'Invented text'));
+insert into t values ('v2', public.add_resume_version(pg_temp.v('master'), 'Clearer summary', pg_temp.v('v1'), null, 'a.pdf', encode('%PDF-1.4 invented', 'base64')));
 
 do $$ begin
   assert (select array_agg(number order by number) from public.resume_versions) = array[1, 2], 'the database numbers the versions';
-  assert (select min(created_at) from public.resume_versions) > '2020-01-01', 'and dates them';
 end $$;
 
 -- ---------- a version never changes ----------
@@ -45,10 +43,9 @@ select pg_temp.refused($q$update public.resumes set kind = 'role'$q$, 'permissio
 select pg_temp.refused($q$update public.resumes set archived_at = now()$q$, 'resumes_master_stays');
 select pg_temp.refused($q$insert into public.resumes (name, kind) values ('Second', 'master')$q$, 'resumes_one_master');
 select pg_temp.refused($q$insert into public.resumes (name, kind, job_id) values ('For one job', 'job', pg_temp.v('job'))$q$, 'resumes_job_reason');
-select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note) values (pg_temp.v('master'), 'Empty')$q$, 'resume_versions_has_content');
-select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note, content) values (pg_temp.v('master'), ' ', 'x')$q$, 'change_note');
-select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note, file_path) values (pg_temp.v('master'), 'Half a file', pg_temp.v('ws') || '/b.pdf')$q$, 'resume_versions_whole_file');
-select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note, file_path, file_name, file_sha256) values (pg_temp.v('master'), 'Not mine', gen_random_uuid() || '/b.pdf', 'b.pdf', repeat('b', 64))$q$, 'resume_versions_own_folder');
+select pg_temp.refused($q$select public.add_resume_version(pg_temp.v('master'), 'Empty')$q$, 'resume_versions_has_content');
+select pg_temp.refused($q$select public.add_resume_version(pg_temp.v('master'), ' ', p_content => 'x')$q$, 'change_note');
+select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note, content) values (pg_temp.v('master'), 'Around the rules', 'x')$q$, 'permission denied');
 reset role;
 select pg_temp.refused($q$update public.resume_versions set content = 'x'$q$, 'never changes');
 select pg_temp.act_as('jo');
@@ -112,7 +109,7 @@ end $$;
 -- ---------- Kim sees nothing and can attach nothing ----------
 select pg_temp.act_as('kim');
 do $$ declare t text; n int; begin
-  foreach t in array array['resumes', 'resume_versions', 'job_events', 'profile_facts', 'search_preferences', 'job_scores', 'interview_questions', 'jobs', 'interviews'] loop
+  foreach t in array array['resumes', 'resume_versions', 'resume_files', 'job_events', 'profile_facts', 'search_preferences', 'job_scores', 'interview_questions', 'jobs', 'interviews'] loop
     execute format('select count(*) from public.%I', t) into n;
     assert n = 0, 'kim sees ' || t;
   end loop;
@@ -120,8 +117,8 @@ do $$ declare t text; n int; begin
   delete from public.profile_facts; get diagnostics n = row_count; assert n = 0, 'nor deletes facts';
   assert not exists (select 1 from public.similar_jobs('https://jobs.test/view?id=7', 'x', 'x')), 'nor learns of a job';
 end $$;
-select pg_temp.refused($q$insert into public.resumes (workspace_id, name, kind) values (pg_temp.v('ws'), 'x', 'role')$q$, 'row-level security');
-select pg_temp.refused($q$insert into public.resume_versions (resume_id, change_note, content) values (pg_temp.v('master'), 'Mine now', 'x')$q$, 'no longer exists');
+select pg_temp.refused($q$insert into public.resumes (workspace_id, name, kind) values (pg_temp.v('ws'), 'x', 'role')$q$, 'permission denied');
+select pg_temp.refused($q$select public.add_resume_version(pg_temp.v('master'), 'Mine now', p_content => 'x')$q$, 'no longer exists');
 with j as (insert into public.jobs (user_id, title) values (auth.uid(), 'Kim job') returning id) insert into t select 'kimjob', id from j;
 select pg_temp.refused($q$insert into public.submissions (user_id, job_id, resume_version_id) values (auth.uid(), pg_temp.v('kimjob'), pg_temp.v('v1'))$q$, 'foreign key');
 select pg_temp.refused($q$insert into public.interview_questions (interview_id, kind, question) values (pg_temp.v('interview'), 'llm', 'x')$q$, 'foreign key');
@@ -130,7 +127,7 @@ select pg_temp.refused($q$insert into public.job_scores (job_id, reasons, rules_
 -- An organization cannot hold resumes, even its owner's, and keeps no personal history.
 insert into t values ('org', public.create_workspace('organization', 'Kim Org'));
 select pg_temp.act_as('kim', (select v::text from t where k = 'org'));
-select pg_temp.refused($q$insert into public.resumes (workspace_id, name, kind) values (pg_temp.v('org'), 'x', 'role')$q$, 'row-level security');
+select pg_temp.refused($q$insert into public.resumes (workspace_id, name, kind) values (pg_temp.v('org'), 'x', 'role')$q$, 'permission denied');
 insert into public.jobs (workspace_id, user_id, title) values (pg_temp.v('org'), auth.uid(), 'Org job');
 reset role;
 do $$ begin assert not exists (select 1 from public.job_events where workspace_id = pg_temp.v('org')), 'organizations use the audit log'; end $$;
@@ -143,7 +140,7 @@ reset role;
 -- ---------- deleting an account removes everything ----------
 delete from auth.users where email = 'jo@test.invalid';
 do $$ declare t text; n int; begin
-  foreach t in array array['resumes', 'resume_versions', 'job_events', 'profile_facts', 'search_preferences', 'job_scores', 'interview_questions', 'jobs', 'submissions', 'interviews'] loop
+  foreach t in array array['resumes', 'resume_versions', 'resume_files', 'job_events', 'profile_facts', 'search_preferences', 'job_scores', 'interview_questions', 'jobs', 'submissions', 'interviews'] loop
     execute format('select count(*) from public.%I where workspace_id = %L', t, pg_temp.v('ws')) into n;
     assert n = 0, 'left behind in ' || t;
   end loop;

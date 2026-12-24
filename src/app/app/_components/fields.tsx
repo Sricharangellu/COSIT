@@ -188,10 +188,13 @@ export function SubmissionFields({
   jobId,
   companies,
   contacts,
-  followUp = false,
+  resumes,
+  suggested,
 }: {
   value?: Partial<Submission>;
-  followUp?: boolean;
+  /** The resume versions to choose from. Also shows the other fields of the job search. */
+  resumes?: { id: string; label: string; archived: boolean }[];
+  suggested?: string;
   jobId: string;
   companies: CompanyRef[];
   contacts: ContactRef[];
@@ -244,10 +247,25 @@ export function SubmissionFields({
       <Field label="Next step" htmlFor={`${p}-next_step`}>
         <Input id={`${p}-next_step`} name="next_step" placeholder="Client interview Tue 2pm" defaultValue={value?.next_step ?? ""} />
       </Field>
-      {followUp ? (
+      {resumes ? (
+        <>
+        <Field label="Resume used" htmlFor={`${p}-resume_version_id`} hint={value ? undefined : "Choose what you actually send."}>
+          <Select id={`${p}-resume_version_id`} name="resume_version_id" defaultValue={value?.resume_version_id ?? ""}>
+            <option value="">Not recorded</option>
+            {resumes.filter((r) => !r.archived || r.id === value?.resume_version_id).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}{r.id === suggested ? " (suggested)" : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Follow up on" htmlFor={`${p}-follow_up_on`} hint="Empty: some days after it was sent.">
           <Input id={`${p}-follow_up_on`} name="follow_up_on" type="date" defaultValue={value?.follow_up_on ?? ""} />
         </Field>
+        <Field label="What you tailored" htmlFor={`${p}-tailoring_notes`} className="sm:col-span-2">
+          <Textarea id={`${p}-tailoring_notes`} name="tailoring_notes" rows={2} placeholder="Moved the forecasting project up" defaultValue={value?.tailoring_notes ?? ""} />
+        </Field>
+        </>
       ) : null}
       <Field label="Notes" htmlFor={`${p}-notes`} className="sm:col-span-2">
         <Textarea id={`${p}-notes`} name="notes" defaultValue={value?.notes ?? ""} />

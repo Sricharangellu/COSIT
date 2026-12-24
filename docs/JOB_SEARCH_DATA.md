@@ -1,7 +1,7 @@
 # Job search data dictionary
 
-The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql` and
-`20261228000000_job_intake.sql`. The SQL is the source of truth. **Resumes, interview notes and questions have no screens yet**, and the others
+The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql` `20261228000000_job_intake.sql`
+and `20261229000000_resume_files.sql`. The SQL is the source of truth. **Interview notes and questions have no screens yet**, and the others
 show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
 
 Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
@@ -28,7 +28,8 @@ person ─┬─ facts
 | | `based_on` | The version it was made from |
 | | `change_note` | What changed. Required |
 | | `content` | The text, for comparing and scoring |
-| | `file_path`, `file_name`, `file_sha256` | The file and its fingerprint. All three or none |
+| | `file_name`, `file_type`, `file_size`, `file_sha256` | The file's details and fingerprint, worked out by the database. All or none |
+| `resume_files` | `data` | The file itself, PDF or Word, up to 1 MB. Apart, so that lists stay fast |
 | `job_events` | `kind` | `stage` (job), `status` (submission) or `resume` (version used) |
 | | `old_value`, `new_value`, `created_at` | What changed, and when |
 | `profile_facts` | `kind`, `title`, `details`, `years` | A skill, job, project, degree, certificate or achievement |
@@ -59,7 +60,9 @@ The date a job was discovered is its `created_at`.
 
 ## Rules the database enforces
 
-- A resume version, a score and the history cannot be changed or deleted, not even through the API.
+- A resume version, a score and the history cannot be changed, not even through the API. A version can be deleted only if no application
+  ever used it and no other version is based on it. Its number is not used again.
+- Versions are added only through `add_resume_version()`, which looks at the file itself: PDF or Word without macros, 1 MB, 20 MB per person.
 - A resume cannot be deleted, only archived. Deleting the account removes everything.
 - A submission that was sent cannot be deleted, nor its job. Withdraw it instead. If it was marked as sent by mistake, set it back to
   Prospect first. The history keeps both changes until the record is deleted.
@@ -70,5 +73,5 @@ The date a job was discovered is its `created_at`.
 ## Limits
 
 - History starts when the migration runs. Earlier changes are unknown.
-- The private storage for resume files is not set up yet. It comes with the upload in Phase D.
-- Someone who uploads the wrong resume cannot remove that version themselves. Decide in Phase D whether an unused version may be deleted.
+- COSIT does not read the text inside a file. The person pastes it, for comparing and for suggestions.
+- A wrong version that was recorded on an application stays until the account is deleted.

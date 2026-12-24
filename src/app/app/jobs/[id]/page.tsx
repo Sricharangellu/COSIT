@@ -33,6 +33,7 @@ import {
 import { JobFields, SubmissionFields } from "../../_components/fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
 import { loadMe, must } from "../../_components/search-data";
+import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -161,6 +162,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}
       {search ? <RequirementsCard job={job} /> : null}
+      {search && !sent ? <ResumeCard jobId={id} suggestion={search.suggestion} any={search.resumes.length > 0} asks={job.skills.length + job.preferred_skills.length > 0} /> : null}
 
       <Card>
         <CardTitle>Submissions ({submissions.length})</CardTitle>
@@ -196,6 +198,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
                       {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
                     </p>
+                    {s.resume_version_id && search ? (
+                      <p className="mt-1 text-sm text-slate-600">
+                        Resume: {search.resumes.find((r) => r.id === s.resume_version_id)?.label ?? "a version that is gone"}{" "}
+                        {search.withFile.has(s.resume_version_id) ? <a href={`/app/resumes/file/${s.resume_version_id}`} download className="text-indigo-600 hover:underline">Download</a> : null}
+                      </p>
+                    ) : null}
+                    {s.tailoring_notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">Tailored: {s.tailoring_notes}</p> : null}
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
                   </div>
@@ -220,7 +229,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   <div className="mt-3 space-y-3">
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
-                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} followUp={jobSearchEnabled()} />
+                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>
                     {s.submitted_at ? (
@@ -240,7 +249,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
-              <SubmissionFields jobId={id} companies={companies} contacts={contacts} followUp={jobSearchEnabled()} />
+              <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
@@ -280,12 +289,16 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
-  const [me, saved, similar] = await Promise.all([
+  const [me, saved, similar, resumes, suggestion, files] = await Promise.all([
     loadMe(supabase),
     supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
+    loadVersionOptions(supabase),
+    suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
+    supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
   ]);
-  return { match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+  const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
+  return { resumes, suggestion, withFile, match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
 }
 
 function SearchFacts({ job }: { job: Job }) {
@@ -296,5 +309,33 @@ function SearchFacts({ job }: { job: Job }) {
       {job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
       {job.source ? <span>· {job.source}</span> : null}
     </>
+  );
+}
+
+/** Which resume to use. A suggestion with its reason; the person decides. */
+function ResumeCard({ jobId, suggestion, any, asks }: { jobId: string; suggestion: Suggestion | null; any: boolean; asks: boolean }) {
+  return (
+    <Card>
+      <CardTitle>Resume</CardTitle>
+      <div className="space-y-2 text-sm text-slate-700">
+        {suggestion ? (
+          <>
+            <p>
+              Suggested: <Link href={`/app/resumes/${suggestion.resumeId}`} className="font-medium text-indigo-600 hover:underline">{suggestion.label}</Link>
+            </p>
+            <p>
+              It names {suggestion.named.join(", ")}.{suggestion.missing.length ? ` It does not name ${suggestion.missing.join(", ")}. Add only what is true.` : ""}
+            </p>
+          </>
+        ) : (
+          <p>
+            {!any ? "You have no resume here yet." : asks ? "None of your resume texts names the skills this job asks for." : "This job lists no skills, so no resume can be suggested."}
+          </p>
+        )}
+        <p>
+          <Link href={any ? `/app/resumes?job=${jobId}` : "/app/resumes"} className="text-indigo-600 hover:underline">{any ? "Make a resume for this job" : "Add your resume"}</Link>
+        </p>
+      </div>
+    </Card>
   );
 }

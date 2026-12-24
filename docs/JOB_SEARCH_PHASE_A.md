@@ -1,6 +1,6 @@
 # AI/ML job search CRM: Phase A, requirements and architecture
 
-**Status: Dec 24, 2026. Phase B (tables, #24) Phase C (dashboard and Today page, #25) and the first half of Phase D (adding, importing and scoring jobs) are built, not merged and not live.** "Today" means the code on `release/workspaces-finance` (`4a8b0db`),
+**Status: Dec 24, 2026. Phase B (tables, #24) Phase C (dashboard and Today page, #25) and Phase D (adding, importing and scoring jobs in #26, and resumes) are built, not merged and not live.** "Today" means the code on `release/workspaces-finance` (`4a8b0db`),
 which is not live yet. Everything under "To build" is a proposal.
 
 ## Recommendation
@@ -75,7 +75,7 @@ and similar title.
 | --- | --- |
 | Frontend and backend | The existing Next.js app: server-rendered pages, and server actions for changes. No separate public API |
 | Database | The existing Supabase Postgres. New tables follow the rules in `DATABASE_SCHEMA.md` |
-| Resume files | A private Supabase Storage area, readable only by the owner |
+| Resume files | In the database, 1 MB per file and 20 MB per person. Changed in Phase D: Supabase Storage is not part of database backups, and its files would stay after an account is deleted |
 | Sign-in and access | Unchanged: Supabase Auth, `requireUser()`, row-level security |
 | Import and export | Paste a job, or import a CSV. Export every table to CSV, building on #22 |
 | Deployment | Vercel, as today. New features stay behind a server setting, like `COSIT_COMPANIES`, until you approve them |
@@ -83,8 +83,8 @@ and similar title.
 **To build, tables (details in Phase B):** `resumes`, `resume_versions`, `profile_facts`, `search_preferences`, `job_scores`,
 `stage_events`, `interview_questions`; new columns on `jobs`, `submissions` and `interviews`.
 
-**Backup.** The current script saves the database but **not** files in Storage. Before the first real resume is uploaded, the backup must
-also copy the files and check them against their fingerprints, and a restore must be tested.
+**Backup.** The files are in the database, so every backup of it includes them. Tested on Dec 24, 2026 with an invented file: after a
+backup and restore it was identical. Database space depends on the Supabase plan, so check it before opening uploads to many people.
 
 **Privacy.** Resumes are sensitive. The privacy page must mention them before anyone else can upload one.
 

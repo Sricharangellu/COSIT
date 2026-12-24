@@ -18,6 +18,8 @@ rename the heading to the date.
   dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
 - Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your
   confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
+- Behind the same setting: resumes with versions that never change, exact downloads, a comparison of two versions, and the version used for each
+  application. The privacy page says what is stored
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**

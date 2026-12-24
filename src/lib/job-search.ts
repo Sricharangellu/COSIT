@@ -2,7 +2,7 @@ import { CLOSED_STATUSES, type EmploymentType, type JobStatus, type RateUnit, ty
 import { dayKey, localToIso } from "@/lib/timezone";
 
 // Personal job search. No I/O here. Mirrors supabase/migrations/20261227000000_job_search.sql and
-// 20261228000000_job_intake.sql; keep them in sync.
+// 20261228000000_job_intake.sql and 20261229000000_resume_files.sql; keep them in sync.
 
 /** Before applying. Once a submission is sent, its status is the stage. */
 export const JOB_STAGES = ["discovered", "analyzing", "qualified", "approved", "skipped"] as const;
@@ -22,6 +22,8 @@ export const LEVEL_LABEL: Record<SeniorityLevel, string> = { junior: "Junior", s
 
 export const RESUME_KINDS = ["master", "role", "job"] as const;
 export type ResumeKind = (typeof RESUME_KINDS)[number];
+export const RESUME_KIND_LABEL: Record<ResumeKind, string> = { master: "Master", role: "For a role", job: "For one job" };
+export const MAX_RESUME_BYTES = 1_048_576;
 
 export const FACT_KINDS = ["skill", "experience", "project", "education", "certification", "achievement", "other"] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
@@ -58,8 +60,9 @@ export type ResumeVersion = {
   based_on: string | null;
   change_note: string;
   content: string | null;
-  file_path: string | null;
   file_name: string | null;
+  file_type: "pdf" | "docx" | null;
+  file_size: number | null;
   file_sha256: string | null;
   created_at: string;
 };

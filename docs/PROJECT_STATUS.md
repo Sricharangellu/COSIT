@@ -20,7 +20,7 @@ live in GitHub issues.
 | M10 | Billing | Not started | |
 | M11 | WhatsApp Business | Not started | |
 | M12 | AI | Not started | Design in #14 |
-| M13 | Full job search: stages, resumes, scores, interviews | In progress | Tables in #24. Dashboard and Today page on top. See [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md) |
+| M13 | Full job search: stages, resumes, scores, interviews | In progress | #24 to #26, and resumes on top. See [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md) |
 
 "In progress" here means built and in review, not released.
 

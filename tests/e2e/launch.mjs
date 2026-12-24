@@ -84,14 +84,16 @@ await runInBrowser(
     }
     step("no page links to the company side, and its addresses lead back to the job search");
 
-    for (const path of ["today", "jobs/import", "profile-facts"]) {
+    for (const path of ["today", "jobs/import", "profile-facts", "resumes", "resumes/file/00000000-0000-4000-8000-000000000000"]) {
       await ann.goto(`${base}/app/${path}`);
       assert.equal(ann.url(), `${base}/app`);
     }
     for (const path of ["", "/jobs", "/jobs/new", "/settings"]) {
       await open(ann, `/app${path}`);
-      assert.equal(await ann.getByText(/^(Today|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }
+    await open(ann, "/privacy");
+    assert.equal(await ann.getByText(/resume/i).count(), 1, "only the sentence about deleting");
     step("the job search pages that are not released yet stay hidden");
 
     const bob = await person();

@@ -71,6 +71,12 @@ function submittedAt(status: string, existing: string | null | undefined) {
   return existing || status === "withdrawn" ? {} : { submitted_at: new Date().toISOString() };
 }
 
+/** The day a resume was chosen for an application. Nothing when the form has no resume field or the choice is the same. */
+async function resumeUsed(chosen: string | null | undefined, before: string | null | undefined) {
+  if (chosen === undefined || chosen === (before ?? null)) return {};
+  return { resume_used_on: chosen ? dayKey(new Date(), await getTimeZone()) : null };
+}
+
 // ---------------------------------------------------------------------------
 // Companies
 // ---------------------------------------------------------------------------
@@ -218,6 +224,7 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
     ...parsed.data,
     user_id: user.id,
     ...submittedAt(parsed.data.status, null),
+    ...(await resumeUsed(parsed.data.resume_version_id, null)),
   });
   if (error) {
     return dbFailure(
@@ -236,10 +243,14 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   const id = getId(formData);
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const { data: current } = await supabase.from("submissions").select("submitted_at").eq("id", id).single();
+  const { data: current } = await supabase
+    .from("submissions")
+    .select(jobSearchEnabled() ? "submitted_at, resume_version_id" : "submitted_at")
+    .eq("id", id)
+    .single<{ submitted_at: string | null; resume_version_id?: string | null }>();
   const { error } = await supabase
     .from("submissions")
-    .update({ ...parsed.data, ...submittedAt(parsed.data.status, current?.submitted_at) })
+    .update({ ...parsed.data, ...submittedAt(parsed.data.status, current?.submitted_at), ...(await resumeUsed(parsed.data.resume_version_id, current?.resume_version_id)) })
     .eq("id", id);
   if (error) return dbFailure(error, "This vendor already has a submission for this job.");
   refresh();

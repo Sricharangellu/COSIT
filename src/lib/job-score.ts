@@ -139,6 +139,19 @@ export function understand(text: string): Requirements {
   };
 }
 
+/** Which of these skills a text names. Skills without a known pattern are looked for as typed. */
+export function skillsNamed(text: string, skills: string[]): string[] {
+  const lower = ` ${text.toLowerCase()} `;
+  return skills.filter((s) => {
+    const known = KNOWN.find((k) => k.whole.test(s.trim()));
+    if (known?.inText.test(text)) return true;
+    const own = s.trim().toLowerCase();
+    for (let i = lower.indexOf(own); own && i > 0; i = lower.indexOf(own, i + 1))
+      if (!/[\w+#]/.test(lower[i - 1]) && !/[\w+#]/.test(lower[i + own.length])) return true;
+    return false;
+  });
+}
+
 /** One key for the ways to write a skill: "k8s" and "Kubernetes" are the same, anything unknown stays as typed. */
 export function skillKey(skill: string): string {
   const s = skill.trim();
