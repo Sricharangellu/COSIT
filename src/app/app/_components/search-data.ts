@@ -9,7 +9,7 @@ import { dayKey } from "@/lib/timezone";
 
 type Named = { name: string } | null;
 export type SearchJob = JobLike & Posting & { title: string; created_at: string; end_client: Named };
-export type SearchApplication = ApplicationLike & { follow_up_on: string | null; next_step: string | null; vendor: Named };
+export type SearchApplication = ApplicationLike & { follow_up_on: string | null; next_step: string | null; confirmed_on: string | null; vendor: Named };
 
 /** A missing number must not look like a zero. */
 export function must<T>(result: { data: unknown; error: { message: string } | null }): T {
@@ -63,7 +63,7 @@ export async function loadSearch(supabase: SupabaseClient) {
   const [jobs, apps, prefs] = await Promise.all([
     all<SearchJob>((from, to) => supabase.from("jobs").select(`id, stage, status, created_at, ${POSTING}, end_client:companies(name)`).order("created_at").order("id").range(from, to)),
     all<SearchApplication>((from, to) =>
-      supabase.from("submissions").select("id, job_id, status, submitted_at, follow_up_on, next_step, vendor:companies(name)").order("created_at").order("id").range(from, to),
+      supabase.from("submissions").select("id, job_id, status, submitted_at, follow_up_on, next_step, confirmed_on, vendor:companies(name)").order("created_at").order("id").range(from, to),
     ),
     loadPreferences(supabase),
   ]);
@@ -119,7 +119,7 @@ export async function loadWork(supabase: SupabaseClient, { jobs, apps, prefs }: 
       items.push({ ...base, key: `interview-${a.id}`, kind: "interview", title: `Prepare: ${named(jobOf.get(a.job_id))}`, detail: a.next_step, overdue: false });
     const day = followUpDay(a, prefs.follow_up_days, timeZone);
     if (day && day <= today)
-      items.push({ ...base, key: `follow-${a.id}`, kind: "follow_up", title: `Follow up: ${named(jobOf.get(a.job_id))}`, detail: `Via ${a.vendor?.name ?? "direct application"}`, overdue: day < today });
+      items.push({ ...base, key: `follow-${a.id}`, kind: "follow_up", title: `Follow up: ${named(jobOf.get(a.job_id))}`, detail: `Via ${a.vendor?.name ?? "direct application"}${a.status === "submitted" && !a.confirmed_on ? ", no confirmation yet" : ""}`, overdue: day < today });
   }
   // The best matches first, so they are the ones that fit into the day.
   const open = openJobs(jobs, apps).map((j) => ({ j, score: scoreJob(j, me).score }));

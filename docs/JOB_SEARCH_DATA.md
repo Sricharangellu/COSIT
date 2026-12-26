@@ -70,6 +70,18 @@ The date a job was discovered is its `created_at`.
 - A suggestion from AI cannot be saved as already confirmed.
 - `similar_jobs()` warns about the same link (without tracking codes) or a similar title at the same company. It never blocks.
 
+## Dates of an application
+
+- `submitted_at` is the day the person gives, saved as noon in their time zone, or the moment the status changed. Not in the future.
+- `confirmed_on` is never before the date sent. Setting an application back to Prospect empties both.
+- The history shows when something was recorded in COSIT, which can be later than the day it happened.
+
+## Export
+
+`/app/export` sends one ZIP: a CSV per table, the resume files and a README. The list of tables is `EXPORT_TABLES` in `src/lib/export.ts`.
+**Add every new personal table there.** It holds only the personal workspace, never the Gmail connection. It is written piece by piece, and
+breaks off if anything fails, so a file that opens is complete. COSIT cannot import it.
+
 ## Limits
 
 - History starts when the migration runs. Earlier changes are unknown.

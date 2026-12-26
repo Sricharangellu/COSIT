@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayStart, doneToday, followUpDay, planDay, reachedStats, weekStart, weeklyTrend, type JobEvent, type WorkItem } from "@/lib/job-search";
+import { addDays, dayStart, describeEvent, doneToday, followUpDay, planDay, reachedStats, sentDates, weekStart, weeklyTrend, type JobEvent, type WorkItem } from "@/lib/job-search";
 
 const NY = "America/New_York";
 let n = 0;
@@ -100,4 +100,52 @@ describe("planDay", () => {
 it("doneToday counts each thing once", () => {
   const events = [stage("j", null, "discovered"), stage("j", "discovered", "approved"), status("a", null, "prospect"), status("a", "prospect", "submitted"), status("b", null, "submitted"), status("b", "submitted", "screening"), status("c", "prospect", "withdrawn")];
   expect(doneToday(events, 2, 3)).toEqual({ added: 1, sent: 2, moved: 3, tasksDone: 2, logged: 3 });
+});
+
+describe("sentDates", () => {
+  const now = new Date("2026-12-26T03:00:00Z"); // still Dec 25 in New York
+  const dates = (over: Partial<Parameters<typeof sentDates>[0]>, before: string | null = null) =>
+    sentDates({ status: "submitted", sent_on: null, confirmed_on: null, ...over }, before, now, NY);
+  it("uses now when no day is given, and keeps a saved day", () => {
+    expect(dates({})).toEqual({ submitted_at: now.toISOString(), confirmed_on: null });
+    expect(dates({ sent_on: "2026-12-25" })).toEqual({ submitted_at: now.toISOString(), confirmed_on: null });
+    const before = "2026-12-20T03:30:00+00:00"; // Dec 19 in New York
+    expect(dates({ sent_on: "2026-12-19" }, before)).toEqual({ submitted_at: before, confirmed_on: null });
+    expect(dates({}, before)).toEqual({ submitted_at: before, confirmed_on: null });
+  });
+  it("saves another day as noon there", () => {
+    expect(dates({ sent_on: "2026-12-18" })).toEqual({ submitted_at: "2026-12-18T17:00:00.000Z", confirmed_on: null });
+    expect(dates({ sent_on: "2026-07-01" })).toEqual({ submitted_at: "2026-07-01T16:00:00.000Z", confirmed_on: null });
+  });
+  it("refuses the future, also when it is tomorrow only in UTC", () => {
+    expect(dates({ sent_on: "2026-12-26" })).toMatchObject({ field: "sent_on" });
+    expect(dates({ confirmed_on: "2026-12-26" })).toMatchObject({ field: "confirmed_on" });
+  });
+  it("refuses a confirmation before the date sent, and accepts the same day", () => {
+    expect(dates({ sent_on: "2026-12-18", confirmed_on: "2026-12-17" })).toMatchObject({ field: "confirmed_on" });
+    expect(dates({ sent_on: "2026-12-18", confirmed_on: "2026-12-18" })).toMatchObject({ confirmed_on: "2026-12-18" });
+  });
+  it("clears both dates when it is set back to prospect, and refuses new ones", () => {
+    const before = "2026-12-20T15:00:00Z";
+    expect(dates({ status: "prospect", sent_on: "2026-12-20", confirmed_on: "2026-12-21" }, before)).toEqual({ submitted_at: null, confirmed_on: null });
+    expect(dates({ status: "prospect", sent_on: "2026-12-20" })).toMatchObject({ field: "sent_on" });
+    expect(dates({ status: "prospect", confirmed_on: "2026-12-20" })).toMatchObject({ field: "confirmed_on" });
+  });
+  it("does not mark something withdrawn as sent", () => {
+    expect(dates({ status: "withdrawn" })).toEqual({ submitted_at: null, confirmed_on: null });
+    expect(dates({ status: "withdrawn", confirmed_on: "2026-12-20" })).toMatchObject({ field: "confirmed_on" });
+  });
+});
+
+describe("describeEvent", () => {
+  const resume = (old_value: string | null, new_value: string | null) => ({ id: 1, job_id: "j", submission_id: "s", kind: "resume", old_value, new_value, created_at: "" }) as JobEvent;
+  it("says what changed in plain words", () => {
+    expect(describeEvent(stage("j", null, "discovered"))).toEqual(["Job added"]);
+    expect(describeEvent(stage("j", "discovered", "approved"))).toEqual(["Stage changed from Discovered to Approved"]);
+    expect(describeEvent(status("s", null, "submitted"))).toEqual(["Application added as Submitted"]);
+    expect(describeEvent(status("s", "submitted", "rejected"))).toEqual(["Status changed from Submitted to Rejected"]);
+    expect(describeEvent(resume(null, "a"))).toEqual(["Resume chosen: ", { version: "a" }]);
+    expect(describeEvent(resume("a", "b"))).toEqual(["Resume changed from ", { version: "a" }, " to ", { version: "b" }]);
+    expect(describeEvent(resume("a", null))).toEqual(["Resume removed: ", { version: "a" }]);
+  });
 });

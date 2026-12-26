@@ -150,6 +150,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
         </Card>
       ) : null}
+      {prefs ? (
+        <Card>
+          <CardTitle>Your data</CardTitle>
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>
+              Download everything you recorded: companies, contacts, jobs, applications, history, tasks and activity as tables for Excel or Google
+              Sheets, and your resume files. It is a copy to keep. COSIT cannot load it back in.
+            </p>
+            <a href="/app/export" className={buttonClass.secondary}>Download my data</a>
+            <p className="text-slate-500">It holds personal data about you and your contacts, so keep it in a safe place.</p>
+          </div>
+        </Card>
+      ) : null}
       <Card>
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">

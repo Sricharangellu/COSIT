@@ -9,7 +9,7 @@ import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/compo
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { scoreJob } from "@/lib/job-score";
-import { JOB_STAGES, JOB_STAGE_LABEL } from "@/lib/job-search";
+import { JOB_STAGES, JOB_STAGE_LABEL, type JobEvent } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUS_LABEL,
@@ -32,8 +32,9 @@ import {
 } from "../../actions";
 import { JobFields, SubmissionFields } from "../../_components/fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
-import { loadMe, must } from "../../_components/search-data";
+import { all, loadMe, must } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
+import { JobHistory } from "../../_components/job-history";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -198,6 +199,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
                       {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
                     </p>
+                    {search ? <Receipt s={s} /> : null}
                     {s.resume_version_id && search ? (
                       <p className="mt-1 text-sm text-slate-600">
                         Resume: {search.resumes.find((r) => r.id === s.resume_version_id)?.label ?? "a version that is gone"}{" "}
@@ -229,7 +231,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   <div className="mt-3 space-y-3">
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
-                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} />
+                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>
                     {s.submitted_at ? (
@@ -249,7 +251,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
-              <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} />
+              <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
@@ -270,6 +272,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </Card>
       </div>
 
+      {search ? <JobHistory events={search.events} versions={search.resumes} vendors={new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"]))} timeZone={timeZone} /> : null}
+
       {job.description ? (
         <Card>
           <CardTitle>Description</CardTitle>
@@ -289,16 +293,24 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
-  const [me, saved, similar, resumes, suggestion, files] = await Promise.all([
+  const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
     loadMe(supabase),
     supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
     loadVersionOptions(supabase),
     suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
     supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
   ]);
   const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
-  return { resumes, suggestion, withFile, match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+}
+
+/** Where an application went, and whether it was received. */
+function Receipt({ s }: { s: Submission }) {
+  const confirmed = s.submitted_at && s.confirmed_on ? `Confirmed ${formatDate(s.confirmed_on, false, "UTC")}` : s.status === "submitted" ? "No confirmation yet" : null;
+  const facts = [s.portal ? `Applied at ${s.portal}` : null, confirmed, s.confirmation_ref ? `Number ${s.confirmation_ref}` : null].filter(Boolean);
+  return facts.length ? <p className="mt-1 text-sm wrap-anywhere text-slate-600">{facts.join(" · ")}</p> : null;
 }
 
 function SearchFacts({ job }: { job: Job }) {

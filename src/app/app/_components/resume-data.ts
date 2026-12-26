@@ -4,7 +4,7 @@ import { skillsNamed } from "@/lib/job-score";
 import type { Resume } from "@/lib/job-search";
 import { all, must } from "./search-data";
 
-export type VersionOption = { id: string; label: string; archived: boolean };
+export type VersionOption = { id: string; resumeId: string; label: string; archived: boolean };
 type Row = { id: string; number: number; resume: Pick<Resume, "id" | "name" | "archived_at"> };
 
 /** Every version to choose from, newest first within a resume. */
@@ -12,7 +12,7 @@ export async function loadVersionOptions(supabase: SupabaseClient): Promise<Vers
   const rows = await all<Row>((from, to) => supabase.from("resume_versions").select("id, number, resume:resumes(id, name, archived_at)").order("number", { ascending: false }).order("id").range(from, to));
   return rows
     .sort((a, b) => a.resume.name.localeCompare(b.resume.name) || a.resume.id.localeCompare(b.resume.id))
-    .map((v) => ({ id: v.id, label: `${v.resume.name}, version ${v.number}`, archived: v.resume.archived_at !== null }));
+    .map((v) => ({ id: v.id, resumeId: v.resume.id, label: `${v.resume.name}, version ${v.number}`, archived: v.resume.archived_at !== null }));
 }
 
 export type Suggestion = { resumeId: string; versionId: string; label: string; named: string[]; missing: string[] };

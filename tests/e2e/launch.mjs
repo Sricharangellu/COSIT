@@ -56,6 +56,7 @@ await runInBrowser(
     await open(ann, "/app/jobs");
     await ann.getByRole("link", { name: "BI Developer" }).first().click();
     await ann.getByRole("button", { name: "Delete job" }).waitFor();
+    const jobPath = new URL(ann.url()).pathname.replace("/app", "");
     const status = ann.getByLabel("Change status");
     await status.selectOption("withdrawn");
     await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
@@ -84,16 +85,17 @@ await runInBrowser(
     }
     step("no page links to the company side, and its addresses lead back to the job search");
 
-    for (const path of ["today", "jobs/import", "profile-facts", "resumes", "resumes/file/00000000-0000-4000-8000-000000000000"]) {
+    for (const path of ["today", "jobs/import", "profile-facts", "resumes", "resumes/file/00000000-0000-4000-8000-000000000000", "export"]) {
       await ann.goto(`${base}/app/${path}`);
       assert.equal(ann.url(), `${base}/app`);
     }
-    for (const path of ["", "/jobs", "/jobs/new", "/settings"]) {
+    for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
       await open(ann, `/app${path}`);
-      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Date sent|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
     assert.equal(await ann.getByText(/resume/i).count(), 1, "only the sentence about deleting");
+    assert.equal(await ann.getByText(/You can download/).count(), 0);
     step("the job search pages that are not released yet stay hidden");
 
     const bob = await person();

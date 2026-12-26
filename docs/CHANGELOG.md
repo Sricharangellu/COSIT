@@ -20,10 +20,13 @@ rename the heading to the date.
   confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
 - Behind the same setting: resumes with versions that never change, exact downloads, a comparison of two versions, and the version used for each
   application. The privacy page says what is stored
+- Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
+  person recorded, with the resume files, as one ZIP
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**
 - Dates follow the user's time zone, and the stage list updates at once (#8)
+- Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
 - Plan and Gmail wording matches what the app does (#8)
 - "Save anyway" works when another contact has the same email (#17)

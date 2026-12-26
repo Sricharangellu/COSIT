@@ -14,7 +14,7 @@ before applying (discovery, qualification, scoring), resumes, interview preparat
 | Reliability | Weak: nothing stops an overwritten resume or a deleted application | Good, within its own rules | Strong: rules enforced and tested in the database |
 | Cost | Free to low | Usually a subscription as needs grow | No new service needed for phases B to F |
 | Upkeep | Easy, but formulas break quietly | Easy until a rule does not fit | Needs code changes, on a codebase you already maintain |
-| Data portability | Excellent | Depends on the vendor | Your own Postgres database. CSV export still to be merged (#22) |
+| Data portability | Excellent | Depends on the vendor | Your own Postgres database. Export of everything in one ZIP |
 | Automation | Limited | Good, often paid | Full control, but each automation must be built |
 | Main drawback | Would be a second place for the same data | The same, plus moving in and out | More work at the start |
 
@@ -77,7 +77,7 @@ and similar title.
 | Database | The existing Supabase Postgres. New tables follow the rules in `DATABASE_SCHEMA.md` |
 | Resume files | In the database, 1 MB per file and 20 MB per person. Changed in Phase D: Supabase Storage is not part of database backups, and its files would stay after an account is deleted |
 | Sign-in and access | Unchanged: Supabase Auth, `requireUser()`, row-level security |
-| Import and export | Paste a job, or import a CSV. Export every table to CSV, building on #22 |
+| Import and export | Paste a job, or import a CSV. Export of every table to CSV and the resume files, in one ZIP |
 | Deployment | Vercel, as today. New features stay behind a server setting, like `COSIT_COMPANIES`, until you approve them |
 
 **To build, tables (details in Phase B):** `resumes`, `resume_versions`, `profile_facts`, `search_preferences`, `job_scores`,

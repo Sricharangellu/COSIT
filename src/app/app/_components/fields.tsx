@@ -14,6 +14,7 @@ import {
   WORK_MODE_LABEL,
   type CompanyKind,
 } from "@/lib/domain";
+import { dayKey } from "@/lib/timezone";
 import type { Company, Contact, Job, Submission } from "@/lib/types";
 import { CompanyOptions, ContactOptions } from "./options";
 
@@ -190,8 +191,10 @@ export function SubmissionFields({
   contacts,
   resumes,
   suggested,
+  timeZone,
 }: {
   value?: Partial<Submission>;
+  timeZone: string;
   /** The resume versions to choose from. Also shows the other fields of the job search. */
   resumes?: { id: string; label: string; archived: boolean }[];
   suggested?: string;
@@ -216,7 +219,8 @@ export function SubmissionFields({
         </Select>
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
-        <Select id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
+        {/* The key: the status can change outside this form, and an old one must not be saved again. The same for the dates. */}
+        <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
           {SUBMISSION_STATUSES.map((s) => (
             <option key={s} value={s}>
               {SUBMISSION_STATUS_LABEL[s]}
@@ -258,6 +262,18 @@ export function SubmissionFields({
               </option>
             ))}
           </Select>
+        </Field>
+        <Field label="Date sent" htmlFor={`${p}-sent_on`} hint="Empty: the day you mark it as sent.">
+          <Input key={value?.submitted_at} id={`${p}-sent_on`} name="sent_on" type="date" defaultValue={value?.submitted_at ? dayKey(new Date(value.submitted_at), timeZone) : ""} />
+        </Field>
+        <Field label="Where you applied" htmlFor={`${p}-portal`}>
+          <Input id={`${p}-portal`} name="portal" maxLength={300} placeholder="Company careers page" defaultValue={value?.portal ?? ""} />
+        </Field>
+        <Field label="Confirmed on" htmlFor={`${p}-confirmed_on`} hint="The day they said they received it.">
+          <Input key={value?.confirmed_on} id={`${p}-confirmed_on`} name="confirmed_on" type="date" defaultValue={value?.confirmed_on ?? ""} />
+        </Field>
+        <Field label="Confirmation number" htmlFor={`${p}-confirmation_ref`}>
+          <Input id={`${p}-confirmation_ref`} name="confirmation_ref" maxLength={200} defaultValue={value?.confirmation_ref ?? ""} />
         </Field>
         <Field label="Follow up on" htmlFor={`${p}-follow_up_on`} hint="Empty: some days after it was sent.">
           <Input id={`${p}-follow_up_on`} name="follow_up_on" type="date" defaultValue={value?.follow_up_on ?? ""} />

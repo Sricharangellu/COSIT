@@ -1,4 +1,4 @@
-import { CLOSED_STATUSES, type EmploymentType, type JobStatus, type RateUnit, type SubmissionStatus, type WorkMode } from "@/lib/domain";
+import { CLOSED_STATUSES, SUBMISSION_STATUS_LABEL, type EmploymentType, type JobStatus, type RateUnit, type SubmissionStatus, type WorkMode } from "@/lib/domain";
 import { dayKey, localToIso } from "@/lib/timezone";
 
 // Personal job search. No I/O here. Mirrors supabase/migrations/20261227000000_job_search.sql and
@@ -205,6 +205,48 @@ export function followUpDay(app: ApplicationLike & { follow_up_on: string | null
   if (app.follow_up_on) return app.follow_up_on;
   if (app.status !== "submitted" || !app.submitted_at) return null;
   return addDays(dayKey(new Date(app.submitted_at), timeZone), days);
+}
+
+/**
+ * What to save for "Date sent" and "Confirmed on". A new day is saved as noon in the person's zone, and today as now.
+ * No day given: the day already saved, else today. Not sent means neither date.
+ */
+export function sentDates(
+  { status, sent_on, confirmed_on }: { status: SubmissionStatus; sent_on: string | null; confirmed_on: string | null },
+  before: string | null,
+  now: Date,
+  timeZone: string,
+): { submitted_at: string | null; confirmed_on: string | null } | { field: "sent_on" | "confirmed_on"; error: string } {
+  const today = dayKey(now, timeZone);
+  const dayBefore = before && dayKey(new Date(before), timeZone);
+  if (status === "prospect") {
+    // Setting it back corrects a mistake, and the form still holds the old dates then.
+    if (sent_on && sent_on !== dayBefore) return { field: "sent_on", error: "A prospect was not sent yet. Change the status too, or leave the date empty." };
+    if (confirmed_on && !before) return { field: "confirmed_on", error: "A prospect was not sent yet. Change the status too, or leave the date empty." };
+    return { submitted_at: null, confirmed_on: null };
+  }
+  if (sent_on && sent_on > today) return { field: "sent_on", error: "The date sent cannot be in the future" };
+  if (confirmed_on && confirmed_on > today) return { field: "confirmed_on", error: "The confirmation cannot be in the future" };
+  const submitted_at =
+    sent_on && sent_on !== dayBefore ? (sent_on === today ? now.toISOString() : localToIso(`${sent_on}T12:00`, timeZone)) : (before ?? (status === "withdrawn" ? null : now.toISOString()));
+  if (confirmed_on && !submitted_at) return { field: "confirmed_on", error: "Enter the date sent too" };
+  if (confirmed_on && submitted_at && confirmed_on < dayKey(new Date(submitted_at), timeZone))
+    return { field: "confirmed_on", error: "The confirmation cannot be before the date sent" };
+  return { submitted_at, confirmed_on };
+}
+
+/** One line of a job's history. A resume version is an id, so that the page can link it. */
+export function describeEvent(e: JobEvent): (string | { version: string })[] {
+  if (e.kind === "stage")
+    return [e.old_value === null ? "Job added" : `Stage changed from ${JOB_STAGE_LABEL[e.old_value]} to ${JOB_STAGE_LABEL[e.new_value]}`];
+  if (e.kind === "status")
+    return [
+      e.old_value === null
+        ? `Application added as ${SUBMISSION_STATUS_LABEL[e.new_value]}`
+        : `Status changed from ${SUBMISSION_STATUS_LABEL[e.old_value]} to ${SUBMISSION_STATUS_LABEL[e.new_value]}`,
+    ];
+  if (e.old_value && e.new_value) return ["Resume changed from ", { version: e.old_value }, " to ", { version: e.new_value }];
+  return e.new_value ? ["Resume chosen: ", { version: e.new_value }] : ["Resume removed: ", { version: e.old_value! }];
 }
 
 /** Minutes each kind of work takes. Rough guesses, shown to the person as "about". */

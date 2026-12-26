@@ -219,6 +219,10 @@ export const submissionSchema = z.object({
   follow_up_on: optDay.optional(),
   resume_version_id: optUuid.optional(),
   tailoring_notes: optText(2000).optional(),
+  sent_on: optDay.optional(),
+  portal: optText(300).optional(),
+  confirmed_on: optDay.optional(),
+  confirmation_ref: optText(200).optional(),
   notes: optText(5000),
 });
 
