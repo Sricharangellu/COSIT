@@ -174,7 +174,8 @@ export function SubmissionFields({
         </Select>
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
-        <Select id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
+        {/* The key: the status can change outside this form, and an old one must not be saved again. */}
+        <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
           {SUBMISSION_STATUSES.map((s) => (
             <option key={s} value={s}>
               {SUBMISSION_STATUS_LABEL[s]}

@@ -45,6 +45,26 @@ await runInBrowser(
     await ann.getByText("Call Rita").waitFor();
     step("sign up, company, contact, job, submission, pipeline and task work");
 
+    // The edit form is open while the status changes in the list. Saving it must not bring back the old one.
+    const submission = async () => (await api.pool.query("select status, next_step from public.submissions")).rows[0];
+    const saved = async (check) => {
+      for (let i = 0; !check(await submission()); i++) {
+        assert(i < 50, "saved within 5 seconds");
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    };
+    await open(ann, "/app/jobs");
+    await ann.getByRole("link", { name: "BI Developer" }).first().click();
+    await ann.getByText("Edit submission").click();
+    await ann.getByLabel("Change status").selectOption("interviewing");
+    await saved((s) => s.status === "interviewing");
+    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
+    await ann.getByLabel("Next step").first().fill("Call on Monday");
+    await ann.getByRole("button", { name: "Save submission" }).click();
+    await saved((s) => s.next_step === "Call on Monday");
+    assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
+    step("saving an open form keeps a status that was changed outside it");
+
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");
     for (const path of ["", "/pipeline", "/jobs", "/companies", "/contacts", "/tasks", "/settings"]) {

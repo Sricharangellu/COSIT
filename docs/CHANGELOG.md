@@ -18,6 +18,7 @@ rename the heading to the date.
 
 **Fixed**
 - Dates follow the user's time zone, and the stage list updates at once (#8)
+- Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
 - Plan and Gmail wording matches what the app does (#8)
 - "Save anyway" works when another contact has the same email (#17)
