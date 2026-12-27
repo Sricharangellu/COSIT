@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { ActionForm } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import {
   PIPELINE_COLUMNS,
@@ -17,11 +19,11 @@ export const metadata: Metadata = { title: "Pipeline" };
 // The board shows active submissions only. Rejected and withdrawn ones stay on their job page.
 export default async function PipelinePage() {
   const { supabase } = await requireUser();
-  const { data } = await supabase
+  const result = await supabase
     .from("submissions")
     .select("*, job:jobs(id, title, location, employment_type, end_client:companies(id, name)), vendor:companies(id, name), recruiter:contacts(id, full_name)")
     .order("updated_at", { ascending: false });
-  const submissions = ((data ?? []) as SubmissionWithRefs[]).filter((s) => PIPELINE_COLUMNS.includes(s.status));
+  const submissions = (must(result) as SubmissionWithRefs[]).filter((s) => PIPELINE_COLUMNS.includes(s.status));
   const columns = PIPELINE_COLUMNS;
 
   return (
@@ -57,7 +59,7 @@ export default async function PipelinePage() {
                           via {s.vendor?.name ?? "direct"} · {formatRate(s.rate, s.rate_unit)}
                         </p>
                         {s.next_step ? <p className="mt-1 text-xs text-slate-800">Next: {s.next_step}</p> : null}
-                        <form action={setSubmissionStatus} className="mt-2">
+                        <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError className="mt-2">
                           <input type="hidden" name="id" value={s.id} />
                           <label htmlFor={`pipe-${s.id}`} className="sr-only">Move to</label>
                           <AutoSubmitSelect key={s.status} id={`pipe-${s.id}`} name="status" defaultValue={s.status} className="py-1 text-xs">
@@ -67,7 +69,7 @@ export default async function PipelinePage() {
                               </option>
                             ))}
                           </AutoSubmitSelect>
-                        </form>
+                        </ActionForm>
                       </li>
                     ))}
                   </ul>

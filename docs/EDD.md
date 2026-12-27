@@ -45,7 +45,7 @@ Browser ── Next.js on Vercel ── Supabase client with the user's session 
 ## Server interface
 
 There is no public API. The browser calls Server Actions. Those behind forms return a `FormState` (`src/lib/validation.ts`): `ok`,
-`error` or `fieldErrors`. Some delete and toggle actions return nothing.
+`error` or `fieldErrors`. Actions that delete or switch something do the same.
 
 | File | Covers | Access check |
 | --- | --- | --- |
@@ -61,6 +61,9 @@ Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/au
 
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.
+
+Supabase returns errors instead of throwing them. Pages read through `must()` or `maybe()` (`src/lib/query.ts`), which show the error page when a
+read fails. ESLint refuses a database call whose error is ignored. `tests/e2e/failures.mjs` refuses every read of the personal pages in turn.
 
 ## Security
 

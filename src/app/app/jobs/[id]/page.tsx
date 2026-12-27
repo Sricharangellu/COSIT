@@ -1,3 +1,4 @@
+import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,11 +42,11 @@ type SubRow = Submission & {
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data: job } = await supabase
+  const job = maybe(await supabase
     .from("jobs")
     .select("*, end_client:companies(id, name)")
     .eq("id", id)
-    .maybeSingle<JobRow>();
+    .maybeSingle<JobRow>());
   if (!job) notFound();
 
   const timeZone = await getTimeZone();
@@ -60,9 +61,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
   ]);
-  const submissions = (subsRes.data ?? []) as SubRow[];
-  const companies = (companiesRes.data ?? []) as Company[];
-  const contacts = (contactsRes.data ?? []) as Contact[];
+  const submissions = must(subsRes) as SubRow[];
+  const companies = must(companiesRes) as Company[];
+  const contacts = must(contactsRes) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
   const usedVendors = new Set(submissions.map((s) => s.vendor_id ?? "direct"));
 
@@ -146,7 +147,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={s.status} />
-                    <form action={setSubmissionStatus}>
+                    <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError>
                       <input type="hidden" name="id" value={s.id} />
                       <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
                       <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
@@ -157,7 +158,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                         ))}
                       </AutoSubmitSelect>
                       <noscript><button type="submit">Update</button></noscript>
-                    </form>
+                    </ActionForm>
                   </div>
                 </div>
                 <details className="mt-3">
@@ -192,10 +193,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={(actsRes.data ?? []) as Activity[]} links={{ job_id: id }} />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ job_id: id }} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
-          <TaskList tasks={(tasksRes.data ?? []) as Task[]} now={new Date()} />
+          <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <TaskForm links={{ job_id: id }} compact />
           </div>

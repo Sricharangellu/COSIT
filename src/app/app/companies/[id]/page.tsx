@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Details, PageHeader } from "@/components/ui";
+import { maybe, must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KIND_LABEL, formatRate } from "@/lib/domain";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
@@ -19,7 +20,7 @@ type SubRow = Submission & { job: Pick<Job, "id" | "title"> & { end_client: { na
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data: company } = await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>();
+  const company = maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
   if (!company) notFound();
 
   const [contactsRes, subsRes, jobsRes, actsRes, tasksRes, allCompaniesRes] = await Promise.all([
@@ -34,9 +35,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     supabase.from("tasks").select("*").eq("company_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
     supabase.from("companies").select("id, name, kind").order("name"),
   ]);
-  const contacts = (contactsRes.data ?? []) as Contact[];
-  const submissions = (subsRes.data ?? []) as SubRow[];
-  const jobs = (jobsRes.data ?? []) as Job[];
+  const contacts = must(contactsRes) as Contact[];
+  const submissions = must(subsRes) as SubRow[];
+  const jobs = must(jobsRes) as Job[];
 
   return (
     <div className="space-y-6">
@@ -78,7 +79,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <div className="mt-4">
             <Details summary="Add a contact here">
               <ActionForm action={createContact} className="space-y-4" successMessage="Contact added.">
-                <ContactFields companies={(allCompaniesRes.data ?? []) as Company[]} defaultCompanyId={id} />
+                <ContactFields companies={must(allCompaniesRes) as Company[]} defaultCompanyId={id} />
                 <SubmitButton>Save contact</SubmitButton>
               </ActionForm>
             </Details>
@@ -132,10 +133,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={(actsRes.data ?? []) as Activity[]} links={{ company_id: id }} />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ company_id: id }} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
-          <TaskList tasks={(tasksRes.data ?? []) as Task[]} now={new Date()} />
+          <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <TaskForm links={{ company_id: id }} compact />
           </div>

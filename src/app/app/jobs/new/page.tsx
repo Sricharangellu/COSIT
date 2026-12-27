@@ -2,8 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, PageHeader, buttonClass } from "@/components/ui";
+import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
-import type { Company } from "@/lib/types";
 import { createJob } from "../../actions";
 import { JobFields } from "../../_components/fields";
 
@@ -11,8 +11,7 @@ export const metadata: Metadata = { title: "Add a job" };
 
 export default async function NewJobPage() {
   const { supabase } = await requireUser();
-  const { data } = await supabase.from("companies").select("id, name, kind").order("name");
-  const companies = (data ?? []) as Company[];
+  const companies = must(await supabase.from("companies").select("id, name, kind").order("name"));
   return (
     <div className="space-y-6">
       <PageHeader

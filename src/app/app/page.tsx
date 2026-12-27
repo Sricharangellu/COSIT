@@ -1,3 +1,4 @@
+import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -29,12 +30,12 @@ export default async function Dashboard() {
       .order("due_at", { ascending: true, nullsFirst: false })
       .limit(10),
     supabase.from("contacts").select("id, full_name, title, last_contacted_at").order("last_contacted_at", { ascending: true, nullsFirst: true }).limit(50),
-    supabase.from("profiles").select("full_name").single(),
+    supabase.from("profiles").select("full_name").maybeSingle(),
   ]);
 
-  const submissions = (subsRes.data ?? []) as SubmissionWithRefs[];
-  const tasks = (tasksRes.data ?? []) as Task[];
-  const contacts = (contactsRes.data ?? []) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at">[];
+  const submissions = must(subsRes) as SubmissionWithRefs[];
+  const tasks = must(tasksRes) as Task[];
+  const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at">[];
   const stale = contacts.filter((c) => needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
   const stats = pipelineStats(submissions);
 
@@ -42,7 +43,7 @@ export default async function Dashboard() {
   for (const s of submissions) byJob.set(s.job_id, [...(byJob.get(s.job_id) ?? []), s]);
   const duplicates = [...byJob.values()].filter((subs) => findDuplicateSubmissions(subs).length > 0);
 
-  const firstName = profileRes.data?.full_name?.split(" ")[0];
+  const firstName = maybe(profileRes)?.full_name?.split(" ")[0];
 
   if (submissions.length === 0 && contacts.length === 0) {
     return <Onboarding name={firstName} />;

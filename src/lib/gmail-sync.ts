@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptToken, getAccessToken, getMessageMeta, listMessageIds, type GmailMessageMeta } from "@/lib/gmail";
+import { maybe, must } from "@/lib/query";
 import {
   buildQuery,
   chunk,
@@ -17,12 +18,12 @@ const SUGGESTION_SCAN = 200;
 export type GmailConnection = { google_email: string; refresh_token_enc: string; last_synced_at: string | null };
 
 export async function loadConnection(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase
+  const result = await supabase
     .from("gmail_connections")
     .select("google_email, refresh_token_enc, last_synced_at")
     .eq("user_id", userId)
     .maybeSingle<GmailConnection>();
-  return data;
+  return maybe(result);
 }
 
 export async function accessTokenFor(conn: GmailConnection) {
@@ -67,7 +68,7 @@ export async function logEmailsFor(
     .from("activities")
     .upsert(rows, { onConflict: "user_id,external_id", ignoreDuplicates: true })
     .select("id");
-  if (error) throw new Error(`save failed: ${error.message}`);
+  if (error) throw new Error("save failed", { cause: error.code });
   return data?.length ?? 0;
 }
 
@@ -77,11 +78,11 @@ export async function contactSuggestions(
   conn: GmailConnection,
 ): Promise<ContactSuggestion[]> {
   const accessToken = await accessTokenFor(conn);
-  const [{ data: contacts }, ids] = await Promise.all([
+  const [contacts, ids] = await Promise.all([
     supabase.from("contacts").select("email").not("email", "is", null),
     listMessageIds(accessToken, "newer_than:90d -category:promotions -category:social -category:forums -in:chats", SUGGESTION_SCAN),
   ]);
-  const existing = new Set((contacts ?? []).map((c: { email: string }) => c.email.trim().toLowerCase()));
+  const existing = new Set(must(contacts).map((c: { email: string }) => c.email.trim().toLowerCase()));
   const metas = await fetchMetas(accessToken, ids);
   return suggestContacts(metas, conn.google_email, existing);
 }

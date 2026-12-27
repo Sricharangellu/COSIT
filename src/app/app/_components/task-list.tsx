@@ -71,8 +71,9 @@ export async function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Tas
       {tasks.map((t) => {
         const state = taskState(t, now, timeZone);
         return (
-          <li key={t.id} className="flex items-center gap-3 py-2.5">
-            <form action={toggleTask}>
+          <li key={t.id} className="flex flex-wrap items-center gap-x-3 py-2.5">
+            {/* A message goes on its own line below the task. */}
+            <ActionForm action={toggleTask} className="contents *:[[role=alert]]:order-last *:[[role=alert]]:w-full">
               <input type="hidden" name="id" value={t.id} />
               <input type="hidden" name="done" value={t.completed_at ? "false" : "true"} />
               <button
@@ -85,7 +86,7 @@ export async function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Tas
               >
                 {t.completed_at ? "✓" : ""}
               </button>
-            </form>
+            </ActionForm>
             <div className="min-w-0 flex-1">
               <p className={cn("text-sm", t.completed_at ? "text-slate-400 line-through" : "text-slate-800")}>{t.title}</p>
               {t.due_at ? <p className="text-xs text-slate-500">Due {formatDate(t.due_at, true, timeZone)}</p> : null}

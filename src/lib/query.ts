@@ -1,0 +1,26 @@
+import { codeOf } from "@/lib/log";
+
+// How pages read from the database. Supabase returns errors instead of throwing them, and a failed read must never look like "nothing there".
+
+type Result<T> = { data: T; error: { code?: string } | null };
+
+/** Names the code only: database messages can quote what someone typed. */
+export class ReadError extends Error {
+  override name = "ReadError";
+  constructor(error: unknown) {
+    super(`Could not load (${codeOf(error)})`);
+  }
+}
+
+/** The data of a query, or the error page. */
+export function must<T>({ data, error }: Result<T>): NonNullable<T> {
+  if (error) throw new ReadError(error);
+  return data as NonNullable<T>;
+}
+
+/** One record, or null if there is none. An address with a malformed id has none either. */
+export function maybe<T>({ data, error }: Result<T>): T | null {
+  if (error?.code === "22P02") return null;
+  if (error) throw new ReadError(error);
+  return data;
+}

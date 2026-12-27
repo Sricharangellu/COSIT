@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
+import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import {
   EMPLOYMENT_TYPE_LABEL,
@@ -29,8 +30,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     .select("*, end_client:companies(id, name), submissions(id, status, vendor_id, vendor:companies(name))")
     .order("created_at", { ascending: false });
   if (status) query = query.eq("status", status);
-  const { data } = await query;
-  const jobs = (data ?? []) as Row[];
+  const jobs = must(await query) as Row[];
 
   return (
     <div className="space-y-6">

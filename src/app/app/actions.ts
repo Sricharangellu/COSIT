@@ -31,6 +31,14 @@ function dbFailure(error: DbError, duplicateMessage = "That already exists."): F
   return { error: `Something went wrong saving that. Please try again. Reference: ${logError("personal records", error)}` };
 }
 
+/** Ends an action that changes or deletes one record. The person must learn when it did not happen. */
+function finish({ data, error }: { data: unknown[] | null; error: DbError }, failed: string): FormState {
+  if (error) return { error: `${failed} Please try again. Reference: ${logError("personal records", error)}` };
+  if (!data?.length) return { error: "That no longer exists. Refresh the page." };
+  refresh();
+  return { ok: true };
+}
+
 /** datetime-local inputs carry no zone, so read them in the visitor's. */
 async function zoned(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -84,10 +92,10 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
   return { ok: true };
 }
 
-export async function deleteCompany(formData: FormData) {
+export async function deleteCompany(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("companies").delete().eq("id", getId(formData));
-  refresh();
+  const result = finish(await supabase.from("companies").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  if (result.error) return result;
   redirect("/app/companies");
 }
 
@@ -101,10 +109,11 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
   if (formData.get("$allowDuplicate") !== "1") {
     const exact = (v: string) => v.replace(/[%_\\]/g, (m) => `\\${m}`);
     const query = supabase.from("contacts").select("id").ilike("full_name", exact(parsed.data.full_name));
-    const { data: same } = await (parsed.data.email
+    const { data: same, error: unread } = await (parsed.data.email
       ? query.ilike("email", exact(parsed.data.email))
       : query.is("email", null)
     ).limit(1);
+    if (unread) return dbFailure(unread);
     if (same?.length) {
       return { error: "You already have a contact with this name and email.", duplicateId: same[0]!.id as string };
     }
@@ -131,10 +140,10 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
   return { ok: true };
 }
 
-export async function deleteContact(formData: FormData) {
+export async function deleteContact(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("contacts").delete().eq("id", getId(formData));
-  refresh();
+  const result = finish(await supabase.from("contacts").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  if (result.error) return result;
   redirect("/app/contacts");
 }
 
@@ -166,10 +175,10 @@ export async function updateJob(_: FormState, formData: FormData): Promise<FormS
   return { ok: true };
 }
 
-export async function deleteJob(formData: FormData) {
+export async function deleteJob(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("jobs").delete().eq("id", getId(formData));
-  refresh();
+  const result = finish(await supabase.from("jobs").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  if (result.error) return result;
   redirect("/app/jobs");
 }
 
@@ -203,7 +212,9 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   const id = getId(formData);
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const { data: current } = await supabase.from("submissions").select("submitted_at").eq("id", id).single();
+  // Without the date it already has, a submission would get today's.
+  const { data: current, error: unread } = await supabase.from("submissions").select("submitted_at").eq("id", id).maybeSingle();
+  if (unread) return dbFailure(unread);
   const { error } = await supabase
     .from("submissions")
     .update({ ...parsed.data, ...submittedAt(parsed.data.status, current?.submitted_at) })
@@ -213,30 +224,24 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   return { ok: true };
 }
 
-export async function setSubmissionStatus(formData: FormData) {
+export async function setSubmissionStatus(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const parsed = submissionStatusSchema.safeParse({
     id: formData.get("id"),
     status: formData.get("status"),
   });
-  if (!parsed.success) return;
+  if (!parsed.success) return { error: "Choose a status from the list." };
   const { id, status } = parsed.data;
-  const { data: current } = await supabase
-    .from("submissions")
-    .select("submitted_at")
-    .eq("id", id)
-    .single();
-  await supabase
-    .from("submissions")
-    .update({ status, ...submittedAt(status, current?.submitted_at) })
-    .eq("id", id);
-  refresh();
+  // Without the date it already has, a submission would get today's.
+  const { data: current, error } = await supabase.from("submissions").select("submitted_at").eq("id", id).maybeSingle();
+  if (error) return finish({ data: null, error }, "Nothing was saved.");
+  const change = { status, ...submittedAt(status, current?.submitted_at) };
+  return finish(await supabase.from("submissions").update(change).eq("id", id).select("id"), "Nothing was saved.");
 }
 
-export async function deleteSubmission(formData: FormData) {
+export async function deleteSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("submissions").delete().eq("id", getId(formData));
-  refresh();
+  return finish(await supabase.from("submissions").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
 }
 
 // ---------------------------------------------------------------------------
@@ -253,20 +258,16 @@ export async function createTask(_: FormState, formData: FormData): Promise<Form
   return { ok: true };
 }
 
-export async function toggleTask(formData: FormData) {
+export async function toggleTask(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const done = formData.get("done") === "true";
-  await supabase
-    .from("tasks")
-    .update({ completed_at: done ? new Date().toISOString() : null })
-    .eq("id", getId(formData));
-  refresh();
+  const change = { completed_at: done ? new Date().toISOString() : null };
+  return finish(await supabase.from("tasks").update(change).eq("id", getId(formData)).select("id"), "Nothing was saved.");
 }
 
-export async function deleteTask(formData: FormData) {
+export async function deleteTask(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("tasks").delete().eq("id", getId(formData));
-  refresh();
+  return finish(await supabase.from("tasks").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
 }
 
 // ---------------------------------------------------------------------------
@@ -288,10 +289,9 @@ export async function createActivity(_: FormState, formData: FormData): Promise<
   return { ok: true };
 }
 
-export async function deleteActivity(formData: FormData) {
+export async function deleteActivity(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  await supabase.from("activities").delete().eq("id", getId(formData));
-  refresh();
+  return finish(await supabase.from("activities").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
 }
 
 // ---------------------------------------------------------------------------

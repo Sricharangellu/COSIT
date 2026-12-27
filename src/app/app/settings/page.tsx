@@ -1,3 +1,4 @@
+import { maybe } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -18,27 +19,22 @@ const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   error: { tone: "error", text: "Gmail couldn't be connected. Please try again." },
 };
 
-type GmailConnection = { google_email: string; connected_at: string; last_synced_at: string | null; last_error: string | null };
+type GmailConnection = { google_email: string; connected_at: string; last_synced_at: string | null; last_scanned_at: string | null; last_error: string | null };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
   const { supabase, user } = await requireUser();
-  const [{ data }, { data: gmail }, params] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).single<Profile>(),
+  const [profileRes, gmailRes, params] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>(),
     supabase
       .from("gmail_connections")
-      .select("google_email, connected_at, last_synced_at, last_error")
+      .select("google_email, connected_at, last_synced_at, last_scanned_at, last_error")
       .eq("user_id", user.id)
       .maybeSingle<GmailConnection>(),
     searchParams,
   ]);
   const timeZone = await getTimeZone();
-  // Read on its own so the page still works before the column's migration is applied.
-  const { data: scan } = await supabase
-    .from("gmail_connections")
-    .select("last_scanned_at")
-    .eq("user_id", user.id)
-    .maybeSingle<{ last_scanned_at: string | null }>();
-  const profile = data;
+  const profile = maybe(profileRes);
+  const gmail = maybe(gmailRes);
   const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
   return (
@@ -88,7 +84,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <p>
                 Connected as <strong>{gmail.google_email}</strong>. Email last synced{" "}
                 {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true, timeZone) : "never"}.
-                {scan?.last_scanned_at ? ` Last scanned for suggestions ${formatDate(scan.last_scanned_at, true, timeZone)}.` : ""}
+                {gmail.last_scanned_at ? ` Last scanned for suggestions ${formatDate(gmail.last_scanned_at, true, timeZone)}.` : ""}
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
               <div className="flex flex-wrap items-start gap-3">

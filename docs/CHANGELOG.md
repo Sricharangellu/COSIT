@@ -17,6 +17,9 @@ rename the heading to the date.
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 
 **Fixed**
+- When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list
+- A failure while changing a status no longer replaces the submission date with today's
+- Gmail actions stop after 10 seconds without an answer from Google
 - Dates follow the user's time zone, and the stage list updates at once (#8)
 - Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
