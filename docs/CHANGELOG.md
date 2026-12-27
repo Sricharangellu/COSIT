@@ -25,6 +25,9 @@ rename the heading to the date.
 - Enter on a dropdown no longer saves workspace forms (#19)
 
 **Security**
+- Scripts that are not COSIT's own cannot run in its pages
+- Error logs no longer contain what people typed. Messages show a reference to give to support
+- Wrong or missing production settings stop the build. Vercel previews show a "Test version" banner
 - Claude Code connects to the live Supabase project read-only
 
 **Database**

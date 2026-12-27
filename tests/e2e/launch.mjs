@@ -4,7 +4,7 @@ import { runInBrowser } from "./harness.mjs";
 
 await runInBrowser(
   "Launch test",
-  async ({ api, base, person, shot, signUp, step }) => {
+  async ({ api, base, mayViolate, person, shot, signUp, step }) => {
     // Pages show a placeholder first. Wait for the real content before checking that something is absent.
     const open = async (page, path) => {
       await page.goto(base + path);
@@ -78,6 +78,26 @@ await runInBrowser(
       assert.equal(ann.url(), `${base}/app`, path);
     }
     step("no page links to the company side, and its addresses lead back to the job search");
+
+    // Hostile text that got into the HTML of a page must not run, and every page has a code of its own.
+    const intruder = await person();
+    mayViolate.add(intruder);
+    const hostile = '<script>window.hacked = 1</script><script src="data:text/javascript,window.hacked=1"></script><img src="data:," onerror="window.hacked = 1"><a id="bad" href="javascript:void(window.hacked = 1)">x</a>';
+    await intruder.route((url) => url.origin === base, async (route) => {
+      if (route.request().resourceType() !== "document") return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("</body>", `${hostile}</body>`) });
+    });
+    const codes = new Set();
+    for (const path of ["/", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/reset-password", "/does-not-exist"]) {
+      const code = /'nonce-([^']+)'/.exec((await intruder.goto(base + path)).headers()["content-security-policy"])[1];
+      assert(!codes.has(code), `${path} has its own code`);
+      codes.add(code);
+      await intruder.evaluate(() => document.getElementById("bad").click());
+      await intruder.waitForTimeout(100);
+      assert.equal(await intruder.evaluate(() => window.hacked ?? null), null, `nothing injected runs on ${path}`);
+    }
+    step("injected code does not run on any public page");
 
     const bob = await person();
     await bob.goto(`${base}/signup`);

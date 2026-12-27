@@ -70,6 +70,9 @@ written for the user.
 3. Row-level security is the boundary. Policies use `workspaces_with('<permission>')`; profiles and Gmail connections belong to one person.
 4. Links between records are composite keys that include the workspace, so they cannot cross it.
 5. `anon` has no table access. New functions are revoked from `public` and `anon`.
+6. `src/proxy.ts` gives every page a content security policy with a new code. Scripts without that code do not run, so all pages are made per request.
+7. Log problems with `logError()` (`src/lib/log.ts`) only. It writes place, code and a reference, never what someone typed.
+8. `src/lib/settings.ts` stops a production build with missing or wrong settings. `COSIT_ENV=test` shows a "Test version" banner.
 6. Gmail refresh tokens are encrypted by the app with `GMAIL_TOKEN_KEY`. Only a hash of an invitation secret is stored.
 7. Secrets live in `.env.local` and Vercel. Only public values start with `NEXT_PUBLIC_`.
 

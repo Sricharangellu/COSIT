@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { getTimeZone } from "@/lib/request-timezone";
 import { localToIso } from "@/lib/timezone";
@@ -27,8 +28,7 @@ type DbError = { code?: string; message: string } | null;
 function dbFailure(error: DbError, duplicateMessage = "That already exists."): FormState {
   if (error?.code === "23505") return { error: duplicateMessage };
   if (error?.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
-  console.error("database error", error);
-  return { error: "Something went wrong saving that. Please try again." };
+  return { error: `Something went wrong saving that. Please try again. Reference: ${logError("personal records", error)}` };
 }
 
 /** datetime-local inputs carry no zone, so read them in the visitor's. */

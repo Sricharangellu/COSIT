@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { GmailAuthError, decryptToken, revokeToken } from "@/lib/gmail";
 import type { ContactEmail } from "@/lib/gmail-parse";
@@ -12,7 +13,7 @@ const FIRST_SYNC_DAYS = 90;
 const DAY = 86400;
 
 function failure(e: unknown): FormState {
-  console.error("gmail failed", e instanceof Error ? e.message : e);
+  logError("gmail", e);
   return {
     error:
       e instanceof GmailAuthError
@@ -120,7 +121,7 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
       const since = Date.now() / 1000 - FIRST_SYNC_DAYS * DAY;
       logged = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), [contact as ContactEmail], since);
     } catch (e) {
-      console.error("gmail log for new contact failed", e instanceof Error ? e.message : e);
+      logError("gmail new contact", e);
     }
   }
 
@@ -162,7 +163,7 @@ export async function loadSuggestions(): Promise<SuggestionsResult> {
       .from("gmail_connections")
       .update({ last_scanned_at: new Date().toISOString() })
       .eq("user_id", user.id);
-    if (error) console.error("gmail scan time not saved", error.message);
+    if (error) logError("gmail scan time", error);
     return { ok: true, suggestions };
   } catch (e) {
     const f = failure(e);

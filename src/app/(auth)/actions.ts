@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
@@ -48,7 +49,7 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   });
   if (error) {
     if (error.code === "weak_password") return { error: "Choose a stronger password." };
-    console.error("sign up failed", error.code);
+    logError("sign up", error);
     return { error: "We couldn't create your account. Please try again." };
   }
   // With email confirmation on (recommended), there is no session yet.
@@ -64,7 +65,7 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
   const failure = await sendResetLink(parsed.data.email, origin);
   // Same message whether the email exists or not, and whether or not sending failed: Supabase's "too soon" answer
   // is only given for real accounts, so showing it would reveal who has one.
-  if (failure) console.error("password reset request failed", failure);
+  if (failure) logError("password reset request", failure);
   return {
     ok: true,
     message:
@@ -82,6 +83,6 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   if (failure === "link_expired") return { error: "This link has expired.", linkExpired: true };
   if (failure === "weak_password") return { error: "Choose a stronger password." };
   if (failure === "same_password") return { error: "Choose a password you haven't used here before." };
-  console.error("password update failed", failure);
+  logError("password update", failure);
   return { error: "We couldn't change your password. Please try again." };
 }
