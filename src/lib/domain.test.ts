@@ -1,3 +1,4 @@
+import { localToIso } from "./timezone";
 import { describe, expect, it } from "vitest";
 import {
   findDuplicateSubmissions,
@@ -87,5 +88,24 @@ describe("needsFollowUp", () => {
     expect(needsFollowUp(null, now)).toBe(true);
     expect(needsFollowUp("2026-12-01T12:00:00Z", now)).toBe(true);
     expect(needsFollowUp("2026-12-15T12:00:00Z", now)).toBe(false);
+  });
+});
+
+describe("time zones", () => {
+  const zone = "America/Chicago";
+  const now = new Date("2026-12-23T02:00:00Z"); // 8 p.m. Dec 22 in Chicago
+
+  it("reads datetime-local input as the user's wall clock", () => {
+    expect(localToIso("2026-12-22T23:00", zone)).toBe("2026-12-23T05:00:00.000Z");
+    expect(localToIso("2026-07-01T09:00", zone)).toBe("2026-07-01T14:00:00.000Z");
+    expect(localToIso("tomorrow-ish", zone)).toBe("tomorrow-ish");
+  });
+
+  it("classifies due dates by the user's calendar day", () => {
+    const due = (at: string) => taskState({ due_at: localToIso(at, zone), completed_at: null }, now, zone);
+    expect(due("2026-12-22T23:00")).toBe("today");
+    expect(due("2026-12-22T09:00")).toBe("today");
+    expect(due("2026-12-21T23:00")).toBe("overdue");
+    expect(due("2026-12-23T00:30")).toBe("upcoming");
   });
 });

@@ -13,12 +13,13 @@ const items = [
   { href: "/app/tasks", label: "Tasks" },
   { href: "/app/settings", label: "Profile" },
 ];
+const workspaces = { href: "/workspaces", label: "Workspaces" };
 
-export function Nav() {
+export function Nav({ showWorkspaces }: { showWorkspaces: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-      {items.map((item) => {
+      {(showWorkspaces ? [...items, workspaces] : items).map((item) => {
         const active = item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
         return (
           <Link

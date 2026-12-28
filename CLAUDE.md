@@ -19,7 +19,9 @@ npm run build        # next build
 npm run lint         # eslint (flat config, eslint-config-next)
 npm run typecheck    # tsc --noEmit
 npm test             # vitest run — unit tests, src/**/*.test.ts only
-npm run test:db      # applies migrations to a throwaway DB + runs the RLS suite (needs local Postgres 15+)
+npm run test:db      # applies migrations to a throwaway DB + runs the SQL tests (needs local Postgres 15+)
+npm run build:test && npm run test:e2e   # browser tests (also need Playwright and PostgREST)
+# npm run dev hides the company side, as at launch. COSIT_COMPANIES=on npm run dev shows it
 ```
 
 - **Full local gate (matches CI):** `npm run lint && npm run typecheck && npm test && npm run build`,
@@ -27,72 +29,72 @@ npm run test:db      # applies migrations to a throwaway DB + runs the RLS suite
 - **Single unit test:** `npx vitest run src/lib/validation.test.ts` (or `-t "<name>"` for one case).
 - `test:db` (`scripts/test-db.sh`) connects via standard `PG*` env vars as a superuser, creates a
   temp database, loads `supabase/tests/stub_auth.sql` (stubs the `auth` schema so the schema applies
-  on plain Postgres), applies every `supabase/migrations/*.sql`, then runs `supabase/tests/rls_test.sql`.
+  on plain Postgres), applies every `supabase/migrations/*.sql`, then runs the suites in `supabase/tests/`.
 - Env: copy `.env.example` → `.env.local`. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   are required; `src/lib/env.ts` throws a clear error if they are missing.
 
 ## What COSIT is
 
-A personal employment CRM for job seekers (US IT consultants working through staffing vendors). It
-tracks companies (vendor / end client / employer), contacts, jobs, and the **submissions** that
-connect a job to the routes you were sent through — plus tasks, an activity log, a pipeline board,
-a dashboard, and an optional read-only Gmail sync. See `README.md` for the feature table and roadmap.
+A CRM for contract work. `/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job
+to the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
 
-## Security model — the central architectural invariant
+## Where to look
 
-This is the most important thing to preserve. Isolation is enforced in **three layers**, and every
-new feature must honor all three:
+| Question | File |
+| --- | --- |
+| What should it do, for whom | `docs/PRD.md` |
+| How is it built, tested and deployed | `docs/EDD.md` |
+| Tables, roles, rules for a new table | `docs/DATABASE_SCHEMA.md` |
+| What is done, next and broken | `docs/PROJECT_STATUS.md` |
+| Why is it like this | `docs/DECISIONS.md` |
+| Interface parts and wording | `docs/DESIGN_SYSTEM.md` |
+| Rules of each area, setup | `README.md` |
+| Anything with AI | the `enterprise-ai-architecture` skill |
 
-1. **`src/proxy.ts`** — refreshes the Supabase session cookie and keeps signed-out visitors out of
-   `/app`. Explicitly an *optimistic* check only; never the real authorization boundary.
-2. **`requireUser()` in `src/lib/auth.ts`** — the single data-access entry point. Call it at the top
-   of **every** `/app` page and **every** server action. It runs `supabase.auth.getUser()` (verifies
-   the session server-side), redirects to `/login` on failure, and returns an **RLS-scoped** Supabase
-   client (`src/lib/supabase/server.ts`, bound to the user's cookies). It is `react.cache`-wrapped,
-   so repeated calls within one request are free.
-3. **Postgres Row-Level Security** — the real backstop. Every table carries `user_id` and RLS limits
-   select/insert/update/delete to the caller's own rows. Child records reference parents through
-   **composite `(id, user_id)` foreign keys**, so a forged or guessed id can never attach a row to
-   another user's record. `anon` has no table access. `plan` is protected by a trigger (only the
-   service role / future billing webhook may change it). `supabase/tests/rls_test.sql` proves these
-   rules and runs in CI on every push.
+## Security model: the central invariant
 
-**When adding any table:** give it `user_id`, enable RLS with owner-only policies, use composite
-`(id, user_id)` FKs to parents, and extend `rls_test.sql`. When adding any mutation: it must be a
-server action that calls `requireUser()` and validates input with Zod — never trust client input or
-rely on RLS alone for validation.
+Every feature must honor all three layers:
+
+1. **`src/proxy.ts`** refreshes the session cookie and redirects signed-out visitors. Optimistic only, never the boundary.
+2. **`requireUser()`** (`src/lib/auth.ts`) at the top of every `/app` page and action, or **`requireWorkspace(id)`**
+   (`src/lib/workspace.ts`) for `/w/[id]`. Use the `supabase` client they return: it is bound to the user and narrowed to one
+   workspace. An id from the browser proves nothing.
+3. **Row-level security** is the real boundary. Business tables carry `workspace_id`, with policies built on
+   `workspaces_with('<area>.read' | '.write')`. Links use composite `(id, workspace_id)` foreign keys. `user_id` means who added the
+   record. `profiles` and `gmail_connections` belong to one person. `anon` has no table access.
+
+Rules that must never be skipped (approvals, placements, all of finance) are database functions, and those tables have no direct
+writes. Never use a service-role key. For a new table follow `docs/DATABASE_SCHEMA.md`. Mutations are server actions that check
+access and validate with Zod (the Google callback is the one route handler that writes).
 
 ## How a request flows
 
-- **Reads** are React Server Components under `src/app/app/**`. They `requireUser()`, query through
-  the RLS-scoped client, and render. Route groups: `src/app/(auth)/` (login/signup, unauthenticated
-  layout) and `src/app/app/` (the authenticated product, with `_components/` for shared UI).
-- **Writes** are Server Actions (`"use server"`) in `src/app/app/actions.ts` and `gmail-actions.ts`.
-  Pattern: `requireUser()` → `parseForm(schema, formData)` (Zod) → Supabase query → map DB errors via
-  SQLSTATE (`23505` = unique/duplicate, `23503` = missing FK) → `revalidatePath(...)`. Forms post to
-  actions through `src/components/action-form.tsx`, driving a `FormState` object for inline errors.
-- **Auth route handlers** live in `src/app/auth/*` (email confirm, Google OAuth start/callback,
-  sign-out) as Next.js Route Handlers, not actions.
+- **Reads:** Server Components call the access function, query, and render.
+- **Writes:** Server Actions: access check → `parseForm(schema, formData)` → query or `rpc` → map the error by SQLSTATE →
+  `revalidatePath`. Forms use `src/components/action-form.tsx` and a `FormState`. Workspace actions build on `open()` and
+  `changer()` in `src/app/w/[id]/_crm/action-helpers.ts`.
+- **Route handlers** exist only under `src/app/auth/*`.
 
-## Code layout conventions
+## Code conventions
 
-- **`src/lib/domain.ts`** — pure domain logic: the enum string-unions (`CompanyKind`,
-  `SubmissionStatus`, …) and their display-label maps, pipeline column order, check-in rules. **No
-  I/O**, so it is directly unit-tested (`domain.test.ts`). These unions mirror the Postgres enums in
-  the migrations — keep the two in sync.
-- **`src/lib/types.ts`** — hand-written row shapes for each table, kept in sync with
-  `supabase/migrations/` manually (there is no generated types file).
-- **`src/lib/validation.ts`** — Zod schemas + `parseForm` helper shared by every server action.
-- **`src/lib/gmail*.ts`** — optional read-only Gmail sync (OAuth, header-only parsing, token
-  encryption with `GMAIL_TOKEN_KEY`). The Gmail UI stays hidden until `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET`, and `GMAIL_TOKEN_KEY` are all set. Each `gmail*.ts` has a sibling test.
-- **`@/*`** path alias → `src/*` (configured in both `tsconfig.json` and `vitest.config.mts`).
-- **`src/lib/supabase/server.ts`** and anything importing it use `import "server-only"` — do not pull
-  these into Client Components.
+- Pure rules live in `src/lib` (`domain.ts`, `crm.ts`, `recruiting.ts`, `finance.ts`) with a test beside them. No I/O there.
+- `src/lib/types.ts` and the unions in `domain.ts` mirror the migrations by hand. Change them together.
+- `@/*` means `src/*`. Files that import `server-only` never go into Client Components.
+- Gmail stays hidden until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GMAIL_TOKEN_KEY` are all set.
 
-## Database
+## How we work
 
-Schema lives in `supabase/migrations/` as timestamped SQL (`*_init.sql`, `*_gmail.sql`), applied with
-the Supabase CLI (`npx supabase db push`) or pasted into the SQL editor. There is no ORM — migrations
-are the source of truth for the schema; `src/lib/types.ts` and the `domain.ts` enums mirror them.
-Edit the SQL and the mirrors together, and prove isolation changes in `supabase/tests/rls_test.sql`.
+- Commands: `/feature`, `/bugfix`, `/milestone`, `/deploy-check`, `/retrospective`. Reviewers: `access-reviewer`, `qa-tester`,
+  `docs-keeper`. Start agents only when the user asks.
+- Check open pull requests before building: the work may already exist.
+- Branch from `main` (`feat/`, `fix/`, `docs/`), open a pull request, never push to `main`. GitHub does not enforce this here.
+- In the same pull request, add a line to `docs/CHANGELOG.md` and correct the documents the change made untrue. No others.
+- Run `build` and `typecheck` one after the other: the build rewrites files the type check reads.
+- Fix causes, not symptoms. A bug fix starts with a failing test. Say what was not tested.
+
+## Live database
+
+- Ask before anything that changes it: applying SQL, `db push`, `migration repair`. Read-only checks are fine.
+- Never edit a migration that is on `main`. Give a new one a version that no open pull request uses.
+- Supabase CLI commands act on the **local** database unless given `--remote`.
+- Compare the live schema with the files before marking a version as applied. If anything differs, stop and show it.
