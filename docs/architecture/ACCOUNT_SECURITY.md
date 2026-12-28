@@ -1,6 +1,6 @@
 # Account security
 
-**A plan. Nothing here is built.** It covers an optional second sign-in step (authenticator app), changing a password, signing out everywhere,
+**A plan.** Step 1 of section 8 is built in a pull request of its own, nothing else. It covers an optional second sign-in step (authenticator app), changing a password, signing out everywhere,
 deleting an account, and the privacy page. Sources were read on Dec 28, 2026. **[test]** marks what must be proven on hosted Supabase first.
 
 Terms: a session has level `aal1` after the password and `aal2` after the second step. A *factor* is a person's authenticator app.
@@ -156,33 +156,58 @@ page named as "will be deleted" and the person confirmed. It can only stop a del
    A token stolen in those 5 minutes would pass; that is the remaining risk;
 2. locks the caller's row in `auth.users`. No row: a simultaneous call was faster, answer "already deleted";
 3. locks the caller's workspaces in order of id, as `require_permission` does;
-4. refuses, with the names, if the caller is the only owner of a workspace that has other people;
+4. refuses, with the names, if the caller is the only owner of a workspace that has other people, if the caller is alone in an organization
+   that holds finance records, or if a commission in any
+   workspace, also one they left, names the caller (see "Finance records" and "Commission" below);
 5. refuses if the caller is now the only member of an organization that is not in `p_confirmed` (null counts as empty): "Your workspaces
    changed. Check the list again." This runs after the locks, so it sees what others just did;
 6. writes `member.left` with email and role to the log of every workspace that stays, as `remove_member` does;
-7. deletes workspaces where the caller is alone, and invitations sent to the caller's address;
+7. deletes the personal workspace and the confirmed organizations without finance records, and invitations sent to the caller's address;
 8. deletes the row in `auth.users`.
 
 A call after success finds no session and gets "sign in again". The app then goes to the login page, which says that the account is deleted.
 An invitation accepted at the same moment can end in "deadlock detected" (`40P01`): one of the two is undone as a whole and shows "Please try
 again". Locking invitations first is no cure: `revoke_invitation` locks the workspace first, and that pair then deadlocked in a local test.
 
-**Commission.** `approve_entry` copies `commission_to` from the rates, so hours approved after the earner's deletion would owe a commission to
-nobody. It will set the commission to 0 when the earner is empty, and say so in the log line. Refusing the approval instead could get stuck:
-rates cannot change for days before hours that are already approved, and the client could then not be billed. The deletion page warns: "Commission
-on hours that are not yet approved is lost. Ask to have them approved first." Commission approved earlier stays owed, without a name.
+**Finance records are never deleted with an account** (owner, Dec 28, 2026). An organization *holds finance records* when it has rates, hours,
+invoices, payments, expenses or splits, voided ones included. Until the retention rules below are approved, such an account is not deleted by
+the button: the page says why and gives the support address. The rules must settle, with a lawyer or accountant:
+
+| Question | Starting point, not decided |
+| --- | --- |
+| How long, and from when | The legal period of the company's country and state, counted from the end of the accounting year |
+| What is kept | Only what accounting needs: invoices with their lines, payments, expenses, and the names on them |
+| What is deleted at once | Contacts, notes, candidates and resumes that no kept record needs |
+| Who can read it meanwhile | Nobody in the app. The owner of COSIT, on a documented request |
+| What happens at the end | Deleted, with a line in a log that holds no personal data |
+
+**Commission: no rule yet** (owner, Dec 28, 2026). Nothing is forfeited, and `approve_entry` stays as it is. To be approved by the business and a lawyer:
+
+| Kind | Proposed meaning | When the earner leaves or deletes the account |
+| --- | --- | --- |
+| Earned | The hours are approved, so the amount is fixed. Paid or not | **Unpaid: stays owed, always. Paid: stays on record.** Both with whom it belongs to |
+| Pending | The hours are worked or entered, but not approved | Open |
+| Future | Hours not worked yet, under rates that name the person | Open |
+
+Today `commission_to` becomes empty when a user is deleted, **also when the owner deletes one in the Supabase dashboard**. The amount stays, but
+not whom it is owed to. So check 4 refuses while the person is named in rates or in a commission, and nobody with one is deleted by hand.
+Building the policy needs a way to keep the earner's name without the account.
+
+**A request that cannot be carried out yet** is answered in writing with the reason. The lawyer decides what must be deleted meanwhile and by
+when. Until then the privacy page must not promise full removal within 30 days, as it does today.
 
 Tried locally with a trial version. **Without check 5, two owners who are the only members and delete at once both succeed, and the workspace
 with its finance records is gone.** With it, the second is refused and can confirm the new list. With a third member, check 4 refuses the
 second owner. A sent application, which nobody can delete alone, went with the personal workspace.
+That trial still deleted lone organizations with finance records; the new check 4 has not been tried.
 
 | What | Result |
 | --- | --- |
 | `profiles`, `gmail_connections`, `workspace_members` | Deleted with the user |
 | Personal workspace: contacts, jobs, applications, resumes and files, history | Deleted by the trigger on `workspace_members` |
-| Records in a shared workspace, finance included | **Stay.** `user_id`, `created_by`, `approved_by`, `checked_by`, `commission_to`, `invited_by`, `actor_id` become empty. Amounts stay; the books no longer say who got a commission (`finance_test.sql` already proves they survive) |
+| Records in a shared workspace, finance included | **Stay.** `user_id`, `created_by`, `approved_by`, `checked_by`, `commission_to`, `invited_by`, `actor_id` become empty. Amounts stay. Nobody named in a commission can be deleted yet, see above |
 | Contacts, tasks and candidates they looked after | Stay without that person |
-| `audit_logs.details` | **Stays, and holds the person's email address** |
+| `audit_logs.details` | **Stays, and holds the person's email address.** Only people with `audit.read` see it. The retention period needs the legal check |
 | Sessions, factors, identities | Deleted with the user **[test]**. An open access token finds nothing |
 | Supabase's sign-in log | May keep the address for a time **[test]** |
 | Backups | Keep the data until they are overwritten: [7 days on Pro, no automatic ones on Free](https://supabase.com/docs/guides/platform/backups), plus copies made by hand. Restoring one brings deleted accounts back, so the runbook must say: delete them again |
@@ -194,8 +219,9 @@ account there still has to be tried on the test project **[test]**. If it fails,
 ## 7. Migration `20261226200000_account.sql`
 
 One transaction with `lock_timeout = '5s'`: a stop if `auth.mfa_factors` has a verified row; `session_ok()`; the seven functions of section 1
-with the check added; the policy of `audit_logs` and two restrictive policies; `approve_entry` with the commission rule;
-`delete_my_account()`; the rights; `record_error()` with the new places and pages.
+with the check added; the policy of `audit_logs` and two restrictive policies; the rights; `record_error()` with the new places and pages.
+
+**`delete_my_account()` gets a migration of its own in step 4**, with its tests, or it could be called before its open rules are settled.
 
 - **Number.** It sorts before the three job search migrations. That is safe: they replace none of these functions, and their tables ask
   `personal_workspace`. If any of them is live first, give this one a later number.
@@ -221,7 +247,7 @@ with the check added; the policy of `audit_logs` and two restrictive policies; `
 | Token without `aal`, without `session_id`, or without `amr` | `session_ok()` is false, not null, when a factor exists. `create_workspace`, `accept_invitation` and the deletion refuse |
 | `anon` | Can run neither new function |
 | Another person | Their account, records and workspaces are unchanged after a deletion |
-| Deletion | Refused without a recent password, after a reset link only, without the second step, and as last owner with others. Shared finance records stay, `member.left` is in the log, and hours approved afterwards owe no commission |
+| Deletion | Refused without a recent password, after a reset link only, without the second step, and as last owner with others. Shared finance records stay, `member.left` is in the log. Refused when alone in an organization with finance records, and when named in rates or a commission: nothing changes then |
 | Repeated and simultaneous | Two calls by one person; two owners at once, with and without a third member: the workspace and its finance records stay; an invitation accepted during deletion. These need two connections. Without a race: a colleague leaves after the page was loaded, and the unconfirmed organization stays |
 
 ## 8. Build order
@@ -233,23 +259,28 @@ Each step can ship alone.
 | 1 | Change password, sign out other devices, "Log out" for this device only. **No migration** | `settings/`, a new `account-actions.ts`, `auth/signout/route.ts`, `validation.ts`, browser test. Log places `password update` and `sign out other sessions` exist already | Small |
 | 2 | Try the **[test]** items, the deletion function first, on a separate test project | none | Small |
 | 3 | Migration, stub, tests, trial, apply and way-back scripts. Sign-out now works at once in the database | `supabase/`, `scripts/test-db.sh`, `tests/e2e/fake-supabase.mjs`, `DATABASE_SCHEMA.md` | Medium |
-| 4 | Delete my account, with the new privacy text | `settings/`, `account-actions.ts`, `gmail.ts`, `privacy/page.tsx`, `RUNBOOK.md` | Medium |
+| 4 | Delete my account, with its own migration and the new privacy text | `supabase/`, `settings/`, `account-actions.ts`, `gmail.ts`, `privacy/page.tsx`, `RUNBOOK.md` | Medium |
 | 5 | Second step: `/second-step`, switch on and off, reset form, proxy. Dashboard: token lifetime first; authenticator apps and emails on once the page is live | `(auth)/`, `auth.ts`, `proxy.ts`, `content-security.ts`, `password-reset.ts`, `settings/`, browser test | Large |
 
 **Step 1 is safe alone on three conditions:** adding authenticator apps is off in the dashboard and `auth.mfa_factors` has no verified row (check
 again on the day); the reset link is tried again after "Require current password" is switched on; and "Sign out other devices" promises no
 immediate end.
 
-**Ship 1 now, 3 and 4 together, 5 last.** Step 5 needs the email service, or nobody gets the warning emails.
+**Ship 1 now, 3 when approved, 4 only after the open rules, 5 last.** Step 5 needs the email service, or nobody gets the warning emails.
 
-**The privacy page** must say, once each part is live: you can delete your account yourself on Profile, at once; what stays in a company's
+**The privacy page** must say, once each part is live: you can delete your account yourself on Profile, at once, except while finance records or a commission must be kept; what stays in a company's
 workspace, including your email address in its log; how long backups keep the data; that we store the sign-in secret of your authenticator
 app if you switch it on; that Gmail access is revoked at Google. Replace "we will remove it within 30 days" but keep the address for people who cannot sign in.
 
-## Choices for the owner
+## Decisions of the owner (Dec 28, 2026)
 
-1. **What if someone loses the phone, the saved key and the mailbox?** Recommended: the account stays closed. Anything softer opens it to a good liar.
-2. **You are alone in a company workspace and delete your account. Delete its invoices too?** Recommended: yes, but only workspaces whose names you saw and confirmed, with a warning to keep what the tax office may ask for. In a workspace that goes on, hours approved after you left owe you no commission.
-3. **Keep the email address of someone who left in the company's log?** Recommended: yes, and say so on the privacy page. A log that can be changed proves little. **Needs the legal check** together with the privacy text.
-4. **Should "Log out" end only this device?** Recommended: yes, with a separate button for all others.
-5. **Ship in parts?** Recommended: yes, password and sign-out first, the second step last.
+1. **Phone, saved key and mailbox all lost:** the account stays closed. Section 3 is the recovery policy: the saved key first, then a request
+   from the account's own address with 7 days to object. No other way in.
+2. **Alone in a company workspace:** its invoices are **not** deleted with the account. Records the law requires are kept, personal data follows
+   the retention rules in section 6.
+3. **Email address of someone who left:** stays in the company's log, subject to legal retention requirements, access controls and a retention period.
+4. **"Log out" ends only this device.** A separate button ends the others.
+5. **Built in parts.** Step 1 is approved. Every later step needs its own yes.
+6. **Commission:** no forfeiture. The three kinds are defined in section 6 and need business and legal approval before anything is built.
+
+**Still open, before step 4:** the retention rules, the period for the log, and the commission policy.
