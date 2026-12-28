@@ -24,6 +24,7 @@ rename the heading to the date.
 - Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
   person recorded, with the resume files, as one ZIP
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
+- Rules in `CLAUDE.md` for the working method, skills and working with several agents
 
 **Fixed**
 - Dates follow the user's time zone, and the stage list updates at once (#8)

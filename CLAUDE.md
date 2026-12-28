@@ -85,12 +85,59 @@ access and validate with Zod (the Google callback is the one route handler that 
 ## How we work
 
 - Commands: `/feature`, `/bugfix`, `/milestone`, `/deploy-check`, `/retrospective`. Reviewers: `access-reviewer`, `qa-tester`,
-  `docs-keeper`. Start agents only when the user asks.
+  `docs-keeper`.
 - Check open pull requests before building: the work may already exist.
 - Branch from `main` (`feat/`, `fix/`, `docs/`), open a pull request, never push to `main`. GitHub does not enforce this here.
 - In the same pull request, add a line to `docs/CHANGELOG.md` and correct the documents the change made untrue. No others.
 - Run `build` and `typecheck` one after the other: the build rewrites files the type check reads.
-- Fix causes, not symptoms. A bug fix starts with a failing test. Say what was not tested.
+- Fix causes, not symptoms.
+
+## Working method and skills
+
+The user's instructions come first, then the other sections of this file, then these rules, then any skill.
+
+1. **Ask before coding.** Look for missing requirements and gaps first. Ask only what the code and `docs/` cannot answer.
+2. **Plan larger work.** Agree on the plan and design, split it into small tasks that each have a check, then build. Small fixes
+   need no plan.
+3. **Reuse first.** Search `src/components/`, `src/lib/` and the installed packages before writing something new. Ask before
+   adding a dependency.
+4. **Keep it simple.** Write the least code that solves the problem and change only what the task needs.
+5. **Know what a change touches.** Find every caller and every table, policy and test involved before editing.
+6. **Test it.** A bug fix starts with a failing test. Report real results and say what was not tested.
+7. **Check the interface.** Reuse the existing look. Check phone width, keyboard use, contrast, and the empty and error states.
+   Avoid generic AI design: decorative gradients, cards inside cards, filler text.
+8. **Answer briefly.** Lead with the result. Never shorten away a failure, a risk or a question that needs a yes.
+
+| Task | Skill |
+| --- | --- |
+| Database, sign-in or access rules | `supabase`, `supabase-postgres-best-practices` (in this repository) |
+| Any code change | `karpathy-coding-guidelines` (if installed) |
+| Page, layout, color or type | `ui-ux-pro-max` (if installed) |
+| Word, Excel, PDF or slides | `docx`, `xlsx`, `pdf`, `pptx` (if installed) |
+
+If a skill is missing, follow the rules above. Do not install skills or plugins without the user's yes: they can run code and
+change how agents behave.
+
+## Working with several agents
+
+One agent is the default. Start others only when the user asks, and not when one can do the task reliably. Then pick the simplest
+pattern that fits, and combine patterns only when needed:
+
+| Pattern | Use it when |
+| --- | --- |
+| Sequential | Steps depend on each other in a fixed order |
+| Handoff | The work moves to another specialty |
+| Orchestrator and workers | Parts are independent: a lead splits them, workers run in parallel, the lead combines the results |
+| Generator and verifier | The result can be checked against criteria: one agent makes it, another checks it, until it passes |
+| Group chat | A hard decision needs opposing views |
+| Blackboard | Many tasks share one list of tasks, state and results |
+
+- Give each agent a goal, inputs, expected output, limits and a "done when" check. Two agents never edit the same files at once:
+  use a separate branch and worktree for each.
+- Keep the shared task status current, so that no work is done twice.
+- After a failure, find the cause before trying again. After three failed tries, stop and report.
+- The lead checks the combined result against the original request. An agent's "done" is not proof: look at the diff and the tests.
+- Agents have the same limits as the lead. None may merge, deploy or change the live database without the user's yes.
 
 ## Live database
 
