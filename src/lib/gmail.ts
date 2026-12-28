@@ -62,6 +62,9 @@ export function buildAuthUrl(state: string, loginHint?: string): string {
   return url.toString();
 }
 
+/** Google gets this long per call; then the person can try again instead of waiting. */
+const patience = () => AbortSignal.timeout(10_000);
+
 export class GmailAuthError extends Error {}
 
 async function tokenRequest(body: Record<string, string>) {
@@ -70,6 +73,7 @@ async function tokenRequest(body: Record<string, string>) {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body),
     cache: "no-store",
+    signal: patience(),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
@@ -124,6 +128,7 @@ export async function revokeToken(token: string): Promise<void> {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ token }),
     cache: "no-store",
+    signal: patience(),
   }).catch(() => undefined);
 }
 
@@ -134,6 +139,7 @@ async function gmail<T>(accessToken: string, path: string, params: URLSearchPara
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}?${params}`, {
     headers: { authorization: `Bearer ${accessToken}` },
     cache: "no-store",
+    signal: patience(),
   });
   if (res.status === 401) throw new GmailAuthError("Google access expired");
   if (!res.ok) throw new Error(`Gmail API error (${res.status})`);

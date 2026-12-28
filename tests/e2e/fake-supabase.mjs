@@ -108,9 +108,17 @@ export async function startFakeSupabase(port, database) {
   }
 
   const apiErrors = [];
+  const calls = []; // "GET /rest/v1/contacts?..." for every database call
+  let refuse = null;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname.startsWith("/rest/v1/")) {
+      const call = `${req.method} ${req.url}`;
+      calls.push(call);
+      if (refuse?.(call)) {
+        res.writeHead(500, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ code: "57014", message: "refused by the test" }));
+      }
       const headers = { ...req.headers };
       // Supabase treats the public key as "not signed in"; it is not a token here.
       if (!caller(req)) delete headers.authorization;
@@ -142,6 +150,9 @@ export async function startFakeSupabase(port, database) {
   return {
     pool,
     apiErrors,
+    calls,
+    /** Refuses the database calls for which `test` returns true, until called with null. */
+    refuse: (test) => (refuse = test),
     emails,
     expireLinks: () => resetLinks.forEach((link) => (link.expired = true)),
     stop: async () => {

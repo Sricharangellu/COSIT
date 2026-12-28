@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { skillsNamed } from "@/lib/job-score";
 import type { Resume } from "@/lib/job-search";
-import { all, must } from "./search-data";
+import { must } from "@/lib/query";
+import { all } from "./search-data";
 
 export type VersionOption = { id: string; resumeId: string; label: string; archived: boolean };
 type Row = { id: string; number: number; resume: Pick<Resume, "id" | "name" | "archived_at"> };

@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { companiesEnabled, env } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
@@ -16,8 +17,7 @@ import { LAST_WORKSPACE_COOKIE } from "@/lib/workspace";
 /** P0001 messages are written for the user in the database functions. Anything else is unexpected. */
 function failure(error: { code?: string; message: string }): FormState {
   if (error.code === "P0001") return { error: error.message };
-  console.error("database error", error.code, error.message);
-  return { error: "Something went wrong and nothing was saved. Please try again." };
+  return { error: `Something went wrong and nothing was saved. Please try again. Reference: ${logError("workspace", error)}` };
 }
 
 const notOffered: FormState = { error: "Team workspaces are not available yet." };

@@ -4,6 +4,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Logo } from "@/components/logo";
 import { Card, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { maybe } from "@/lib/query";
 import { safeNext } from "@/lib/next-path";
 import { acceptInvitation } from "../../workspace-actions";
 
@@ -15,10 +16,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   const { supabase, user } = await requireUser();
   const path = safeNext(`/invite/${token}`);
-  const { data, error } = path
-    ? await supabase.rpc("invitation_preview", { p_token: token }).maybeSingle<Preview>()
-    : { data: null, error: null };
-  if (error) throw new Error(`Could not load the invitation: ${error.message}`);
+  const data = path ? maybe(await supabase.rpc("invitation_preview", { p_token: token }).maybeSingle<Preview>()) : null;
   const rightAccount = data?.email === user.email?.toLowerCase();
 
   return (

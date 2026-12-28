@@ -34,12 +34,12 @@ export default async function FactsPage() {
               <li key={f.id} className="flex items-center gap-2 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-sm">
                 {f.title}
                 {f.confirmed_at ? null : <ConfirmFact fact={f} />}
-                <form action={deleteFact}>
+                <ActionForm action={deleteFact} resetOnSuccess={false}>
                   <input type="hidden" name="id" value={f.id} />
                   <button type="submit" aria-label={`Remove ${f.title}`} className="rounded-full px-2 text-slate-500 hover:bg-slate-200 hover:text-red-700">
                     ×
                   </button>
-                </form>
+                </ActionForm>
               </li>
             ))}
           </ul>

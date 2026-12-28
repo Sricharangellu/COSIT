@@ -1,5 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
+import { must } from "@/lib/query";
 import type { Teammate } from "@/lib/crm";
 import type { PlacementInfo } from "@/lib/finance";
 import { getTimeZone } from "@/lib/request-timezone";
@@ -44,8 +45,4 @@ export async function financePage(id: string) {
   };
 }
 
-/** The data of a query, or the error page: a failed query must never look like an empty list. */
-export function must<T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> {
-  if (error) throw new Error(`Could not load: ${error.message}`);
-  return data as NonNullable<T>;
-}
+export { must };

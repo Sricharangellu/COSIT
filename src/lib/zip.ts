@@ -12,6 +12,7 @@ export async function* zip(entries: AsyncIterable<ZipEntry>): AsyncGenerator<Uin
   const index: Buffer[] = [];
   const names = new Set<string>();
   let offset = 0;
+  // eslint-disable-next-line no-restricted-syntax -- a file, not an answer from the database
   for await (const { name, data } of entries) {
     if (names.has(name)) throw new Error(`Two files are called ${name}`);
     names.add(name);

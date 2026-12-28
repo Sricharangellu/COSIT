@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import type { CompanyKind, EmploymentType } from "@/lib/domain";
 import { jobSearchEnabled } from "@/lib/env";
+import { logError } from "@/lib/log";
 import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
 import { skillKey, understand } from "@/lib/job-score";
 import { factSchema, lookingForSchema, newJobSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
@@ -24,8 +25,7 @@ async function open() {
 
 function failure(error: { code?: string; message: string }): FormState {
   if (error.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
-  console.error("database error", error);
-  return { error: "Something went wrong saving that. Please try again." };
+  return { error: `Something went wrong saving that. Please try again. Reference: ${logError("job search", error)}` };
 }
 
 function saved(message?: string): FormState {
@@ -42,7 +42,7 @@ const uuid = (formData: FormData, key = "id") => {
 /** The same company in other words: "Example Labs, Inc." and "example labs". As company_key() in the database. */
 const companyKey = (name: string) => name.toLowerCase().trim().replace(/[,. ]+(inc|llc|ltd|corp|corporation|co)\.?$/, "").replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** Finds companies by name and adds the missing ones. */
+/** Finds companies by name and adds the missing ones. Returns how to look up an id, or what to tell the person. */
 async function companyIds(supabase: SupabaseClient, userId: string, wanted: { name: string; type: EmploymentType | null }[]) {
   const known = await all<{ id: string; name: string; kind: CompanyKind }>((from, to) => supabase.from("companies").select("id, name, kind").neq("kind", "vendor").order("created_at").order("id").range(from, to));
   const ids = new Map<string, string>();
@@ -54,10 +54,10 @@ async function companyIds(supabase: SupabaseClient, userId: string, wanted: { na
   }
   if (missing.size) {
     const { data, error } = await supabase.from("companies").insert([...missing.values()]).select("id, name");
-    if (error) throw new Error(`Could not save companies: ${error.message}`);
+    if (error) return { error: failure(error) };
     for (const c of data) ids.set(companyKey(c.name), c.id);
   }
-  return (name: string) => ids.get(companyKey(name)) ?? null;
+  return { idOf: (name: string) => ids.get(companyKey(name)) ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +94,12 @@ export async function addJob(_: FormState, formData: FormData): Promise<FormStat
   }
 
   const found = understand(job.description ?? "");
-  const company = company_name ? (await companyIds(supabase, user.id, [{ name: company_name, type: job.employment_type }]))(company_name) : null;
+  let company: string | null = null;
+  if (company_name) {
+    const companies = await companyIds(supabase, user.id, [{ name: company_name, type: job.employment_type }]);
+    if (companies.error) return companies.error;
+    company = companies.idOf(company_name);
+  }
   const { data, error } = await supabase
     .from("jobs")
     .insert({ ...job, user_id: user.id, end_client_id: company, skills: found.required, preferred_skills: found.preferred, min_years: found.years })
@@ -161,8 +166,9 @@ export async function importJobs(_: FormState, formData: FormData): Promise<Form
   });
 
   if (rows.length) {
-    const idOf = await companyIds(supabase, user.id, rows.map((r) => ({ name: r.job.company_name, type: r.job.employment_type })));
-    const { error: failed } = await supabase.from("jobs").insert(rows.map(({ job: { company_name, ...job } }) => ({ ...job, user_id: user.id, end_client_id: idOf(company_name) })));
+    const companies = await companyIds(supabase, user.id, rows.map((r) => ({ name: r.job.company_name, type: r.job.employment_type })));
+    if (companies.error) return { error: `${companies.error.error} No jobs were imported.` };
+    const { error: failed } = await supabase.from("jobs").insert(rows.map(({ job: { company_name, ...job } }) => ({ ...job, user_id: user.id, end_client_id: companies.idOf(company_name) })));
     if (failed) return { error: `${failure(failed).error} No jobs were imported.` };
   }
   const notes = [
@@ -225,9 +231,9 @@ export async function confirmFact(_: FormState, formData: FormData): Promise<For
   return data.length ? saved() : GONE;
 }
 
-export async function deleteFact(formData: FormData) {
+export async function deleteFact(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await open();
-  const { error } = await supabase.from("profile_facts").delete().eq("id", uuid(formData));
-  if (error) throw new Error(`Could not remove it: ${error.message}`);
-  saved();
+  const { data, error } = await supabase.from("profile_facts").delete().eq("id", uuid(formData)).select("id");
+  if (error) return { error: `Nothing was removed. Please try again. Reference: ${logError("job search", error)}` };
+  return data.length ? saved() : GONE;
 }

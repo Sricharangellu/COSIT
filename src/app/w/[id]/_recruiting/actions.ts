@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { logError } from "@/lib/log";
 import { contactSchema } from "@/lib/crm";
 import { SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import {
@@ -59,7 +60,10 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
           : await ctx.supabase.from("candidates").insert({ ...candidate, ...ctx.created, contact_id: contact, employer_id: employer.id }).select("id").single();
       if (!added || added.error) {
         // Do not leave half a candidate behind.
-        if (!contactId) await ctx.supabase.from("contacts").delete().eq("id", contact);
+        if (!contactId) {
+          const { error } = await ctx.supabase.from("contacts").delete().eq("id", contact);
+          if (error) logError("half-saved candidate", error);
+        }
         if ("error" in employer) return employer.error;
         return added?.error?.code === "23505" ? { error: "This contact is already a candidate." } : { error: added!.error };
       }
