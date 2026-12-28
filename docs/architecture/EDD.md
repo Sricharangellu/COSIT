@@ -51,6 +51,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | --- | --- | --- |
 | `src/app/(auth)/actions.ts` | Sign up, log in and reset a password | none: signed out. A new password needs the session from the emailed link |
 | `src/app/app/actions.ts` | Personal companies, contacts, jobs, submissions, tasks, activities, profile | `requireUser()` |
+| `src/app/app/account-actions.ts` | Change the password, sign out other devices | `requireUser()`, and the current password for a new one |
 | `src/app/app/gmail-actions.ts` | Gmail sync, suggestions, disconnect | `requireUser()` |
 | `src/app/workspace-actions.ts` | Workspaces, invitations, members | `requireUser()`, then database functions |
 | `src/app/w/[id]/_crm/actions.ts` | Shared contacts, companies, tasks, activities, import, merge | `open()`: `crm.write` |

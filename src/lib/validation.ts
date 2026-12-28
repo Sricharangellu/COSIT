@@ -292,6 +292,17 @@ export const resetPasswordSchema = z
     path: ["confirm_password"],
   });
 
+export const changePasswordSchema = z
+  .object({
+    current_password: signInSchema.shape.password,
+    password: signUpSchema.shape.password,
+    confirm_password: z.string(),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
+
 const workspaceName = reqText(120, "Name");
 
 export const workspaceSchema = z.object({

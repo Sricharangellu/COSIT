@@ -12,7 +12,7 @@ Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT
 
 | Area | What it does |
 | --- | --- |
-| Accounts | Email + password sign-up with email confirmation and password reset (Supabase Auth), profile with target rate and work authorization |
+| Accounts | Email + password sign-up with email confirmation, password reset and change, signing out other devices (Supabase Auth), profile with target rate and work authorization |
 | Vendors & companies | Staffing vendors, end clients and direct employers |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration |
@@ -134,6 +134,9 @@ npm run build:test && npm run test:e2e           # in a browser; needs the same 
    `https://<your-domain>/reset-password` for password resets.
 2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. Set up custom SMTP before
    inviting anyone: the built-in sender only delivers to members of your Supabase team.
+   In the same place, switch on "Require current password" and keep "Secure email change" on. Then try a password reset: its link
+   must still work. Keep "Require reauthentication when changing password" off: COSIT cannot ask for its emailed code. Under **Authentication → Emails**, switch on the security emails "Password changed" and "Email address changed".
+   Under **Multi-factor**, switch the authenticator app off until COSIT has a page for its codes.
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
    `NEXT_PUBLIC_SITE_URL`. Set `NEXT_PUBLIC_SUPPORT_EMAIL` too, so people know whom to ask. Deploy.
 4. Sign up with a real email, confirm, and walk through: add vendor → contact → job → two submissions → mark both

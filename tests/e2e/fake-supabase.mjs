@@ -39,12 +39,13 @@ export async function startFakeSupabase(port, database) {
   }
 
   const passwords = new Map();
-  const ended = new Set(); // sessions that were logged out everywhere
+  const ended = new Set(); // sessions that were logged out
   const sessionsOf = new Map();
   const resetLinks = new Map();
   const emails = []; // password reset links, oldest first
   const sign = (data) => createHmac("sha256", secret).update(data).digest("base64url");
   const userOf = (u) => ({ id: u.id, email: u.email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+  const fromLink = new Set(); // sessions opened by an emailed link: these may set a password without the current one
   const session = (u) => {
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const session_id = randomUUID();
@@ -69,6 +70,7 @@ export async function startFakeSupabase(port, database) {
     else if (link.pkce) target.searchParams.set("code", randomUUID());
     else {
       const { access_token, refresh_token } = session(link.user);
+      fromLink.add(sessionsOf.get(link.user.id).at(-1));
       target.hash = String(new URLSearchParams({ access_token, refresh_token, token_type: "bearer", type: "recovery" }));
     }
     return target.href;
@@ -77,11 +79,17 @@ export async function startFakeSupabase(port, database) {
   async function auth(path, who, body, method, query) {
     if (path === "user") {
       const { rows } = await pool.query("select id, email from auth.users where id = $1", [who?.sub]);
-      if (rows[0] && method === "PUT") passwords.set(rows[0].email, body.password);
+      if (rows[0] && method === "PUT") {
+        // As with "Require current password" on. Other sessions stay, so that the app has to end them itself.
+        if (!fromLink.has(who.session_id) && passwords.get(rows[0].email) !== body.current_password) return [400, { code: "current_password_invalid", msg: "refused" }];
+        if (passwords.get(rows[0].email) === body.password) return [422, { code: "same_password", msg: "same" }];
+        passwords.set(rows[0].email, body.password);
+      }
       return rows[0] ? [200, userOf(rows[0])] : [401, { code: "no_session", msg: "no session" }];
     }
     if (path === "logout") {
-      if (who && query.get("scope") === "global") for (const id of sessionsOf.get(who.sub) ?? []) ended.add(id);
+      const scope = query.get("scope");
+      for (const id of (who && sessionsOf.get(who.sub)) ?? []) if (scope === "global" || (scope === "others") !== (id === who.session_id)) ended.add(id);
       return [204];
     }
     const email = String(body.email).toLowerCase();
@@ -145,7 +153,8 @@ export async function startFakeSupabase(port, database) {
     } catch (e) {
       out = { code: e.code, message: e.message };
     }
-    res.writeHead(status, { "content-type": "application/json" });
+    // Without the version, as Supabase sends it, the app cannot read the error codes.
+    res.writeHead(status, { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" });
     res.end(out === undefined ? undefined : JSON.stringify(out));
   });
   await new Promise((r) => server.listen(port, r));
