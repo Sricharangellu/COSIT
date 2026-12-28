@@ -15,6 +15,7 @@ rename the heading to the date.
 - A support address on the privacy page, the terms and the landing page
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
+- Rules in `CLAUDE.md` for the working method, skills and working with several agents
 
 **Fixed**
 - Dates follow the user's time zone, and the stage list updates at once (#8)
