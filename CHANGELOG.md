@@ -31,6 +31,8 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
+  and Gmail is no longer blamed when COSIT itself could not save the emails
 - When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
 - A failure while changing a status no longer replaces the submission date with today's
 - Gmail actions stop after 10 seconds without an answer from Google

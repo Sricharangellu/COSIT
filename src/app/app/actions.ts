@@ -201,7 +201,13 @@ export async function updateJob(_: FormState, formData: FormData): Promise<FormS
 
 export async function deleteJob(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  const result = finish(await supabase.from("jobs").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  const id = getId(formData);
+  // Deleting a job deletes its submissions. One sent between this check and the delete is only safe once the
+  // database refuses it too (20261227000000_job_search.sql).
+  const sent = await supabase.from("submissions").select("id").eq("job_id", id).not("submitted_at", "is", null).limit(1);
+  if (sent.error) return finish(sent, "Nothing was deleted.");
+  if (sent.data.length) return { error: "This job has a submission that was sent, so it stays on record." };
+  const result = finish(await supabase.from("jobs").delete().eq("id", id).select("id"), "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/jobs");
 }
@@ -291,7 +297,16 @@ export async function followedUp(_: FormState, formData: FormData): Promise<Form
 
 export async function deleteSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  return finish(await supabase.from("submissions").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  const id = getId(formData);
+  // The condition is part of the delete, so a tab opened before it was sent cannot remove it.
+  const result = await supabase.from("submissions").delete().eq("id", id).is("submitted_at", null).select("id");
+  if (!result.error && !result.data.length) {
+    const kept = await supabase.from("submissions").select("id").eq("id", id);
+    if (kept.error) return finish(kept, "Nothing was deleted.");
+    // The same words as keep_sent_submission() in the migrations.
+    if (kept.data.length) return { error: "A submission that was sent cannot be deleted. Withdraw it instead." };
+  }
+  return finish(result, "Nothing was deleted.");
 }
 
 // ---------------------------------------------------------------------------

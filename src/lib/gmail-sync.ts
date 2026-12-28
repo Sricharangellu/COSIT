@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptToken, getAccessToken, getMessageMeta, listMessageIds, type GmailMessageMeta } from "@/lib/gmail";
+import { codeOf } from "@/lib/log";
 import { maybe, must } from "@/lib/query";
 import {
   buildQuery,
@@ -14,6 +15,17 @@ import {
 const MAX_MESSAGES = 300;
 const ADDRESSES_PER_QUERY = 20;
 const SUGGESTION_SCAN = 200;
+
+/** Our own database refused to save, so the message must not blame Gmail. */
+export class SaveError extends Error {
+  override name = "SaveError";
+  readonly code: string;
+  constructor(error: unknown) {
+    const code = codeOf(error);
+    super(`Could not save (${code})`);
+    this.code = code;
+  }
+}
 
 export type GmailConnection = { google_email: string; refresh_token_enc: string; last_synced_at: string | null };
 
@@ -68,7 +80,7 @@ export async function logEmailsFor(
     .from("activities")
     .upsert(rows, { onConflict: "user_id,external_id", ignoreDuplicates: true })
     .select("id");
-  if (error) throw new Error("save failed", { cause: error.code });
+  if (error) throw new SaveError(error);
   return data?.length ?? 0;
 }
 

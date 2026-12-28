@@ -57,6 +57,18 @@ await runInBrowser(
     await ann.getByRole("link", { name: "BI Developer" }).first().click();
     await ann.getByRole("button", { name: "Delete job" }).waitFor();
     const jobPath = new URL(ann.url()).pathname.replace("/app", "");
+    // Two tabs opened before it is sent. They still offer to delete it.
+    const oldTabs = [];
+    for (const [first, confirm, refusal] of [
+      ["Remove submission", "Remove this submission?", "A submission that was sent cannot be deleted. Withdraw it instead."],
+      ["Delete job", "Delete this job and all its submissions?", "This job has a submission that was sent, so it stays on record."],
+    ]) {
+      const tab = await ann.context().newPage();
+      await open(tab, `/app${jobPath}`);
+      if (first === "Remove submission") await tab.getByText("Edit submission").click();
+      await tab.getByRole("button", { name: first }).click();
+      oldTabs.push([tab.locator("form").filter({ hasText: confirm }), refusal]);
+    }
     const status = ann.getByLabel("Change status");
     const submission = async () => (await api.pool.query("select status, next_step, submitted_at from public.submissions")).rows[0];
     await status.selectOption("withdrawn");
@@ -69,7 +81,13 @@ await runInBrowser(
     await ann.getByText("Edit submission").click();
     await ann.getByText("This was sent, so it stays on record.").waitFor();
     assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
-    step("a submission that was sent cannot be deleted, nor its job");
+    for (const [form, refusal] of oldTabs) {
+      await form.getByRole("button", { name: /^(Remove submission|Delete job)$/ }).click();
+      await form.getByRole("alert").filter({ hasText: refusal }).waitFor();
+      assert.equal((await submission())?.status, "submitted", "still there");
+      await form.page().close();
+    }
+    step("a submission that was sent cannot be deleted, nor its job, not even from a tab opened before");
 
     // The edit form is still open while the status changes in the list. Saving it must not bring back the old one.
     await status.selectOption("interviewing");
@@ -80,6 +98,23 @@ await runInBrowser(
     await expectSoon(async () => (await submission()).next_step === "Call on Monday");
     assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
     step("saving an open form keeps a status that was changed outside it");
+
+    // Marked as sent by mistake: back to Prospect clears the date, and then it can be removed.
+    const { rows: [mistake] } = await api.pool.query("insert into public.jobs (workspace_id, user_id, title) select workspace_id, user_id, 'Sent by mistake' from public.jobs limit 1 returning id, workspace_id, user_id");
+    await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now())", [mistake.workspace_id, mistake.user_id, mistake.id]);
+    const sentDates = async () => (await api.pool.query("select submitted_at from public.submissions where job_id = $1", [mistake.id])).rows.map((s) => s.submitted_at);
+    await open(ann, `/app/jobs/${mistake.id}`);
+    await ann.getByText("Edit submission").click();
+    await ann.getByText("Marked by mistake? Set it back to Prospect first.").waitFor();
+    await ann.getByLabel("Change status").selectOption("prospect");
+    await ann.getByRole("button", { name: "Remove submission" }).click();
+    assert.deepEqual(await sentDates(), [null], "the date it was sent is cleared");
+    await ann.locator("form").filter({ hasText: "Remove this submission?" }).getByRole("button", { name: "Remove submission" }).click();
+    await expectSoon(async () => (await sentDates()).length === 0);
+    await ann.getByRole("button", { name: "Delete job" }).click();
+    await ann.locator("form").filter({ hasText: "Delete this job" }).getByRole("button", { name: "Delete job" }).click();
+    await ann.waitForURL(`${base}/app/jobs`);
+    step("a submission marked as sent by mistake can be set back to Prospect and removed");
 
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");

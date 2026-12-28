@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { ReadError, must } from "@/lib/query";
 import { GmailAuthError, decryptToken, revokeToken } from "@/lib/gmail";
 import type { ContactEmail } from "@/lib/gmail-parse";
-import { accessTokenFor, loadConnection, logEmailsFor } from "@/lib/gmail-sync";
+import { SaveError, accessTokenFor, loadConnection, logEmailsFor } from "@/lib/gmail-sync";
 import type { FormState } from "@/lib/validation";
 
 const FIRST_SYNC_DAYS = 90;
@@ -17,6 +17,7 @@ const DAY = 86400;
 function failure(e: unknown): FormState {
   const reference = logError("gmail", e);
   if (e instanceof ReadError) return { error: `We couldn't read your data. Please try again. Reference: ${reference}` };
+  if (e instanceof SaveError) return { error: `We couldn't save your emails. Please try again. Reference: ${reference}` };
   return {
     error:
       e instanceof GmailAuthError
