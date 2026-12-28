@@ -11,7 +11,7 @@ entries: add a new one that replaces it. Entries marked *recorded later* were re
 | Dec 23, 2026 | **Short-lived branches into `main`, no `develop` branch** | Vercel previews every pull request, and one person approves. Revisit when several people release together |
 | Dec 23, 2026 | **Keep Supabase for database and sign-in.** No Clerk or MongoDB | Row-level security relies on Supabase Auth, and the data is relational. A second source of truth adds risk |
 | Dec 23, 2026 | **One engineering document** instead of separate architecture, API and testing files | Fewer files to keep true |
-| Dec 2026 | **AI comes after billing, with no access of its own** | See [ai-architecture.md](architecture/ai-architecture.md) |
+| Dec 2026 | **AI comes after billing, with no access of its own** | See [ai-architecture.md](../architecture/ai-architecture.md) |
 | Dec 2026 | **Money is whole cents, and approved records are locked** *(recorded later)* | Totals must not drift or change afterwards |
 | Dec 2026 | **Rules that must not be skipped live in the database** *(recorded later)* | No screen or API call can get around them |
 | Dec 2026 | **Records belong to workspaces, not people** *(recorded later)* | Teams share records, and records outlive an account |

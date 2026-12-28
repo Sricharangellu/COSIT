@@ -12,7 +12,7 @@ body:
     validations: { required: true }
   - type: input
     id: milestone
-    attributes: { label: Milestone, description: "From docs/PROJECT_STATUS.md", placeholder: M6 }
+    attributes: { label: Milestone, description: "From docs/product/PROJECT_STATUS.md", placeholder: M6 }
   - type: textarea
     id: notes
     attributes: { label: "Depends on, access and data", description: "Other issues, who may see or change it, database changes." }

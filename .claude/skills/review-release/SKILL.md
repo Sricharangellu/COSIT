@@ -1,5 +1,6 @@
 ---
-description: Decide whether a branch is ready to release. Read-only
+name: review-release
+description: Decide whether a COSIT branch or pull request is ready to release, with a go or no-go. Read-only.
 argument-hint: [pull request number or branch]
 ---
 Check: $ARGUMENTS (the current branch if empty). Do not deploy, merge, push or change any database.
@@ -11,7 +12,7 @@ Check: $ARGUMENTS (the current branch if empty). Do not deploy, merge, push or c
 4. **Settings:** environment variables in the code against `.env.example`; new redirect addresses in Supabase or Google.
 5. **Access:** new tables, policies, functions and actions have tests for another workspace, a role without access and `anon`.
 6. **Way back:** a recent backup, and rollback steps for code and database.
-7. **Documents:** changelog and status are true.
+7. **Documents:** changelog and status are true, and `docs/releases/` has a page for this release.
 
 Answer **go** or **no-go** first, then blockers, risks, what you could not check, and the release steps in order, marking
 those that need the owner's approval.
