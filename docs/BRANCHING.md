@@ -15,6 +15,25 @@
 
 For an urgent fix, branch `hotfix/name` from `main`, open a pull request into `main`, then bring it back into `dev`.
 
+## Security updates from Dependabot
+
+GitHub always opens these against the default branch, `main`, whatever `target-branch` says
+([reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch-)).
+`.github/dependabot.yml` therefore names their branches `hotfix/...`, and they follow the path of an urgent fix:
+
+1. Read what changed, wait for green CI and try the preview if Vercel builds one.
+2. Merge into `main` with **Create a merge commit**. This releases to the live site, so it needs the owner's yes like any release.
+3. Bring `main` back into `dev` with a pull request from a short-lived branch.
+
+If one arrives as `dependabot/...` instead, the branch flow check refuses it, and merging it anyway would not reach the live site.
+Make a branch with an allowed name from it, open a pull request into `main` from that, and close the first one:
+
+```bash
+git fetch origin && git switch -c hotfix/<package> origin/dependabot/<rest of the name>
+```
+
+The setting works only once `dependabot.yml` is on `main`, and "Dependabot security updates" must be on in the repository's settings.
+
 ## What is enforced
 
 The repository is private on the free GitHub plan, so GitHub cannot block a merge or push. Instead:

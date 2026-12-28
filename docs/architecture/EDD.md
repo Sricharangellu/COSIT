@@ -98,7 +98,7 @@ that fails.
 together they can fail with "Cannot find module './routes.js'". The browser suites also run one at a time: they share ports 3111,
 54999 and 55000.
 
-**Browser tests on a Mac:** `npm install --no-save playwright && npx playwright install chromium`, then download the PostgREST version
+**Browser tests on a Mac:** `npm ci && npx playwright install chromium`, then download the PostgREST version
 named in `.github/workflows/ci.yml` and set `POSTGREST` to its path. It needs `libpq` (`brew install libpq`).
 
 `supabase/tests/stub_auth.sql` gives new tables the few rights that live Supabase gives them, so a forgotten grant fails in these tests.
