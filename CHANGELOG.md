@@ -31,6 +31,7 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
 - When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
 - A failure while changing a status no longer replaces the submission date with today's
 - Gmail actions stop after 10 seconds without an answer from Google
