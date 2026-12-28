@@ -73,13 +73,13 @@ read fails. ESLint refuses a database call whose error is ignored. `tests/e2e/fa
    `COSIT_COMPANIES` hides the workspace pages at launch, in `src/proxy.ts` and `src/app/workspace-actions.ts`. It is not a boundary either.
 3. Row-level security is the boundary. Policies use `workspaces_with('<permission>')`; profiles and Gmail connections belong to one person.
 4. Links between records are composite keys that include the workspace, so they cannot cross it.
-5. `anon` has no table access. New functions are revoked from `public` and `anon`. Two exceptions: `record_error()` stores known places and strict formats
-   only, with a limit per hour, and `health()` answers yes or no.
+5. `anon` has no table access. New functions are revoked from `public` and `anon`. Two exceptions: `record_error()` stores places and codes from fixed
+   lists only, with a limit per hour, and `health()` answers yes or no.
 6. Gmail refresh tokens are encrypted by the app with `GMAIL_TOKEN_KEY`. Only a hash of an invitation secret is stored.
 7. Secrets live in `.env.local` and Vercel. Only public values start with `NEXT_PUBLIC_`.
 8. `src/proxy.ts` gives every page a content security policy with a new code. Scripts without that code do not run, so all pages are made per request.
 9. Log problems with `logError()` (`src/lib/log.ts`) only. It writes place, code and a reference, never what someone typed,
-   to the log and to `app_errors`. `src/instrumentation.ts` does the same for errors that nothing handled. A new place goes into `PLACES` and `record_error()`.
+   to the log and to `app_errors`. `src/instrumentation.ts` does the same for errors that nothing handled. New places and pages go into `record_error()`.
 10. `src/lib/settings.ts` stops a production build with missing or wrong settings. `COSIT_ENV=test` shows a "Test version" banner.
 
 ## Testing
@@ -119,7 +119,7 @@ A fresh database is not the live one. When live has something the migrations do 
    given `--remote`.
 5. Walk through the changed journey on the live address.
 
-**Rollback:** promote the previous deployment in Vercel. Database rollback is described for each area in the README; for
+**Rollback:** see [RUNBOOK.md](../engineering/RUNBOOK.md#go-back-a-version). Database rollback is described for each area in the README; for
 `20261224000000_workspace_crm.sql` it means restoring a backup.
 
 ## Known gaps

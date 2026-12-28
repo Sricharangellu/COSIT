@@ -21,6 +21,7 @@ export function ActionForm({
   resetOnError = false,
   successMessage,
   requireChanges = false,
+  done,
 }: {
   action: Action;
   children: ReactNode;
@@ -31,6 +32,8 @@ export function ActionForm({
   successMessage?: string;
   /** Keep the save button off until something has been edited. */
   requireChanges?: boolean;
+  /** Shown in place of the form after a successful submit. */
+  done?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [dirty, setDirty] = useState(false);
@@ -53,6 +56,7 @@ export function ActionForm({
     setEdited(state);
   };
 
+  if (state.ok && done) return done;
   return (
     <form
       ref={ref}

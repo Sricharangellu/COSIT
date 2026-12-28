@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { after } from "next/server";
-import { recordError, type Place } from "@/lib/record-error";
+import { finishLater, recordError, type Place } from "@/lib/record-error";
 
 // Every problem the server notices is logged here, and never with what someone typed: database and Google messages can quote it.
 
@@ -20,7 +20,7 @@ export function logError(place: Place, error: unknown): string {
   try {
     after(record); // once the answer is on its way, so that nobody waits for it
   } catch {
-    void record(); // not inside a request
+    finishLater(record()); // the request is over, for example while a download still runs
   }
   return reference;
 }

@@ -19,6 +19,13 @@ export function callAsVisitor(name: "record_error" | "health", body: Record<stri
   });
 }
 
+/** Lets the work finish after the answer was sent, where the host would otherwise stop the server. Without such a host it simply runs on. */
+export function finishLater(work: Promise<void>): void {
+  // How Vercel and other hosts offer this to Next.js. after() uses it too, but cannot be called while a page renders an error.
+  const host = (globalThis as Record<symbol, { get?: () => { waitUntil?: (work: Promise<void>) => void } | undefined } | undefined>)[Symbol.for("@next/request-context")];
+  host?.get?.()?.waitUntil?.(work);
+}
+
 /** Adds the error to the list in the database. Never throws: the error is in the server's log already, and people must not wait for this. */
 export async function recordError(place: string, code: string, reference: string): Promise<void> {
   try {

@@ -2,17 +2,16 @@
 begin;
 -- Errors the server noticed, and one yes/no question for the hourly check. Adds one table and two functions; changes nothing else.
 --
--- Errors also happen before anyone is signed in, so record_error() accepts calls from everyone who has the public key. It
--- therefore stores only known places and strict formats, and at most 200 rows an hour. An outsider can cause a false alarm,
--- but can read nothing here and leave no text.
+-- Errors also happen before anyone is signed in, so record_error() accepts calls from everyone who has the public key. It therefore
+-- stores only places and codes from fixed lists, and stops at about 200 rows an hour. An outsider can cause a false alarm and use up that
+-- limit, but can read nothing here and leave no text.
 
 create table public.app_errors (
   id bigint generated always as identity primary key,
   happened_at timestamptz not null default now(),
   place text not null check (char_length(place) <= 130),
   code text not null check (char_length(code) <= 50),
-  reference text check (char_length(reference) <= 30),
-  count int not null default 1
+  reference text check (char_length(reference) <= 30)
 );
 create index app_errors_happened_at on public.app_errors (happened_at);
 comment on table public.app_errors is 'Errors of the last 30 days, without names, addresses or messages. Read it in the Supabase dashboard; the app cannot.';
@@ -22,35 +21,51 @@ alter table public.app_errors enable row level security;
 create function public.record_error(p_place text, p_code text, p_reference text default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  -- The same list as PLACES in src/lib/record-error.ts. src/lib/record-error.test.ts compares them.
+  -- src/lib/record-error.test.ts compares the first two lists with the code. Anything else is stored as "other" or "unknown", and is
+  -- still in the server's log with its name.
   places constant text[] := array['contact export', 'export', 'gmail', 'gmail connect', 'gmail connection save', 'gmail disconnect', 'gmail new contact',
     'gmail scan time', 'gmail sync result', 'gmail sync time', 'half-saved candidate', 'job search', 'password reset request', 'password update',
     'personal records', 'resumes', 'sign out other sessions', 'sign up', 'workspace', 'workspace records'];
-  -- A page by its pattern, such as "render /app/jobs/[id]". Real addresses contain digits, which this refuses.
-  route constant text := '^(render|route|action|proxy) (/|(/[a-z_()\[\]-]{1,30}){1,8})$';
+  routes constant text[] := array[
+    '/', '/api/health', '/app', '/app/companies', '/app/companies/[id]', '/app/contacts', '/app/contacts/[id]', '/app/contacts/export',
+    '/app/contacts/suggestions', '/app/export', '/app/jobs', '/app/jobs/[id]', '/app/jobs/import', '/app/jobs/new', '/app/pipeline',
+    '/app/profile-facts', '/app/resumes', '/app/resumes/[id]', '/app/resumes/file/[id]', '/app/settings', '/app/tasks', '/app/today',
+    '/auth/confirm', '/auth/google/callback', '/auth/google/start', '/auth/signout', '/forgot-password', '/invite/[token]', '/login',
+    '/onboarding', '/privacy', '/reset-password', '/signup', '/terms', '/w/[id]', '/w/[id]/candidates', '/w/[id]/candidates/[candidateId]',
+    '/w/[id]/companies', '/w/[id]/companies/[companyId]', '/w/[id]/contacts', '/w/[id]/contacts/[contactId]',
+    '/w/[id]/contacts/duplicates', '/w/[id]/contacts/import', '/w/[id]/finance', '/w/[id]/finance/commissions', '/w/[id]/finance/expenses',
+    '/w/[id]/finance/hours', '/w/[id]/finance/invoices', '/w/[id]/finance/invoices/[invoiceId]',
+    '/w/[id]/finance/placements/[placementId]', '/w/[id]/finance/splits', '/w/[id]/interviews', '/w/[id]/jobs', '/w/[id]/jobs/[jobId]',
+    '/w/[id]/placements', '/w/[id]/settings', '/w/[id]/submissions', '/w/[id]/submissions/[submissionId]', '/w/[id]/tasks', '/w/[id]/team',
+    '/workspaces', '/_not-found', '/proxy'];
+  codes constant text[] := array[
+    'AbortError', 'AuthApiError', 'AuthRetryableFetchError', 'AuthSessionMissingError', 'AuthUnknownError', 'Error', 'GmailAuthError',
+    'RangeError', 'ReadError', 'ReferenceError', 'SyntaxError', 'TimeoutError', 'TypeError', 'URIError', 'ZodError',
+    'email_address_invalid', 'email_address_not_authorized', 'over_email_send_rate_limit', 'over_request_rate_limit', 'request_timeout',
+    'same_password', 'session_expired', 'session_not_found', 'signup_disabled', 'unexpected_failure', 'user_already_exists',
+    'validation_failed'];
 begin
-  if p_place is null or not (p_place = any (places) or p_place ~ route) then p_place := 'other'; end if;
-  if p_code is null or p_code !~ '^([A-Za-z][A-Za-z0-9_]{1,49}|[0-9A-Z]{5})$' then p_code := 'unknown'; end if;
-  if p_reference !~ '^([0-9a-f]{8}|[0-9]{1,12}(@E[0-9]{1,5})?)$' then p_reference := null; end if;
-
-  -- One at a time, so that many calls at once cannot pass the limit together.
-  perform pg_advisory_xact_lock(hashtext('public.app_errors'));
+  -- Above the limit a call only reads, so that a flood stays cheap. Calls at the same moment can pass it by a few rows.
+  if (select count(*) from public.app_errors where happened_at > now() - interval '1 hour') >= 200 then return; end if;
+  -- A page is stored by its pattern, such as "render /app/jobs/[id]".
+  if p_place is null or not (p_place = any (places)
+    or (split_part(p_place, ' ', 1) = any (array['render', 'route', 'action', 'proxy']) and substr(p_place, strpos(p_place, ' ') + 1) = any (routes)))
+  then p_place := 'other'; end if;
+  -- Codes of Postgres and of Supabase's data API, or a known name.
+  if p_code is null or length(p_code) > 50 or not (p_code ~ '^([0-9A-Z]{5}|PGRST[0-9]{3})$' or p_code = any (codes)) then p_code := 'unknown'; end if;
+  if length(p_reference) > 30 or p_reference !~ '^([0-9a-f]{8}|[0-9]{1,10}(@E[0-9]{1,5})?)$' then p_reference := null; end if;
   delete from public.app_errors where happened_at < now() - interval '30 days';
-  if (select count(*) from public.app_errors where happened_at > now() - interval '1 hour') < 200 then
-    insert into public.app_errors (place, code, reference) values (p_place, p_code, p_reference);
-  else
-    update public.app_errors set count = count + 1
-      where id = (select max(id) from public.app_errors where happened_at > now() - interval '1 hour') and count < 1000000;
-  end if;
+  insert into public.app_errors (place, code, reference) values (p_place, p_code, p_reference);
 end $$;
 
 -- Below 10 errors in the last two hours. That the question is answered at all shows that the database works.
 create function public.health() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce(sum(count), 0) < 10 from public.app_errors where happened_at > now() - interval '2 hours'
+  select count(*) < 10 from public.app_errors where happened_at > now() - interval '2 hours'
 $$;
 
 revoke all on public.app_errors from public, anon, authenticated;
+revoke all on sequence public.app_errors_id_seq from public, anon, authenticated;
 revoke all on function public.record_error(text, text, text), public.health() from public, anon, authenticated;
 grant execute on function public.record_error(text, text, text), public.health() to anon, authenticated;
 commit;

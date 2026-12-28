@@ -20,7 +20,9 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 -- The rights that Supabase itself gives on new tables of the live project (checked on Dec 28, 2026). They include neither reading nor
--- writing, so a migration that forgets a grant fails here and not on the live site. New functions can be run by everyone.
+-- writing, so a migration that forgets a grant fails here and not on the live site. New functions can be run by everyone;
+-- granting them by name as well, as Supabase does on some projects, makes a migration that revokes only from "public" fail here.
+alter default privileges in schema public grant execute on functions to anon, authenticated;
 alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;
 -- Supabase keeps extensions in a schema of their own.
 create schema if not exists extensions;

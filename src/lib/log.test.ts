@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { codeOf, logError } from "./log";
 import { recordError } from "./record-error";
 
-vi.mock("./record-error", () => ({ recordError: vi.fn() }));
+vi.mock("./record-error", () => ({ recordError: vi.fn(), finishLater: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 

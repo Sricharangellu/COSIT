@@ -16,6 +16,8 @@ with items(part, item) as (
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v') and has_table_privilege(r, c.oid, p)
   union all select 'column rights ' || r, format('%s.%s %s', c.relname, a.attname, p) from pg_class c join pg_attribute a on a.attrelid = c.oid, unnest(array['anon','authenticated']) r, unnest(array['SELECT','INSERT','UPDATE']) p
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v') and a.attnum > 0 and not a.attisdropped and has_column_privilege(r, c.oid, a.attnum, p)
+  union all select 'sequence rights ' || r, format('%s %s', c.relname, p) from pg_class c, unnest(array['anon','authenticated']) r, unnest(array['USAGE','SELECT','UPDATE']) p
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'S' and has_sequence_privilege(r, c.oid, p)
   union all select 'function rights ' || r, p.oid::regprocedure::text from pg_proc p, unnest(array['anon','authenticated']) r where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'EXECUTE')
 )
 select part, count(*) as items, left(md5(string_agg(item, E'\n' order by item collate "C")), 12) as fingerprint from items group by part order by part collate "C";
