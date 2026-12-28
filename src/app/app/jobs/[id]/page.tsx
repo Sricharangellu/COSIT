@@ -232,6 +232,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   <div className="mt-3 space-y-3">
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="$status_before" value={s.status} />
                       <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>

@@ -55,7 +55,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             ) : null}
           </span>
         }
-        action={<ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Its contacts are kept but unlinked.`} />}
+        action={<ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Its contacts are kept but unlinked.${submissions.some((s) => !s.submitted_at) ? " Unsent submissions through it become direct applications." : ""}`} />}
       />
       {company.notes ? <p className="text-sm whitespace-pre-wrap text-slate-700">{company.notes}</p> : null}
 

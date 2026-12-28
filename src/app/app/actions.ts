@@ -6,6 +6,7 @@ import { z } from "zod";
 import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
 import { RULES_VERSION, scoreJob } from "@/lib/job-score";
 import type { Job } from "@/lib/types";
 import { loadMe } from "./_components/search-data";
@@ -124,7 +125,19 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
 
 export async function deleteCompany(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  const result = finish(await supabase.from("companies").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  const id = getId(formData);
+  // Deleting a vendor empties the vendor of its submissions, and one without a vendor counts as a direct application.
+  const sent = await supabase.from("submissions").select("id").eq("vendor_id", id).not("submitted_at", "is", null).limit(1);
+  if (sent.error) return finish(sent, "Nothing was deleted.");
+  if (sent.data.length) {
+    return { error: "Nothing was deleted. You were sent to a job through this company, and that stays on record. Keep it, and write in its notes that you no longer work with it. If it is the wrong company, change the vendor of that submission first." };
+  }
+  const deleted = await supabase.from("companies").delete().eq("id", id).select("id");
+  // submissions_job_direct_uniq: a job can have only one direct application.
+  if (deleted.error?.code === "23505") {
+    return { error: "Nothing was deleted. A job has a direct application and also an unsent submission through this company. Remove that submission or choose another vendor for it, then delete the company." };
+  }
+  const result = finish(deleted, "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/companies");
 }
@@ -253,6 +266,11 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
   return { ok: true };
 }
 
+const statusChanged = (now: SubmissionStatus): FormState => {
+  refresh(); // the form shows what was saved elsewhere; what was typed in other fields stays
+  return { error: `Nothing was saved: the status changed to ${SUBMISSION_STATUS_LABEL[now]} after you opened this form. Check the form, then save again.` };
+};
+
 export async function updateSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
@@ -260,14 +278,24 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (parsed.error) return parsed.error;
   const { data: current, error: missing } = await supabase
     .from("submissions")
-    .select(jobSearchEnabled() ? "submitted_at, resume_version_id" : "submitted_at")
+    .select(jobSearchEnabled() ? "submitted_at, status, resume_version_id" : "submitted_at, status")
     .eq("id", id)
-    .single<{ submitted_at: string | null; resume_version_id?: string | null }>();
+    .single<{ status: SubmissionStatus; submitted_at: string | null; resume_version_id?: string | null }>();
   // Without the date it was sent, saving could replace it with today.
   if (missing) return missing.code === "PGRST116" ? { error: "That no longer exists. Refresh and try again." } : dbFailure(missing);
+  // An old form still holds the old status. Saving that could turn a sent submission into one that was never sent.
+  const before = formData.get("$status_before");
+  if (current.status !== before) return statusChanged(current.status);
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;
-  return edited(await supabase.from("submissions").update(row).eq("id", id).select("id"), "This vendor already has a submission for this job.");
+  // The status is also part of the update, for another save at the same moment.
+  const saved = await supabase.from("submissions").update(row).eq("id", id).eq("status", before).select("id");
+  if (!saved.error && !saved.data.length) {
+    const now = await supabase.from("submissions").select("status").eq("id", id).maybeSingle<{ status: SubmissionStatus }>();
+    if (now.error) return dbFailure(now.error);
+    if (now.data) return statusChanged(now.data.status);
+  }
+  return edited(saved, "This vendor already has a submission for this job.");
 }
 
 export async function setSubmissionStatus(_: FormState, formData: FormData): Promise<FormState> {
