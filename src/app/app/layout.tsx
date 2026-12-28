@@ -5,6 +5,7 @@ import { CreatedNotice } from "@/components/created-notice";
 import { TimeZoneSync } from "@/components/timezone-sync";
 import { Logo } from "@/components/logo";
 import { requireUser } from "@/lib/auth";
+import { companiesEnabled, jobSearchEnabled } from "@/lib/env";
 import { Nav } from "./_components/nav";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <button className="text-sm text-slate-500 hover:text-slate-900">Log out</button>
           </form>
         </div>
-        <Nav />
+        <Nav showWorkspaces={companiesEnabled()} showJobSearch={jobSearchEnabled()} />
         <div className="mt-auto hidden px-3 pt-8 md:block">
           <p className="truncate text-xs text-slate-500" title={user.email ?? ""}>
             {user.email}

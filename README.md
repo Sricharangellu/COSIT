@@ -18,6 +18,9 @@ Requirements, design, status and decisions are in [`docs/`](docs/PROJECT_STATUS.
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration |
 | Submissions | Many per job (Vendor A, Vendor B, direct). Rate, RTR status, next step. The same vendor can't submit you twice to one job |
 | Duplicate warning | Flags a job when more than one route has sent your profile to the client |
+| Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`, which needs the migrations `20261227000000_job_search.sql` to `20261229000000_resume_files.sql` |
+| Resumes | Versions that never change, stored in the database, and which one went with which application. Same setting |
+| Job import and match | Import jobs from a CSV file, and see how well each one fits what you confirmed about yourself, with reasons. Same setting |
 | Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
@@ -43,6 +46,9 @@ row-level security) · Zod · Vitest · Vercel.
 - `supabase/tests/rls_test.sql` proves the isolation rules; CI runs it on every push.
 
 ## Workspaces
+
+**Hidden at launch.** Set `COSIT_COMPANIES=on` to open this side. Without it, `/w`, `/workspaces`, `/onboarding` and `/invite`
+lead back to `/app`. The setting hides features; the database rules below protect the data either way.
 
 Everyone has a personal workspace and can create organizations, invite colleagues and give them roles. Each workspace has
 its own contacts, companies, tasks and activities, with search, CSV import, duplicate merging and follow-up reminders.
@@ -126,10 +132,10 @@ npm run build:test && npm run test:e2e           # in a browser; needs the same 
 1. Supabase project → **Authentication → URL configuration**: set Site URL to your production URL and add
    `https://<your-domain>/auth/confirm**` to the redirect URLs (the `**` lets invitation links survive confirmation) and
    `https://<your-domain>/reset-password` for password resets.
-2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. For real users, set up custom SMTP
-   (the built-in sender is rate-limited).
+2. Supabase → **Authentication → Providers → Email**: keep "Confirm email" on. Set up custom SMTP before
+   inviting anyone: the built-in sender only delivers to members of your Supabase team.
 3. Import this repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
-   `NEXT_PUBLIC_SITE_URL`. Deploy.
+   `NEXT_PUBLIC_SITE_URL`. Set `NEXT_PUBLIC_SUPPORT_EMAIL` too, so people know whom to ask. Deploy.
 4. Sign up with a real email, confirm, and walk through: add vendor → contact → job → two submissions → mark both
    submitted (duplicate warning should appear) → log a call → add a task.
 

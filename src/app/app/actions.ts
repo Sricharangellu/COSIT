@@ -4,14 +4,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { RULES_VERSION, scoreJob } from "@/lib/job-score";
+import type { Job } from "@/lib/types";
+import { loadMe } from "./_components/search-data";
+import { addDays, sentDates } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
-import { localToIso } from "@/lib/timezone";
+import { dayKey, localToIso } from "@/lib/timezone";
 import {
   activitySchema,
   companySchema,
   contactSchema,
+  jobDetailsSchema,
   jobSchema,
+  jobStageSchema,
   parseForm,
+  preferencesSchema,
   profileSchema,
   submissionSchema,
   submissionStatusSchema,
@@ -37,6 +45,14 @@ async function zoned(formData: FormData, key: string) {
   if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
 }
 
+/** The result of changing one record that may be gone by now. */
+function changed({ data, error }: { data: unknown[] | null; error: DbError }): FormState {
+  if (error) return dbFailure(error);
+  if (!data?.length) return { error: "That no longer exists. Refresh and try again." };
+  refresh();
+  return { ok: true };
+}
+
 const idSchema = z.uuid();
 function getId(formData: FormData, key = "id"): string {
   const parsed = idSchema.safeParse(formData.get(key));
@@ -49,10 +65,29 @@ function refresh(...paths: string[]) {
   for (const p of paths) revalidatePath(p);
 }
 
-/** A prospect has not been submitted; anything further gets stamped once. */
+/** A prospect has not been submitted; anything further gets stamped once. Withdrawing does not mean it was sent. */
 function submittedAt(status: string, existing: string | null | undefined) {
   if (status === "prospect") return { submitted_at: null };
-  return existing ? {} : { submitted_at: new Date().toISOString() };
+  return existing || status === "withdrawn" ? {} : { submitted_at: new Date().toISOString() };
+}
+
+type SubmissionInput = z.output<typeof submissionSchema>;
+
+/** What to save from the submission form. Dates and the resume only when the form has them. */
+async function submissionRow(input: SubmissionInput, current: { submitted_at: string | null; resume_version_id?: string | null } | null) {
+  const { sent_on, ...row } = input;
+  const before = current?.submitted_at ?? null;
+  const resume = await resumeUsed(row.resume_version_id, current?.resume_version_id);
+  if (sent_on === undefined || row.confirmed_on === undefined) return { row: { ...row, ...submittedAt(row.status, before), ...resume } };
+  const dates = sentDates({ status: row.status, sent_on, confirmed_on: row.confirmed_on }, before, new Date(), await getTimeZone());
+  if ("error" in dates) return { error: { error: dates.error, fieldErrors: { [dates.field]: dates.error } } satisfies FormState };
+  return { row: { ...row, ...dates, ...resume } };
+}
+
+/** The day a resume was chosen for an application. Nothing when the form has no resume field or the choice is the same. */
+async function resumeUsed(chosen: string | null | undefined, before: string | null | undefined) {
+  if (chosen === undefined || chosen === (before ?? null)) return {};
+  return { resume_used_on: chosen ? dayKey(new Date(), await getTimeZone()) : null };
 }
 
 // ---------------------------------------------------------------------------
@@ -158,7 +193,7 @@ export async function createJob(_: FormState, formData: FormData): Promise<FormS
 export async function updateJob(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  const parsed = parseForm(jobSchema, formData);
+  const parsed = jobSearchEnabled() ? parseForm(jobDetailsSchema, formData) : parseForm(jobSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("jobs").update(parsed.data).eq("id", id);
   if (error) return dbFailure(error);
@@ -173,6 +208,24 @@ export async function deleteJob(formData: FormData) {
   redirect("/app/jobs");
 }
 
+export async function setJobStage(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = parseForm(jobStageSchema, formData);
+  if (parsed.error) return { error: "Choose a stage from the list." };
+  const { id, stage } = parsed.data;
+  // A decision keeps the score it was based on, because the job and the person's facts can change later.
+  if (stage === "approved" || stage === "skipped") {
+    const job = await supabase.from("jobs").select("*").eq("id", id).maybeSingle<Job>();
+    if (job.error) return dbFailure(job.error);
+    if (!job.data) return { error: "That no longer exists. Refresh and try again." };
+    const s = scoreJob(job.data, await loadMe(supabase));
+    const reasons = [...s.parts, ...s.warnings.map((why) => ({ part: "warning", why }))];
+    const { error } = await supabase.from("job_scores").insert({ job_id: id, score: s.score, reasons, rules_version: RULES_VERSION });
+    if (error) return dbFailure(error);
+  }
+  return changed(await supabase.from("jobs").update({ stage }).eq("id", id).select("id"));
+}
+
 // ---------------------------------------------------------------------------
 // Submissions
 // ---------------------------------------------------------------------------
@@ -180,12 +233,9 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
   const { supabase, user } = await requireUser();
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const sent = parsed.data.status !== "prospect";
-  const { error } = await supabase.from("submissions").insert({
-    ...parsed.data,
-    user_id: user.id,
-    submitted_at: sent ? new Date().toISOString() : null,
-  });
+  const { row, error: refused } = await submissionRow(parsed.data, null);
+  if (refused) return refused;
+  const { error } = await supabase.from("submissions").insert({ ...row, user_id: user.id });
   if (error) {
     return dbFailure(
       error,
@@ -203,11 +253,16 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   const id = getId(formData);
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
-  const { data: current } = await supabase.from("submissions").select("submitted_at").eq("id", id).single();
-  const { error } = await supabase
+  const { data: current, error: missing } = await supabase
     .from("submissions")
-    .update({ ...parsed.data, ...submittedAt(parsed.data.status, current?.submitted_at) })
-    .eq("id", id);
+    .select(jobSearchEnabled() ? "submitted_at, resume_version_id" : "submitted_at")
+    .eq("id", id)
+    .single<{ submitted_at: string | null; resume_version_id?: string | null }>();
+  // Without the date it was sent, saving could replace it with today.
+  if (missing) return missing.code === "PGRST116" ? { error: "That no longer exists. Refresh and try again." } : dbFailure(missing);
+  const { row, error: refused } = await submissionRow(parsed.data, current);
+  if (refused) return refused;
+  const { error } = await supabase.from("submissions").update(row).eq("id", id);
   if (error) return dbFailure(error, "This vendor already has a submission for this job.");
   refresh();
   return { ok: true };
@@ -228,9 +283,18 @@ export async function setSubmissionStatus(formData: FormData) {
     .single();
   await supabase
     .from("submissions")
-    .update({ status, ...submittedAt(status, current?.submitted_at) })
+    .update({ status, ...submittedAt(status, current?.submitted_at), ...(status === "prospect" && jobSearchEnabled() ? { confirmed_on: null } : {}) })
     .eq("id", id);
   refresh();
+}
+
+/** The person followed up, so ask again after their usual number of days. */
+export async function followedUp(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("search_preferences").select("follow_up_days").maybeSingle();
+  if (error) return dbFailure(error);
+  const next = addDays(dayKey(new Date(), await getTimeZone()), data?.follow_up_days ?? 7);
+  return changed(await supabase.from("submissions").update({ follow_up_on: next }).eq("id", getId(formData)).select("id"));
 }
 
 export async function deleteSubmission(formData: FormData) {
@@ -251,6 +315,11 @@ export async function createTask(_: FormState, formData: FormData): Promise<Form
   if (error) return dbFailure(error);
   refresh();
   return { ok: true };
+}
+
+export async function finishTask(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  return changed(await supabase.from("tasks").update({ completed_at: new Date().toISOString() }).eq("id", getId(formData)).select("id"));
 }
 
 export async function toggleTask(formData: FormData) {
@@ -302,6 +371,17 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   const parsed = parseForm(profileSchema, formData);
   if (parsed.error) return parsed.error;
   const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
+  if (error) return dbFailure(error);
+  refresh();
+  return { ok: true };
+}
+
+export async function savePreferences(_: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const parsed = parseForm(preferencesSchema, formData);
+  if (parsed.error) return parsed.error;
+  // The database fills in the person's own workspace.
+  const { error } = await supabase.from("search_preferences").upsert(parsed.data, { onConflict: "workspace_id" });
   if (error) return dbFailure(error);
   refresh();
   return { ok: true };

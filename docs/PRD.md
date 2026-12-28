@@ -33,9 +33,13 @@ Neither side sees the other's records.
 **MVP, personal job search:** accounts, password reset and profile, companies, contacts, jobs, submissions with duplicate warning,
 pipeline, tasks, activity log, dashboard, optional read-only Gmail connection.
 
-**Current release, organizations:** workspaces and roles, shared CRM with import and merge, recruiting, finance.
+**In the code but hidden at launch, organizations:** workspaces and roles, shared CRM with import and merge, recruiting, finance.
+Decided Dec 23, 2026. `COSIT_COMPANIES=on` opens it. Contact import is hidden with it.
 
 **Next after the release:** contact export for job seekers, so they can take their data with them.
+
+**After that, for all job seekers** (owner, Dec 24, 2026): the full job search, from discovery to interview. The plan is in
+[JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md).
 
 **Later:** the rest of #9 (bulk actions, pipeline drag and drop, import on the personal pages), communication, billing, WhatsApp Business, AI, Outlook, calendar, browser extension, mobile app. The order is in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
@@ -85,4 +89,5 @@ Neither can be bought yet.
 - **Open: plans for organizations.** The announced prices describe a personal plan.
 - **Open: competitor and market research.** None is recorded in this repository.
 - **Open: default employment type** of a new job, now Contract (issue #6).
-- Gmail for the public needs Google's verification of the restricted `gmail.readonly` scope. Until then, 100 test users at most.
+- Gmail stays on at launch as early access. Without Google's verification of the restricted `gmail.readonly` scope, Google shows a
+  warning and allows 100 users over the lifetime of the Google project. Apply for verification before that.

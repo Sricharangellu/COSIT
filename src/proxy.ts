@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { companiesEnabled, jobSearchEnabled } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
 
 // Refreshes the Supabase session cookie and sends signed-out visitors to the login page.
@@ -37,6 +38,8 @@ export async function proxy(request: NextRequest) {
     const next = safeNext(path);
     return redirectTo(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
+  if (!companiesEnabled() && !authPage && !path.startsWith("/app")) return redirectTo("/app");
+  if (!jobSearchEnabled() && ["/app/today", "/app/jobs/import", "/app/profile-facts", "/app/resumes", "/app/export"].some((p) => path === p || path.startsWith(`${p}/`))) return redirectTo("/app");
   if (data.user && authPage) return redirectTo(safeNext(request.nextUrl.searchParams.get("next")) ?? "/app");
   return response;
 }

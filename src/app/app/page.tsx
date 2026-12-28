@@ -3,9 +3,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
 import { findDuplicateSubmissions, formatPercent, needsFollowUp, pipelineStats, PIPELINE_COLUMNS, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import type { Contact, SubmissionWithRefs, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
+import { loadSearch } from "./_components/search-data";
+import { SearchOverview } from "./_components/search-overview";
 import { StatusBadge } from "./_components/status";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -44,7 +47,9 @@ export default async function Dashboard() {
 
   const firstName = profileRes.data?.full_name?.split(" ")[0];
 
-  if (submissions.length === 0 && contacts.length === 0) {
+  const search = jobSearchEnabled() ? await loadSearch(supabase) : null;
+
+  if (submissions.length === 0 && contacts.length === 0 && !search?.jobs.length) {
     return <Onboarding name={firstName} />;
   }
 
@@ -77,12 +82,16 @@ export default async function Dashboard() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Active submissions" value={String(stats.active)} />
-        <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
-        <Stat label="Submission → interview" value={formatPercent(stats.interviewRate)} />
-        <Stat label="Interview → offer" value={formatPercent(stats.offerRate)} />
-      </div>
+      {search ? (
+        <SearchOverview supabase={supabase} search={search} now={now} timeZone={timeZone} />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Active submissions" value={String(stats.active)} />
+          <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
+          <Stat label="Submission → interview" value={formatPercent(stats.interviewRate)} />
+          <Stat label="Interview → offer" value={formatPercent(stats.offerRate)} />
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

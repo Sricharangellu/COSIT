@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { env } from "@/lib/env";
+import { companiesEnabled, env } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
 import { inviteSchema, parseForm, renameSchema, workspaceSchema, type FormState } from "@/lib/validation";
 import { LAST_WORKSPACE_COOKIE } from "@/lib/workspace";
@@ -19,6 +19,8 @@ function failure(error: { code?: string; message: string }): FormState {
   console.error("database error", error.code, error.message);
   return { error: "Something went wrong and nothing was saved. Please try again." };
 }
+
+const notOffered: FormState = { error: "Team workspaces are not available yet." };
 
 const uuid = (formData: FormData, key: string) => z.uuid().parse(formData.get(key));
 
@@ -34,6 +36,7 @@ async function rememberWorkspace(id: string) {
 
 export async function createWorkspace(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!companiesEnabled()) return notOffered;
   const parsed = parseForm(workspaceSchema, formData);
   if (parsed.error) return parsed.error;
   const { data, error } = await supabase.rpc("create_workspace", { p_type: parsed.data.type, p_name: parsed.data.name });
@@ -62,6 +65,7 @@ export async function renameWorkspace(_: FormState, formData: FormData): Promise
 
 export async function inviteMember(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!companiesEnabled()) return notOffered;
   const ws = uuid(formData, "$workspace");
   const parsed = parseForm(inviteSchema, formData);
   if (parsed.error) return parsed.error;
@@ -86,6 +90,7 @@ export async function cancelInvitation(_: FormState, formData: FormData): Promis
 
 export async function acceptInvitation(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!companiesEnabled()) return notOffered;
   const token = safeNext(`/invite/${formData.get("$token")}`)?.slice("/invite/".length);
   if (!token) return { error: "This invitation link is not complete. Copy the whole link and try again." };
   const { data, error } = await supabase.rpc("accept_invitation", { p_token: token });
