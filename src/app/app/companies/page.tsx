@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, Details, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
+import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KINDS, COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
 import type { Company } from "@/lib/types";
@@ -24,8 +25,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
     .order("name");
   if (kind) query = query.eq("kind", kind);
   if (q) query = query.ilike("name", `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`);
-  const { data } = await query;
-  const companies = (data ?? []) as Row[];
+  const companies = must(await query) as Row[];
 
   return (
     <div className="space-y-6">

@@ -26,8 +26,12 @@ rename the heading to the date.
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
+- Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
+- A failure while changing a status no longer replaces the submission date with today's
+- Gmail actions stop after 10 seconds without an answer from Google
 - Dates follow the user's time zone, and the stage list updates at once (#8)
 - Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
@@ -37,6 +41,9 @@ rename the heading to the date.
 - Withdrawing a submission that was never sent no longer marks it as submitted
 
 **Security**
+- Scripts that are not COSIT's own cannot run in its pages
+- Error logs no longer contain what people typed. Messages show a reference to give to support
+- Wrong or missing production settings stop the build. Vercel previews show a "Test version" banner
 - Claude Code connects to the live Supabase project read-only
 
 **Database**

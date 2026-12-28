@@ -45,7 +45,7 @@ Browser ── Next.js on Vercel ── Supabase client with the user's session 
 ## Server interface
 
 There is no public API. The browser calls Server Actions. Those behind forms return a `FormState` (`src/lib/validation.ts`): `ok`,
-`error` or `fieldErrors`. Some delete and toggle actions return nothing.
+`error` or `fieldErrors`. Actions that delete or switch something do the same.
 
 | File | Covers | Access check |
 | --- | --- | --- |
@@ -63,6 +63,9 @@ Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/au
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.
 
+Supabase returns errors instead of throwing them. Pages read through `must()` or `maybe()` (`src/lib/query.ts`), which show the error page when a
+read fails. ESLint refuses a database call whose error is ignored. `tests/e2e/failures.mjs` refuses every read of the personal pages in turn.
+
 ## Security
 
 1. `src/proxy.ts` refreshes the session and redirects signed-out visitors. It is a convenience, not a boundary.
@@ -73,6 +76,9 @@ written for the user.
 5. `anon` has no table access. New functions are revoked from `public` and `anon`.
 6. Gmail refresh tokens are encrypted by the app with `GMAIL_TOKEN_KEY`. Only a hash of an invitation secret is stored.
 7. Secrets live in `.env.local` and Vercel. Only public values start with `NEXT_PUBLIC_`.
+8. `src/proxy.ts` gives every page a content security policy with a new code. Scripts without that code do not run, so all pages are made per request.
+9. Log problems with `logError()` (`src/lib/log.ts`) only. It writes place, code and a reference, never what someone typed.
+10. `src/lib/settings.ts` stops a production build with missing or wrong settings. `COSIT_ENV=test` shows a "Test version" banner.
 
 ## Testing
 
@@ -100,7 +106,8 @@ A fresh database is not the live one. When live has something the migrations do 
 
 1. Allow `https://<your-domain>/auth/confirm**` and `https://<your-domain>/reset-password` as redirect addresses in Supabase, or
    invited people lose their invitation when they confirm their email and reset links lead to the home page.
-2. Merge to `main` through a pull request with green CI. Vercel builds a preview for each pull request and deploys `main`.
+2. Merge into `dev`, then `test`, then `main`, each through a pull request with green CI. Vercel builds previews and deploys `main`. The last
+   merge must be a merge commit from `test`, or Vercel skips the build.
 3. Apply database changes **before** the code that needs them, with the owner's approval. Take a backup first.
 4. SQL run by hand, including `supabase/release/apply.sql`, does not update Supabase's migration history. Afterwards, compare the
    live schema with the files, then mark exactly those versions with

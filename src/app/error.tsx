@@ -1,6 +1,6 @@
 "use client";
 
-export default function AppError({ reset }: { error: Error; reset: () => void }) {
+export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="py-20 text-center">
       <h1 className="text-xl font-semibold">This page could not load</h1>
@@ -8,6 +8,7 @@ export default function AppError({ reset }: { error: Error; reset: () => void })
       <button onClick={reset} className="mt-4 text-sm text-indigo-600 hover:underline">
         Try again
       </button>
+      {error.digest ? <p className="mt-4 text-xs text-slate-500">Reference for support: {error.digest}</p> : null}
     </main>
   );
 }

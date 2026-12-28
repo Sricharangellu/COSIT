@@ -4,18 +4,20 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { EXPORT_TABLES, readme, rowsToCsv, type Row } from "@/lib/export";
+import { logError } from "@/lib/log";
 import type { ResumeVersion } from "@/lib/job-search";
+import { must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
 import { safeFileName, zip, type ZipEntry } from "@/lib/zip";
-import { all, must } from "../_components/search-data";
+import { all } from "../_components/search-data";
 
 /** Downloads everything in the person's own workspace as one ZIP. Sent piece by piece: hosts limit the size of other answers. */
 export async function GET() {
   const { supabase, user } = await requireUser();
   if (!jobSearchEnabled()) notFound();
-  const workspace = must<string | null>(await supabase.rpc("personal_workspace"));
-  if (!workspace) throw new Error("No personal workspace to export");
+  const { data: workspace, error } = await supabase.rpc("personal_workspace");
+  if (error || !workspace) return new Response(`Your data could not be exported. Go back and try again. Reference: ${logError("export", error)}`, { status: 500 });
   const day = dayKey(new Date(), await getTimeZone());
 
   const parts = zip(entries(supabase, workspace, user, day));
@@ -27,7 +29,7 @@ export async function GET() {
         else controller.enqueue(next.value);
       } catch (e) {
         // Breaks the download off. A ZIP without its end cannot be opened, so it never looks complete.
-        console.error("export failed", e);
+        logError("export", e);
         controller.error(e);
       }
     },
@@ -71,8 +73,8 @@ async function* entries(supabase: SupabaseClient, workspace: string, user: { id:
     counts.push({ file, about, count: rows.length });
   }
   for (const { id, name, sha } of files) {
-    const { data } = must<{ data: string }>(await supabase.from("resume_files").select("data").eq("version_id", id).eq("workspace_id", workspace).single());
-    const bytes = Buffer.from(data.slice(2), "hex"); // bytea arrives as "\x..."
+    const file = must<{ data: string }>(await supabase.from("resume_files").select("data").eq("version_id", id).eq("workspace_id", workspace).single());
+    const bytes = Buffer.from(file.data.slice(2), "hex"); // bytea arrives as "\x..."
     if (createHash("sha256").update(bytes).digest("hex") !== sha) throw new Error("A stored file does not match its fingerprint");
     yield { name: `resume-files/${name}`, data: bytes };
   }

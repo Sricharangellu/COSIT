@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { contactsToCsv, type ExportContact } from "@/lib/crm";
+import { logError } from "@/lib/log";
 
 /** Downloads every contact of the personal workspace. */
 export async function GET() {
@@ -15,8 +16,7 @@ export async function GET() {
       .range(contacts.length, contacts.length + 999)
       .returns<ExportContact[]>();
     if (error) {
-      console.error("contact export failed", error.code, error.message);
-      return new Response("Your contacts could not be exported. Go back and try again.", { status: 500 });
+      return new Response(`Your contacts could not be exported. Go back and try again. Reference: ${logError("contact export", error)}`, { status: 500 });
     }
     if (data.length === 0) break;
     contacts.push(...data);

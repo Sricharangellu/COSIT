@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { maybe } from "@/lib/query";
 
 const TYPE = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" } as const;
 
@@ -11,12 +12,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const { supabase } = await requireUser();
   const { id } = await params;
   if (!jobSearchEnabled() || !z.uuid().safeParse(id).success) notFound();
-  const { data, error } = await supabase
+  const data = maybe(await supabase
     .from("resume_files")
     .select("data, version:resume_versions(file_name, file_type, file_sha256)")
     .eq("version_id", id)
-    .maybeSingle<{ data: string; version: { file_name: string; file_type: keyof typeof TYPE; file_sha256: string } }>();
-  if (error) throw new Error(`Could not load the file: ${error.message}`);
+    .maybeSingle<{ data: string; version: { file_name: string; file_type: keyof typeof TYPE; file_sha256: string } }>());
   if (!data) notFound();
   const bytes = Buffer.from(data.data.slice(2), "hex"); // bytea arrives as "\x..."
   if (createHash("sha256").update(bytes).digest("hex") !== data.version.file_sha256) throw new Error("The stored file does not match its fingerprint");

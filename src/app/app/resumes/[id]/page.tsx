@@ -5,12 +5,12 @@ import { z } from "zod";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Details, Field, Input, PageHeader, Select, Textarea, buttonClass, cn, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { maybe, must } from "@/lib/query";
 import { jobSearchEnabled } from "@/lib/env";
 import { RESUME_KIND_LABEL, type Resume, type ResumeVersion } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
 import { diffLines } from "@/lib/text-diff";
 import { addResumeVersion, archiveResume, deleteResumeVersion, updateResume } from "../../resume-actions";
-import { must } from "../../_components/search-data";
 import { loadVersionOptions } from "../../_components/resume-data";
 
 export const metadata: Metadata = { title: "Resume" };
@@ -23,7 +23,7 @@ export default async function ResumePage({ params, searchParams }: { params: Pro
   if (!jobSearchEnabled()) redirect("/app");
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const resume = must<(Resume & { job: { id: string; title: string } | null }) | null>(await supabase.from("resumes").select("*, job:jobs(id, title)").eq("id", id).maybeSingle());
+  const resume = maybe(await supabase.from("resumes").select("*, job:jobs(id, title)").eq("id", id).maybeSingle<Resume & { job: { id: string; title: string } | null }>());
   if (!resume) notFound();
   const [timeZone, options, sp, versionsRes] = await Promise.all([
     getTimeZone(),

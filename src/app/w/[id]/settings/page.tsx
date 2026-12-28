@@ -5,6 +5,7 @@ import { Card, CardTitle, Field, Input, PageHeader, formatDate } from "@/compone
 import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
 import { invoiceNo } from "@/lib/finance";
 import { CHECKS } from "@/lib/recruiting";
+import { must } from "@/lib/query";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -67,10 +68,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ id: s
       : { data: [], error: null },
     supabase.rpc("workspace_team", { ws: workspace.id }),
   ]);
-  const failed = log.error ?? team.error;
-  if (failed) throw new Error(`Could not load settings: ${failed.message}`);
-  const names = new Map((team.data as { user_id: string; full_name: string | null; email: string }[]).map((m) => [m.user_id, m.full_name || m.email]));
-  const entries = log.data as Entry[];
+  const names = new Map((must(team) as { user_id: string; full_name: string | null; email: string }[]).map((m) => [m.user_id, m.full_name || m.email]));
+  const entries = must<Entry[]>(log);
 
   return (
     <div className="space-y-6">

@@ -1,12 +1,35 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "@/lib/content-security";
 import { companiesEnabled, jobSearchEnabled } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
 
-// Refreshes the Supabase session cookie and sends signed-out visitors to the login page.
+const SIGNED_IN = /^\/(app|workspaces|onboarding|w|invite)(\/|$)/;
+
+// Gives every page its content security policy, and
+// refreshes the Supabase session cookie and sends signed-out visitors to the login page.
 // This is an optimistic check only; every page and action verifies the user again.
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  // An address can hide letters: /%6Fnboarding opens the page /onboarding.
+  let path = request.nextUrl.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Not a valid address. Next.js answers it.
+  }
+  const policy = contentSecurityPolicy(Buffer.from(crypto.randomUUID()).toString("base64"), process.env.NODE_ENV === "development");
+  // Next.js reads the code from the request's header and puts it on its own scripts.
+  const proceed = () => {
+    const headers = new Headers(request.headers);
+    headers.set("Content-Security-Policy", policy);
+    const next = NextResponse.next({ request: { headers } });
+    // A resume file has a stricter policy of its own, and one set here would win.
+    if (!path.startsWith("/app/resumes/file/")) next.headers.set("Content-Security-Policy", policy);
+    return next;
+  };
+  let response = proceed();
+  const authPage = path === "/login" || path === "/signup";
+  if (!authPage && !SIGNED_IN.test(path)) return response;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response;
@@ -18,7 +41,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        response = proceed();
         for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
       },
     },
@@ -32,8 +55,6 @@ export async function proxy(request: NextRequest) {
   };
 
   const { data } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  const authPage = path === "/login" || path === "/signup";
   if (!data.user && !authPage) {
     const next = safeNext(path);
     return redirectTo(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
@@ -45,5 +66,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/workspaces", "/onboarding", "/w/:path*", "/invite/:path*", "/login", "/signup"],
+  // Everything but files that never change.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

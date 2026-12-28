@@ -18,6 +18,7 @@ export function ActionForm({
   children,
   className,
   resetOnSuccess = true,
+  resetOnError = false,
   successMessage,
   requireChanges = false,
 }: {
@@ -25,6 +26,8 @@ export function ActionForm({
   children: ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
+  /** For a field that saves at once: show the saved value again when saving failed. */
+  resetOnError?: boolean;
   successMessage?: string;
   /** Keep the save button off until something has been edited. */
   requireChanges?: boolean;
@@ -39,8 +42,8 @@ export function ActionForm({
   }
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (state.ok && resetOnSuccess) ref.current?.reset();
-  }, [state, resetOnSuccess]);
+    if ((state.ok && resetOnSuccess) || (state.error && resetOnError)) ref.current?.reset();
+  }, [state, resetOnSuccess, resetOnError]);
 
   // Messages from the last submit are stale once another is running or the user edits.
   const stale = pending || edited === state;
@@ -152,7 +155,7 @@ export function ConfirmButton({
   pendingText = "Deleting…",
   ariaLabel,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: Action;
   fields: Record<string, string>;
   label: string;
   confirmText: string;
@@ -168,7 +171,7 @@ export function ConfirmButton({
     );
   }
   return (
-    <form action={action} className="flex flex-wrap items-center justify-end gap-2">
+    <ActionForm action={action} className="flex flex-wrap items-center justify-end gap-2">
       {Object.entries(fields).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -181,6 +184,6 @@ export function ConfirmButton({
       <button type="button" onClick={() => setAsking(false)} className={buttonClass.ghost}>
         Cancel
       </button>
-    </form>
+    </ActionForm>
   );
 }
