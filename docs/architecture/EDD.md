@@ -100,7 +100,8 @@ A fresh database is not the live one. When live has something the migrations do 
 
 1. Allow `https://<your-domain>/auth/confirm**` and `https://<your-domain>/reset-password` as redirect addresses in Supabase, or
    invited people lose their invitation when they confirm their email and reset links lead to the home page.
-2. Merge to `main` through a pull request with green CI. Vercel builds a preview for each pull request and deploys `main`.
+2. Merge into `dev`, then `test`, then `main`, each through a pull request with green CI. Vercel builds previews and deploys `main`. The last
+   merge must be a merge commit from `test`, or Vercel skips the build.
 3. Apply database changes **before** the code that needs them, with the owner's approval. Take a backup first.
 4. SQL run by hand, including `supabase/release/apply.sql`, does not update Supabase's migration history. Afterwards, compare the
    live schema with the files, then mark exactly those versions with
