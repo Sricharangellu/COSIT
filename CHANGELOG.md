@@ -12,24 +12,36 @@ rename the heading to the date.
 - Finance: rates, hours, invoices, payments, commissions, expenses and splits (#13)
 - Warning before saving a contact with the same name and email (#8)
 - Password reset by email. The link works in any browser
+- Export all personal contacts to a CSV file that can be imported again
 - A support address on the privacy page, the terms and the landing page
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
+- Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
+  dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
+- Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your
+  confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
+- Behind the same setting: resumes with versions that never change, exact downloads, a comparison of two versions, and the version used for each
+  application. The privacy page says what is stored
+- Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
+  person recorded, with the resume files, as one ZIP
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 
 **Fixed**
 - Dates follow the user's time zone, and the stage list updates at once (#8)
+- Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
 - Plan and Gmail wording matches what the app does (#8)
 - "Save anyway" works when another contact has the same email (#17)
 - Enter on a dropdown no longer saves workspace forms (#19)
+- Withdrawing a submission that was never sent no longer marks it as submitted
 
 **Security**
 - Claude Code connects to the live Supabase project read-only
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
+- After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026
 

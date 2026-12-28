@@ -2,10 +2,14 @@ import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
 import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { scoreJob } from "@/lib/job-score";
+import { JOB_STAGES, JOB_STAGE_LABEL, type JobEvent } from "@/lib/job-search";
 import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUS_LABEL,
@@ -21,11 +25,16 @@ import {
   createSubmission,
   deleteJob,
   deleteSubmission,
+  setJobStage,
   setSubmissionStatus,
   updateJob,
   updateSubmission,
 } from "../../actions";
 import { JobFields, SubmissionFields } from "../../_components/fields";
+import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
+import { all, loadMe, must } from "../../_components/search-data";
+import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
+import { JobHistory } from "../../_components/job-history";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -64,6 +73,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const companies = (companiesRes.data ?? []) as Company[];
   const contacts = (contactsRes.data ?? []) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
+  const sent = submissions.some((s) => s.submitted_at);
+  const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
   const usedVendors = new Set(submissions.map((s) => s.vendor_id ?? "direct"));
 
   return (
@@ -82,7 +93,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             )}
             {job.location ? <span>· {job.location}</span> : null}
             {job.work_mode ? <span>· {WORK_MODE_LABEL[job.work_mode]}</span> : null}
-            <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span>
+            {job.employment_type ? <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span> : null}
+            {search ? <SearchFacts job={job} /> : null}
             {job.duration ? <span>· {job.duration}</span> : null}
             {job.status !== "open" ? <Badge>{JOB_STATUS_LABEL[job.status]}</Badge> : null}
             {job.source_url ? (
@@ -90,10 +102,52 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 Posting
               </a>
             ) : null}
+            {search
+              ? job.more_links.map((l, i) => (
+                  <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
+                    Link {i + 2}
+                  </a>
+                ))
+              : null}
           </span>
         }
-        action={<ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />}
+        action={
+          // The database refuses this too. What was sent stays on record.
+          sent ? null : (
+            <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
+          )
+        }
       />
+
+      {search && !sent ? (
+        <ActionForm action={setJobStage} resetOnSuccess={false} className="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="id" value={id} />
+          <label htmlFor="job-stage" className="text-sm font-medium text-slate-700">Stage</label>
+          <div className="w-40">
+          <AutoSubmitSelect key={job.stage} id="job-stage" name="stage" defaultValue={job.stage} className="py-1.5">
+            {JOB_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {JOB_STAGE_LABEL[s]}
+              </option>
+            ))}
+          </AutoSubmitSelect>
+          </div>
+          <span className="text-sm text-slate-500">Once you apply, the submission&apos;s status takes over.</span>
+        </ActionForm>
+      ) : null}
+
+      {search && !sent && search.similar.length > 0 ? (
+        <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p className="font-semibold">You may have this job twice</p>
+          <ul className="mt-1 space-y-1">
+            {search.similar.map((s) => (
+              <li key={s.id}>
+                <Link href={`/app/jobs/${s.id}`} className="underline">{s.title}</Link>: {s.reason.toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {duplicates.length > 0 ? (
         <div role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
@@ -106,6 +160,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </p>
         </div>
       ) : null}
+
+      {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}
+      {search ? <RequirementsCard job={job} /> : null}
+      {search && !sent ? <ResumeCard jobId={id} suggestion={search.suggestion} any={search.resumes.length > 0} asks={job.skills.length + job.preferred_skills.length > 0} /> : null}
 
       <Card>
         <CardTitle>Submissions ({submissions.length})</CardTitle>
@@ -141,6 +199,14 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
                       {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
                     </p>
+                    {search ? <Receipt s={s} /> : null}
+                    {s.resume_version_id && search ? (
+                      <p className="mt-1 text-sm text-slate-600">
+                        Resume: {search.resumes.find((r) => r.id === s.resume_version_id)?.label ?? "a version that is gone"}{" "}
+                        {search.withFile.has(s.resume_version_id) ? <a href={`/app/resumes/file/${s.resume_version_id}`} download className="text-indigo-600 hover:underline">Download</a> : null}
+                      </p>
+                    ) : null}
+                    {s.tailoring_notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">Tailored: {s.tailoring_notes}</p> : null}
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
                   </div>
@@ -165,10 +231,14 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   <div className="mt-3 space-y-3">
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
-                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} />
+                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
                       <SubmitButton>Save submission</SubmitButton>
                     </ActionForm>
-                    <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission?" />
+                    {s.submitted_at ? (
+                      <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it.</p>
+                    ) : (
+                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission?" />
+                    )}
                   </div>
                 </details>
               </li>
@@ -181,7 +251,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
-              <SubmissionFields jobId={id} companies={companies} contacts={contacts} />
+              <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
@@ -202,6 +272,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </Card>
       </div>
 
+      {search ? <JobHistory events={search.events} versions={search.resumes} vendors={new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"]))} timeZone={timeZone} /> : null}
+
       {job.description ? (
         <Card>
           <CardTitle>Description</CardTitle>
@@ -212,10 +284,70 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <Details summary="Edit job details">
         <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
-          <JobFields value={job} companies={companies} />
+          <JobFields value={job} companies={companies} search={search !== null} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
       </Details>
     </div>
+  );
+}
+
+async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
+  const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
+    loadMe(supabase),
+    supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
+    loadVersionOptions(supabase),
+    suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
+    supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
+  ]);
+  const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
+  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+}
+
+/** Where an application went, and whether it was received. */
+function Receipt({ s }: { s: Submission }) {
+  const confirmed = s.submitted_at && s.confirmed_on ? `Confirmed ${formatDate(s.confirmed_on, false, "UTC")}` : s.status === "submitted" ? "No confirmation yet" : null;
+  const facts = [s.portal ? `Applied at ${s.portal}` : null, confirmed, s.confirmation_ref ? `Number ${s.confirmation_ref}` : null].filter(Boolean);
+  return facts.length ? <p className="mt-1 text-sm wrap-anywhere text-slate-600">{facts.join(" · ")}</p> : null;
+}
+
+function SearchFacts({ job }: { job: Job }) {
+  const range = [...new Set([job.salary_min, job.salary_max].filter((v) => v !== null))].map((v) => formatRate(v, job.salary_unit)).join(" to ");
+  return (
+    <>
+      {range || job.pay_note ? <span className="wrap-anywhere">· {range || job.pay_note}</span> : null}
+      {job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
+      {job.source ? <span>· {job.source}</span> : null}
+    </>
+  );
+}
+
+/** Which resume to use. A suggestion with its reason; the person decides. */
+function ResumeCard({ jobId, suggestion, any, asks }: { jobId: string; suggestion: Suggestion | null; any: boolean; asks: boolean }) {
+  return (
+    <Card>
+      <CardTitle>Resume</CardTitle>
+      <div className="space-y-2 text-sm text-slate-700">
+        {suggestion ? (
+          <>
+            <p>
+              Suggested: <Link href={`/app/resumes/${suggestion.resumeId}`} className="font-medium text-indigo-600 hover:underline">{suggestion.label}</Link>
+            </p>
+            <p>
+              It names {suggestion.named.join(", ")}.{suggestion.missing.length ? ` It does not name ${suggestion.missing.join(", ")}. Add only what is true.` : ""}
+            </p>
+          </>
+        ) : (
+          <p>
+            {!any ? "You have no resume here yet." : asks ? "None of your resume texts names the skills this job asks for." : "This job lists no skills, so no resume can be suggested."}
+          </p>
+        )}
+        <p>
+          <Link href={any ? `/app/resumes?job=${jobId}` : "/app/resumes"} className="text-indigo-600 hover:underline">{any ? "Make a resume for this job" : "Add your resume"}</Link>
+        </p>
+      </div>
+    </Card>
   );
 }

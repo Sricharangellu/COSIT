@@ -58,6 +58,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | `src/app/w/[id]/_finance/actions.ts` | Rates, hours, invoices, payments, splits | `finance.write` |
 
 Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/auth/google/callback`, which saves the Gmail connection.
+`/app/contacts/export` downloads the personal contacts as CSV.
 
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.

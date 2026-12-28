@@ -83,12 +83,40 @@ export function ActionForm({
               </button>
             </div>
           ) : null}
+          {state.similar ? (
+            <div className="mt-2 space-y-3 text-slate-700">
+              <ul className="space-y-2">
+                {state.similar.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center gap-3">
+                    <Link href={`/app/jobs/${s.id}`} className="text-indigo-600 underline">
+                      {s.label}
+                    </Link>
+                    {s.canAddLink ? (
+                      <button type="submit" name="$addLinkTo" value={s.id} className={buttonClass.secondary}>
+                        Same job: add the link to it
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              <button type="submit" name="$allowDuplicate" value="1" className={buttonClass.secondary}>
+                Save as a new job
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (
-        <p role="status" className="mt-3 text-sm text-green-700">
-          {state.message ?? successMessage}
-        </p>
+        <div role="status" className="mt-3 text-sm">
+          <p className="text-green-700">{state.message ?? successMessage}</p>
+          {state.skipped?.length ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
+              {state.skipped.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
     </form>
   );
