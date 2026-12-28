@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { taskState } from "@/lib/domain";
+import { maybe, must } from "@/lib/query";
 import { DEFAULT_WEIGHTS, bandOf, scoreJob, type Me, type Posting } from "@/lib/job-score";
 import { addDays, dayStart, followUpDay, openJobs, type ApplicationLike, type JobEvent, type JobLike, type ProfileFact, type SearchPreferences, type WorkItem } from "@/lib/job-search";
 import { dayKey } from "@/lib/timezone";
@@ -11,15 +12,9 @@ type Named = { name: string } | null;
 export type SearchJob = JobLike & Posting & { title: string; created_at: string; end_client: Named };
 export type SearchApplication = ApplicationLike & { follow_up_on: string | null; next_step: string | null; confirmed_on: string | null; vendor: Named };
 
-/** A missing number must not look like a zero. */
-export function must<T>(result: { data: unknown; error: { message: string } | null }): T {
-  if (result.error) throw new Error(`Could not load your job search: ${result.error.message}`);
-  return result.data as T;
-}
-
 const PAGE = 1000;
 /** Supabase returns at most 1000 rows at a time, and a count from a part would be wrong. The query needs a fixed order. */
-export async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+export async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
     const page = must<T[]>(await query(rows.length, rows.length + PAGE - 1));
@@ -32,7 +27,7 @@ const NO_PREFERENCES: SearchPreferences = {
   roles: [], locations: [], work_modes: [], employment_types: [], min_pay: null, pay_unit: "annual", minutes_per_day: null, follow_up_days: 7, weights: {}, years_experience: null, levels: [],
 };
 export async function loadPreferences(supabase: SupabaseClient): Promise<SearchPreferences> {
-  return must<SearchPreferences | null>(await supabase.from("search_preferences").select("*").maybeSingle()) ?? NO_PREFERENCES;
+  return maybe(await supabase.from("search_preferences").select("*").maybeSingle<SearchPreferences>()) ?? NO_PREFERENCES;
 }
 
 /** What a score may use: preferences and confirmed facts, nothing else. */

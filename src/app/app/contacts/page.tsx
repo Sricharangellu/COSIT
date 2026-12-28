@@ -1,3 +1,4 @@
+import { must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -21,11 +22,11 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     const safe = q.replace(/[%_\\,()"]/g, " ");
     query = query.or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%,title.ilike.%${safe}%`);
   }
-  const [{ data }, companiesRes] = await Promise.all([
+  const [contactsRes, companiesRes] = await Promise.all([
     query,
     supabase.from("companies").select("id, name, kind").order("name"),
   ]);
-  const contacts = (data ?? []) as Row[];
+  const contacts = must(contactsRes) as Row[];
   const timeZone = await getTimeZone();
   const now = new Date();
 
@@ -51,7 +52,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       <Details summary="Add a contact" open={contacts.length === 0 && !q}>
         <ActionForm action={createContact} className="space-y-4">
           <input type="hidden" name="$redirect" value="detail" />
-          <ContactFields companies={(companiesRes.data ?? []) as Company[]} />
+          <ContactFields companies={must(companiesRes) as Company[]} />
           <SubmitButton>Save contact</SubmitButton>
         </ActionForm>
       </Details>

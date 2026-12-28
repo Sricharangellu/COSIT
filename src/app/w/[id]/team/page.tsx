@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cancelInvitation, inviteMember, removeMember, setMemberRole } from "@/app/workspace-actions";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, CardTitle, Field, Input, PageHeader, Select, formatDate } from "@/components/ui";
+import { must } from "@/lib/query";
 import { requireWorkspace } from "@/lib/workspace";
 import { InviteForm } from "./invite-form";
 
@@ -27,11 +28,9 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
       .is("revoked_at", null)
       .order("created_at", { ascending: false }),
   ]);
-  const failed = team.error ?? roleList.error ?? open.error;
-  if (failed) throw new Error(`Could not load the team: ${failed.message}`);
-  const members = team.data as Member[];
-  const roles = roleList.data as Role[];
-  const invitations = open.data as Invitation[];
+  const members = must(team) as Member[];
+  const roles = must(roleList) as Role[];
+  const invitations = must(open) as Invitation[];
 
   // What the database allows: only owners choose admins and owners. This just hides choices it would refuse.
   const owner = workspace.role === "owner";

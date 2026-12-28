@@ -20,7 +20,8 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
   let app, api, browser;
   try {
     sql(["-d", db, "-f", "supabase/tests/stub_auth.sql"]);
-    const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n");
+    const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n")
+      .filter((f) => jobSearch || f < "supabase/migrations/20261227"); // the live database does not have the job search yet
     sql(["-d", db, ...migrations.flatMap((f) => ["-f", f])]);
     api = await startFakeSupabase(54999, db);
     app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], {
@@ -36,11 +37,13 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
     browser = await chromium.launch();
 
     const errors = [];
+    const mayViolate = new Set(); // pages of a test that tries to break the content security policy
     const step = (name) => console.log("ok  ", name);
     const person = async () => {
       const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2 })).newPage();
       page.setDefaultTimeout(10_000);
       page.on("pageerror", (e) => errors.push(e.message));
+      page.on("console", (m) => /Content.Security.Policy/i.test(m.text()) && !mayViolate.has(page) && errors.push(m.text()));
       return page;
     };
     const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
@@ -66,7 +69,7 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
       return page.getByLabel("Invitation link").inputValue();
     };
 
-    await test({ api, base, create, invite, person, shot, signUp, step });
+    await test({ api, base, mayViolate, create, invite, person, shot, signUp, step });
     assert.deepEqual(errors, [], "no page errors");
     console.log(`\n${name} passed.`);
   } finally {

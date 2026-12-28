@@ -58,6 +58,7 @@ await runInBrowser(
     const headers = (await ann.request.get(base + file1)).headers();
     assert.match(headers["content-disposition"], /^attachment; filename="resume\.pdf"; filename\*=UTF-8''R%C3%A9sum%C3%A9%20%27Ann%27%20%281%29\.pdf$/);
     assert.match(headers["cache-control"], /no-store/);
+    assert.equal(headers["content-security-policy"], "sandbox; default-src 'none'", "the file keeps its own stricter policy");
     step("a download is exactly the file that was uploaded");
 
     await ann.getByRole("button", { name: "Compare" }).click();

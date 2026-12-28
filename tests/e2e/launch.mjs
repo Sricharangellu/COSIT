@@ -12,7 +12,7 @@ const expectSoon = async (check) => {
 
 await runInBrowser(
   "Launch test",
-  async ({ api, base, person, shot, signUp, step }) => {
+  async ({ api, base, mayViolate, person, shot, signUp, step }) => {
     // Pages show a placeholder first. Wait for the real content before checking that something is absent.
     const open = async (page, path) => {
       await page.goto(base + path);
@@ -58,18 +58,28 @@ await runInBrowser(
     await ann.getByRole("button", { name: "Delete job" }).waitFor();
     const jobPath = new URL(ann.url()).pathname.replace("/app", "");
     const status = ann.getByLabel("Change status");
+    const submission = async () => (await api.pool.query("select status, next_step, submitted_at from public.submissions")).rows[0];
     await status.selectOption("withdrawn");
     await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
-    const sentOn = async () => (await api.pool.query("select submitted_at from public.submissions")).rows[0].submitted_at;
-    await expectSoon(async () => (await api.pool.query("select status from public.submissions")).rows[0].status === "withdrawn");
-    assert.equal(await sentOn(), null, "withdrawing something never sent does not mark it as sent");
+    await expectSoon(async () => (await submission()).status === "withdrawn");
+    assert.equal((await submission()).submitted_at, null, "withdrawing something never sent does not mark it as sent");
     await status.selectOption("submitted");
     await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
-    assert.notEqual(await sentOn(), null);
+    assert.notEqual((await submission()).submitted_at, null);
     await ann.getByText("Edit submission").click();
     await ann.getByText("This was sent, so it stays on record.").waitFor();
     assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
     step("a submission that was sent cannot be deleted, nor its job");
+
+    // The edit form is still open while the status changes in the list. Saving it must not bring back the old one.
+    await status.selectOption("interviewing");
+    await expectSoon(async () => (await submission()).status === "interviewing");
+    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
+    await ann.getByLabel("Next step").first().fill("Call on Monday");
+    await ann.getByRole("button", { name: "Save submission" }).click();
+    await expectSoon(async () => (await submission()).next_step === "Call on Monday");
+    assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
+    step("saving an open form keeps a status that was changed outside it");
 
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");
@@ -78,7 +88,7 @@ await runInBrowser(
       assert.equal(await ann.locator('a[href^="/w"], a[href="/onboarding"]').count(), 0, `no company links on /app${path}`);
     }
     const { rows } = await api.pool.query("select id from public.workspaces where type = 'personal'");
-    const hidden = ["/workspaces", "/onboarding", `/w/${rows[0].id}`, `/w/${rows[0].id}/finance`, `/invite/${"a".repeat(64)}`];
+    const hidden = ["/workspaces", "/onboarding", "/%6Fnboarding", `/w/${rows[0].id}`, `/w/${rows[0].id}/finance`, `/invite/${"a".repeat(64)}`];
     for (const path of hidden) {
       await ann.goto(base + path);
       assert.equal(ann.url(), `${base}/app`, path);
@@ -97,6 +107,25 @@ await runInBrowser(
     assert.equal(await ann.getByText(/resume/i).count(), 1, "only the sentence about deleting");
     assert.equal(await ann.getByText(/You can download/).count(), 0);
     step("the job search pages that are not released yet stay hidden");
+    // Hostile text that got into the HTML of a page must not run, and every page has a code of its own.
+    const intruder = await person();
+    mayViolate.add(intruder);
+    const hostile = '<script>window.hacked = 1</script><script src="data:text/javascript,window.hacked=1"></script><img src="data:," onerror="window.hacked = 1"><a id="bad" href="javascript:void(window.hacked = 1)">x</a>';
+    await intruder.route((url) => url.origin === base, async (route) => {
+      if (route.request().resourceType() !== "document") return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("</body>", `${hostile}</body>`) });
+    });
+    const codes = new Set();
+    for (const path of ["/", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/reset-password", "/does-not-exist"]) {
+      const code = /'nonce-([^']+)'/.exec((await intruder.goto(base + path)).headers()["content-security-policy"])[1];
+      assert(!codes.has(code), `${path} has its own code`);
+      codes.add(code);
+      await intruder.evaluate(() => document.getElementById("bad").click());
+      await intruder.waitForTimeout(100);
+      assert.equal(await intruder.evaluate(() => window.hacked ?? null), null, `nothing injected runs on ${path}`);
+    }
+    step("injected code does not run on any public page");
 
     const bob = await person();
     await bob.goto(`${base}/signup`);

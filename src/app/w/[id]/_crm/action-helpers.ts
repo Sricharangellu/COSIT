@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import type { CompanyKind } from "@/lib/domain";
 import { getTimeZone } from "@/lib/request-timezone";
 import { localToIso } from "@/lib/timezone";
@@ -20,8 +21,7 @@ export function failure(error: { code?: string; message: string }): FormState {
   if (error.code === "23505") return { error: "That already exists in this workspace." };
   if (error.code === "23503") return { error: "Something linked here no longer exists. Refresh the page and try again." };
   if (error.code === "42501") return NO_ACCESS;
-  console.error("database error", error.code, error.message);
-  return { error: "Something went wrong and nothing was saved. Please try again." };
+  return { error: `Something went wrong and nothing was saved. Please try again. Reference: ${logError("workspace records", error)}` };
 }
 
 export async function open(formData: FormData, permission = "crm.write") {

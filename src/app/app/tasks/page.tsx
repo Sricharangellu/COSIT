@@ -1,3 +1,4 @@
+import { must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import type { Metadata } from "next";
 import { Card, CardTitle, PageHeader } from "@/components/ui";
@@ -18,7 +19,7 @@ export default async function TasksPage() {
     supabase.from("contacts").select("id, full_name").order("full_name"),
     supabase.from("companies").select("id, name, kind").order("name"),
   ]);
-  const open = (openRes.data ?? []) as Task[];
+  const open = must(openRes) as Task[];
   const now = new Date();
   const overdue = open.filter((t) => taskState(t, now, timeZone) === "overdue");
   const today = open.filter((t) => taskState(t, now, timeZone) === "today");
@@ -29,7 +30,7 @@ export default async function TasksPage() {
       <PageHeader title="Tasks" description="Follow-ups and reminders across your search." />
       <Card>
         <TaskForm
-          choices={{ jobs: jobsRes.data ?? [], contacts: contactsRes.data ?? [], companies: (companiesRes.data ?? []) as Company[] }}
+          choices={{ jobs: must(jobsRes), contacts: must(contactsRes), companies: must(companiesRes) as Company[] }}
         />
       </Card>
       {overdue.length > 0 ? (
@@ -48,7 +49,7 @@ export default async function TasksPage() {
       </Card>
       <Card>
         <CardTitle>Recently completed</CardTitle>
-        <TaskList tasks={(doneRes.data ?? []) as Task[]} now={now} empty="Nothing completed yet." />
+        <TaskList tasks={must(doneRes) as Task[]} now={now} empty="Nothing completed yet." />
       </Card>
     </div>
   );

@@ -111,7 +111,7 @@ describe("asking for a link", () => {
     expect(await request("nobody@x.test")).toEqual(known);
     recoverStatus = 429;
     expect(await request()).toEqual(known);
-    expect(log).toHaveBeenCalledWith("password reset request failed", "over_email_send_rate_limit");
+    expect(JSON.parse(String(log.mock.calls[0]))).toMatchObject({ place: "password reset request", code: "over_email_send_rate_limit" });
   });
 });
 

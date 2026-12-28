@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 import type { RecoveryTokens } from "@/lib/recovery-link";
 
@@ -25,5 +26,5 @@ export async function setNewPassword(tokens: RecoveryTokens, password: string) {
   const { error } = await auth.updateUser({ password });
   if (error) return error.code ?? "unknown";
   const { error: signOutError } = await auth.signOut({ scope: "global" });
-  if (signOutError) console.error("signing out other sessions failed", signOutError.code);
+  if (signOutError) logError("sign out other sessions", signOutError);
 }

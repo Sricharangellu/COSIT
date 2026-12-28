@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { logError } from "@/lib/log";
 import { MAX_RESUME_BYTES } from "@/lib/job-search";
 import { parseForm, resumeDetailsSchema, resumeSchema, resumeVersionSchema, type FormState } from "@/lib/validation";
 
@@ -20,8 +21,7 @@ async function open() {
 function failure(error: { code?: string; message: string }): FormState {
   if (error.code === "P0001") return { error: error.message }; // written for the person, in the migration
   if (error.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
-  console.error("database error", { code: error.code, message: error.message }); // never the file or its text
-  return { error: "Something went wrong saving that. Please try again." };
+  return { error: `Something went wrong saving that. Please try again. Reference: ${logError("resumes", error)}` };
 }
 function saved(message: string): FormState {
   revalidatePath("/app", "layout");

@@ -1,3 +1,4 @@
+import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,7 @@ import {
 } from "../../actions";
 import { JobFields, SubmissionFields } from "../../_components/fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
-import { all, loadMe, must } from "../../_components/search-data";
+import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
 import { JobHistory } from "../../_components/job-history";
 import { ActivityLog } from "../../_components/activity-log";
@@ -50,11 +51,11 @@ type SubRow = Submission & {
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data: job } = await supabase
+  const job = maybe(await supabase
     .from("jobs")
     .select("*, end_client:companies(id, name)")
     .eq("id", id)
-    .maybeSingle<JobRow>();
+    .maybeSingle<JobRow>());
   if (!job) notFound();
 
   const timeZone = await getTimeZone();
@@ -69,9 +70,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
   ]);
-  const submissions = (subsRes.data ?? []) as SubRow[];
-  const companies = (companiesRes.data ?? []) as Company[];
-  const contacts = (contactsRes.data ?? []) as Contact[];
+  const submissions = must(subsRes) as SubRow[];
+  const companies = must(companiesRes) as Company[];
+  const contacts = must(contactsRes) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
   const sent = submissions.some((s) => s.submitted_at);
   const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
@@ -112,7 +113,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </span>
         }
         action={
-          // The database refuses this too. What was sent stays on record.
+          // What was sent stays on record. The database refuses it too, once 20261227000000_job_search.sql ran.
           sent ? null : (
             <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
           )
@@ -120,7 +121,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       />
 
       {search && !sent ? (
-        <ActionForm action={setJobStage} resetOnSuccess={false} className="flex flex-wrap items-center gap-3">
+        <ActionForm action={setJobStage} resetOnSuccess={false} resetOnError className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={id} />
           <label htmlFor="job-stage" className="text-sm font-medium text-slate-700">Stage</label>
           <div className="w-40">
@@ -212,7 +213,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={s.status} />
-                    <form action={setSubmissionStatus}>
+                    <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError>
                       <input type="hidden" name="id" value={s.id} />
                       <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
                       <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
@@ -223,7 +224,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                         ))}
                       </AutoSubmitSelect>
                       <noscript><button type="submit">Update</button></noscript>
-                    </form>
+                    </ActionForm>
                   </div>
                 </div>
                 <details className="mt-3">
@@ -262,10 +263,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={(actsRes.data ?? []) as Activity[]} links={{ job_id: id }} />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ job_id: id }} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
-          <TaskList tasks={(tasksRes.data ?? []) as Task[]} now={new Date()} />
+          <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <TaskForm links={{ job_id: id }} compact />
           </div>
@@ -295,7 +296,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
   const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
     loadMe(supabase),
-    supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle<SavedScore>(),
     supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
     loadVersionOptions(supabase),
     suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
@@ -303,7 +304,7 @@ async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
     all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
   ]);
   const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
-  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: must<SavedScore | null>(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: maybe(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
 }
 
 /** Where an application went, and whether it was received. */
