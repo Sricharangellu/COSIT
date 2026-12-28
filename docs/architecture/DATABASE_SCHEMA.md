@@ -1,7 +1,7 @@
 # COSIT database
 
 A map of the tables after all migrations on the release branch. The SQL in `supabase/migrations/` is the source of truth; look
-there for columns and rules. The live database may be behind: see [PROJECT_STATUS.md](PROJECT_STATUS.md).
+there for columns and rules. The live database may be behind: see [PROJECT_STATUS.md](../product/PROJECT_STATUS.md).
 
 "Read" and "write" name the permission that row-level security asks for. "Functions" means nobody writes the table directly.
 

@@ -1,15 +1,15 @@
 # COSIT engineering design
 
 How COSIT is built. It covers architecture, server interface, security, testing and deployment in one file. Tables are in
-[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), reasons in [DECISIONS.md](DECISIONS.md), and the AI design, not built, in
-[architecture/ai-architecture.md](architecture/ai-architecture.md). The README explains setup and the rules of each area.
+[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), reasons in [DECISIONS.md](../decisions/DECISIONS.md), and the AI design, not built, in
+[ai-architecture.md](ai-architecture.md). The README explains setup and the rules of each area.
 
 ## Stack
 
 | Need | Choice |
 | --- | --- |
 | App and server | Next.js 16 App Router, React 19, TypeScript, Server Actions |
-| Styling | Tailwind CSS 4 and our own components, see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
+| Styling | Tailwind CSS 4 and our own components, see [DESIGN_SYSTEM.md](../engineering/DESIGN_SYSTEM.md) |
 | Database and sign-in | Supabase: Postgres with row-level security, and Auth |
 | Validation | Zod |
 | Hosting | Vercel |

@@ -2,7 +2,7 @@
 
 **Status: draft, written from the existing code, README and issues. The owner has not approved it yet.**
 
-What COSIT is for and what it must do. How it is built is in [EDD.md](EDD.md); what is finished is in
+What COSIT is for and what it must do. How it is built is in [EDD.md](../architecture/EDD.md); what is finished is in
 [PROJECT_STATUS.md](PROJECT_STATUS.md). Items marked **Open** need the owner's decision.
 
 ## Vision

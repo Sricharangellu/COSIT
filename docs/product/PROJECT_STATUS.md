@@ -59,7 +59,7 @@ The release goes out without these. #9 stays open as the backlog for them, but n
 - GitHub cannot protect `main` on the current plan for a private repository. Pull requests and green CI are a habit, not a lock.
 - Dates on the workspace settings and team pages use the server's time zone, not the user's.
 - Nothing checks that `supabase/release/*.sql` still matches the migrations.
-- See also the known gaps in [EDD.md](EDD.md#known-gaps).
+- See also the known gaps in [EDD.md](../architecture/EDD.md#known-gaps).
 
 ## Definition of done
 

@@ -13,4 +13,4 @@ Investigate: $ARGUMENTS
    with rewriting: cost, risk, what depends on it, and how to go back.
 6. **Run** the new test and the full checks.
 7. **Report** the cause, the fix, what else could be affected, and what would have caught it earlier. Add a line to
-   `docs/CHANGELOG.md` if users would notice.
+   `CHANGELOG.md` if users would notice.

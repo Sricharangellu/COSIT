@@ -6,7 +6,7 @@ COSIT is a personal employment CRM for job seekers, starting with US IT consulta
 through staffing vendors. It tracks vendors, recruiters, end clients, jobs and the submissions that
 connect them, so you never lose track of who submitted you where.
 
-Requirements, design, status and decisions are in [`docs/`](docs/PROJECT_STATUS.md).
+Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT_STATUS.md).
 
 ## What's in the MVP
 
