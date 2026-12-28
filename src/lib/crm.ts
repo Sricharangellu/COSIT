@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseCsv } from "@/lib/csv";
+import { parseCsv, toCsv } from "@/lib/csv";
 import { ACTIVITY_KINDS, COMPANY_KINDS } from "@/lib/domain";
 import { dayKey } from "@/lib/timezone";
 
@@ -194,4 +194,19 @@ export function readContactsCsv(csv: string): { error: string } | { rows: Import
     rows.push({ line, name, contact: parsed.data });
   });
   return { rows, skipped, ignored: header.filter((h, i) => h.trim() && !fields[i]) };
+}
+
+// ---- export -------------------------------------------------------------------------------------------------------
+export type ExportContact = Record<"full_name" | "title" | "email" | "phone" | "linkedin_url" | "contact_type" | "source" | "notes", string | null> & {
+  tags: string[];
+  company: { name: string } | null;
+};
+
+/** Contacts as a CSV that readContactsCsv can read back. Starts with a UTF-8 mark, so that Excel shows accents correctly. */
+export function contactsToCsv(contacts: ExportContact[]): string {
+  const header = ["Name", "Company", "Title", "Email", "Phone", "LinkedIn", "Type", "Source", "Tags", "Notes"];
+  const rows = contacts.map((c) => [
+    c.full_name, c.company?.name ?? null, c.title, c.email, c.phone, c.linkedin_url, c.contact_type, c.source, c.tags.join(", "), c.notes,
+  ]);
+  return `\uFEFF${toCsv([header, ...rows])}`;
 }

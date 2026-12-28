@@ -50,7 +50,7 @@ The release goes out without these. #9 stays open as the backlog for them, but n
 | --- | --- |
 | Bulk complete and delete for tasks, bulk delete for contacts | No |
 | Drag and drop on the pipeline | No. The dropdown moves a submission |
-| Contact export to CSV | No. **First feature after the release** (#22). The export of everything comes with M13 |
+| Contact export to CSV | Yes. Merged to `dev` (#22), post-launch. The export of everything comes with M13 |
 | Contact import on the personal pages | No. It exists in the workspace pages, which are hidden at launch |
 | One contact per email | Rejected: the app warns instead |
 

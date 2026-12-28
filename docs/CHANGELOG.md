@@ -12,6 +12,7 @@ rename the heading to the date.
 - Finance: rates, hours, invoices, payments, commissions, expenses and splits (#13)
 - Warning before saving a contact with the same name and email (#8)
 - Password reset by email. The link works in any browser
+- Export all personal contacts to a CSV file that can be imported again
 - A support address on the privacy page, the terms and the landing page
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
 - Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a

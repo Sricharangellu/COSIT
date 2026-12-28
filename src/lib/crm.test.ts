@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactSchema, dueState, parseTags, phoneKey, readContactsCsv, searchTerm } from "./crm";
+import { contactSchema, contactsToCsv, dueState, parseTags, phoneKey, readContactsCsv, searchTerm } from "./crm";
 
 const read = (csv: string) => {
   const r = readContactsCsv(csv);
@@ -52,5 +52,30 @@ describe("import", () => {
     expect(readContactsCsv("Email\na@x.test")).toHaveProperty("error");
     expect(readContactsCsv("Name,Email,E-mail\nA,b,c")).toHaveProperty("error");
     expect(readContactsCsv(`Name\n${"A\n".repeat(501)}`)).toHaveProperty("error");
+  });
+});
+
+describe("export", () => {
+  it("can be imported again without losing anything", () => {
+    const saved = {
+      full_name: "Zoë \"Zo\" Díaz, Jr.",
+      title: "Recruiter",
+      email: "zoe@x.test",
+      phone: "+1 (555) 010-2030",
+      linkedin_url: "https://linkedin.com/in/zoe",
+      contact_type: "recruiter",
+      source: "Referral",
+      tags: [".net", "java"],
+      notes: "Line one\nLine, two",
+    };
+    const r = read(contactsToCsv([{ ...saved, company: { name: "Acme, Inc." } }]));
+    expect(r.skipped).toEqual([]);
+    expect(r.ignored).toEqual([]);
+    expect(r.rows[0]?.contact).toMatchObject({ ...saved, company_name: "Acme, Inc." });
+  });
+  it("leaves missing details empty", () => {
+    const none = { title: null, email: null, phone: null, linkedin_url: null, contact_type: null, source: null, notes: null };
+    const r = read(contactsToCsv([{ ...none, full_name: "Ana", tags: [], company: null }]));
+    expect(r.rows[0]?.contact).toMatchObject({ ...none, full_name: "Ana", tags: [], company_name: null });
   });
 });

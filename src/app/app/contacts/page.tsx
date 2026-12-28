@@ -35,9 +35,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         title={`Contacts (${contacts.length})`}
         description="Recruiters, account managers and hiring managers."
         action={
-          <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
-            Suggested from Gmail
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {contacts.length > 0 ? (
+              <a href="/app/contacts/export" download className={buttonClass.secondary}>
+                Export all (CSV)
+              </a>
+            ) : null}
+            <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
+              Suggested from Gmail
+            </Link>
+          </div>
         }
       />
 
