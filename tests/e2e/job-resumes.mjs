@@ -124,6 +124,7 @@ await runInBrowser(
     }
     await open(ann, "/privacy");
     await ann.getByText("If you upload a resume").waitFor();
+    await ann.getByText("and so do the resumes used for them").waitFor();
     step("it fits a phone, and the privacy page says what is stored");
 
     const bob = await person();

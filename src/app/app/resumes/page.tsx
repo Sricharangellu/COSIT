@@ -33,7 +33,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
   ];
   return (
     <div className="space-y-6">
-      <PageHeader title="Resumes" description="Keep every version, and see which one went with which application. Only you can see them." />
+      <PageHeader title="Resumes" description="Keep every version, and see which one went with which application. Other users cannot see them." />
       {resumes.length === 0 ? <EmptyState title="No resumes yet">Start with your master resume below. Everything else is made from it.</EmptyState> : null}
       {groups.map(({ title, rows }) =>
         rows.length ? (
