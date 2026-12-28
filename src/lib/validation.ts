@@ -9,6 +9,8 @@ import {
   SUBMISSION_STATUSES,
   WORK_MODES,
 } from "@/lib/domain";
+import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
+import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
 
 /** Optional text: trims, turns "" into null, caps length. */
 const optText = (max: number) =>
@@ -62,6 +64,40 @@ const optDateTime = z
     return d.toISOString();
   });
 
+/** HTML date input: a calendar day without a time zone. */
+const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
+
+const wholeNumber = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "Enter a whole number")
+    .transform(Number)
+    .refine((n) => n >= min && n <= max, `Enter a number from ${min} to ${max}`);
+
+/** One entry per line, or separated by commas. Keeps the first spelling of a repeated entry. */
+const textList = (count: number, length: number) =>
+  z
+    .string()
+    .transform((v) => {
+      const all = v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+      return all.filter((x, i) => all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+    })
+    .refine((v) => v.length <= count, `Use up to ${count} entries`)
+    .refine((v) => v.every((x) => x.length <= length), `Each entry must be ${length} characters or fewer`);
+
+/** Ticked boxes, joined with commas by the action. */
+const choices = <T extends string>(allowed: readonly T[]) =>
+  z.string().transform((v) => v.split(",").filter(Boolean)).pipe(z.array(z.enum(allowed)));
+
+const optNumber = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isFinite(v) && v >= min && v <= max), `Enter a number from ${min} to ${max}`)
+    .transform((v) => (v === null ? null : Math.round(v * 10) / 10));
+
 export const companySchema = z.object({
   name: reqText(160, "Name"),
   kind: z.enum(COMPANY_KINDS),
@@ -96,6 +132,80 @@ export const jobSchema = z.object({
   status: z.enum(JOB_STATUSES).default("open"),
 });
 
+/** What the job search adds to a job. Fields the form does not have stay as they are. */
+const jobDetails = {
+  employment_type: z.enum(EMPLOYMENT_TYPES).or(z.literal("").transform(() => null)),
+  source: optText(120).optional(),
+  posted_on: optDay.optional(),
+  salary_min: optMoney.optional(),
+  salary_max: optMoney.optional(),
+  salary_unit: z.enum(RATE_UNITS).optional(),
+  pay_note: optText(300).optional(),
+};
+const payOrder = (v: { salary_min?: number | null; salary_max?: number | null }) => v.salary_min == null || v.salary_max == null || v.salary_min <= v.salary_max;
+const PAY_ORDER = { message: "The lowest pay is above the highest", path: ["salary_min"] };
+
+export const jobDetailsSchema = jobSchema.extend(jobDetails).refine(payOrder, PAY_ORDER);
+/** The add form names the company instead of choosing one. */
+export const newJobSchema = jobSchema.omit({ end_client_id: true }).extend({ ...jobDetails, company_name: optText(160) }).refine(payOrder, PAY_ORDER);
+export const importedJobSchema = jobSchema.omit({ end_client_id: true }).extend({
+  ...jobDetails,
+  company_name: reqText(160, "Company"),
+  more_links: z.array(z.string().max(500).regex(/^https?:\/\//i, "Enter a full link starting with https://")),
+  min_years: optNumber(0, 60).optional(),
+});
+export type ImportedJob = z.output<typeof importedJobSchema>;
+
+export const requirementsSchema = z.object({
+  skills: textList(MAX_SKILLS, 60),
+  preferred_skills: textList(MAX_SKILLS, 60),
+  min_years: optNumber(0, 60),
+});
+
+const weight = z.string().trim().regex(/^\d{1,3}$/, "Enter whole numbers").transform(Number);
+export const lookingForSchema = z
+  .object({
+    roles: textList(20, 120),
+    levels: choices(LEVELS),
+    years_experience: optNumber(0, 60),
+    work_modes: choices(WORK_MODES),
+    min_pay: optMoney,
+    pay_unit: z.enum(RATE_UNITS),
+    ...(Object.fromEntries(PARTS.map((p) => [`weight_${p}`, weight])) as Record<`weight_${Part}`, typeof weight>),
+  })
+  .refine((v) => PARTS.reduce((sum, p) => sum + v[`weight_${p}`], 0) === 100, { message: "The six numbers must add up to 100", path: ["weight_role"] })
+  .transform((v) => ({
+    roles: v.roles,
+    levels: v.levels,
+    years_experience: v.years_experience,
+    work_modes: v.work_modes,
+    min_pay: v.min_pay,
+    pay_unit: v.pay_unit,
+    // Only what the person changed, so a better default can reach everyone else.
+    weights: PARTS.every((p) => v[`weight_${p}`] === DEFAULT_WEIGHTS[p]) ? {} : Object.fromEntries(PARTS.map((p) => [p, v[`weight_${p}`]])),
+  }));
+
+export const skillsSchema = z.object({ skills: textList(100, 60).refine((v) => v.length > 0, "Enter at least one skill") });
+export const factSchema = z.object({
+  kind: z.enum(FACT_KINDS).exclude(["skill"]),
+  title: reqText(200, "Title"),
+  details: optText(5000),
+  skills: textList(MAX_SKILLS, 60),
+  evidence: optText(1000),
+});
+
+const resumeName = reqText(120, "Name");
+export const resumeSchema = z
+  .object({ name: resumeName, kind: z.enum(RESUME_KINDS), target_role: optText(120), job_id: optUuid, reason: optText(500) })
+  .refine((v) => v.kind !== "job" || (v.reason ?? "").length >= 3, { message: "Say why this job needs its own resume", path: ["reason"] })
+  .transform((v) => ({ ...v, job_id: v.kind === "job" ? v.job_id : null }));
+export const resumeDetailsSchema = z.object({ name: resumeName, target_role: optText(120), reason: optText(500) });
+export const resumeVersionSchema = z.object({
+  change_note: reqText(2000, "What changed").refine((v) => v.length >= 3, "Say what changed"),
+  based_on: optUuid,
+  content: optText(100_000),
+});
+
 export const submissionSchema = z.object({
   job_id: z.uuid("Pick a job"),
   vendor_id: optUuid,
@@ -105,12 +215,27 @@ export const submissionSchema = z.object({
   rate_unit: z.enum(RATE_UNITS).default("hourly"),
   rtr: z.enum(RTR_STATUSES).default("not_requested"),
   next_step: optText(300),
+  // Left alone when the form does not have them.
+  follow_up_on: optDay.optional(),
+  resume_version_id: optUuid.optional(),
+  tailoring_notes: optText(2000).optional(),
+  sent_on: optDay.optional(),
+  portal: optText(300).optional(),
+  confirmed_on: optDay.optional(),
+  confirmation_ref: optText(200).optional(),
   notes: optText(5000),
 });
 
 export const submissionStatusSchema = z.object({
   id: z.uuid(),
   status: z.enum(SUBMISSION_STATUSES),
+});
+
+export const jobStageSchema = z.object({ id: z.uuid(), stage: z.enum(JOB_STAGES) });
+
+export const preferencesSchema = z.object({
+  minutes_per_day: z.literal("").transform(() => null).or(wholeNumber(5, 960)),
+  follow_up_days: wholeNumber(1, 90),
 });
 
 export const taskSchema = z.object({
@@ -153,7 +278,33 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password").max(72),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
+export const forgotPasswordSchema = signInSchema.pick({ email: true });
+
+export const resetPasswordSchema = z
+  .object({
+    password: signUpSchema.shape.password,
+    confirm_password: z.string(),
+    access_token: z.string().min(1).max(8192),
+    refresh_token: z.string().min(1).max(1024),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
+
+const workspaceName = reqText(120, "Name");
+
+export const workspaceSchema = z.object({
+  type: z.enum(["personal", "organization"], "Choose who the workspace is for"),
+  name: workspaceName,
+});
+export const renameSchema = z.object({ name: workspaceName });
+export const inviteSchema = z.object({
+  email: z.string().trim().pipe(z.email("Enter a valid email address").max(254)),
+  role: z.string().min(1, "Choose a role"),
+});
+
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; duplicateId?: string; linkExpired?: boolean; link?: string; similar?: { id: string; label: string; canAddLink?: boolean }[]; skipped?: string[] };
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

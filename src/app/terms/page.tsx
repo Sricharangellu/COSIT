@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { SupportLink } from "@/components/support-link";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Terms of Service" };
 
@@ -14,6 +16,7 @@ export default function TermsPage() {
         <p>You are responsible for the information you store, including information about other people such as recruiters, and for having the right to store it.</p>
         <p>Do not use COSIT to send spam, to break the law, or to try to access other users&apos; data.</p>
         <p>We may suspend accounts that break these terms. You may stop using COSIT at any time.</p>
+        {env.supportEmail() ? <p>Questions? Write to <SupportLink />.</p> : null}
       </div>
     </main>
   );

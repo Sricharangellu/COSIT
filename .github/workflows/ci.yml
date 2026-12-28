@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, test, dev]
   pull_request:
 
 jobs:
@@ -41,3 +41,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Migrations and row-level security tests
         run: bash scripts/test-db.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:test
+      - name: Browser test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v14.12/postgrest-v14.12-linux-static-x86-64.tar.xz | tar -xJ -C "$RUNNER_TEMP"
+          POSTGREST="$RUNNER_TEMP/postgrest" npm run test:e2e

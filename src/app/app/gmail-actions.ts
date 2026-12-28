@@ -157,7 +157,13 @@ export async function loadSuggestions(): Promise<SuggestionsResult> {
   if (!conn) return { ok: false, notConnected: true, error: "Connect Gmail on your Profile page to see suggestions." };
   try {
     const { contactSuggestions } = await import("@/lib/gmail-sync");
-    return { ok: true, suggestions: await contactSuggestions(supabase, conn) };
+    const suggestions = await contactSuggestions(supabase, conn);
+    const { error } = await supabase
+      .from("gmail_connections")
+      .update({ last_scanned_at: new Date().toISOString() })
+      .eq("user_id", user.id);
+    if (error) console.error("gmail scan time not saved", error.message);
+    return { ok: true, suggestions };
   } catch (e) {
     const f = failure(e);
     return { ok: false, error: f.error ?? "Gmail didn't respond." };

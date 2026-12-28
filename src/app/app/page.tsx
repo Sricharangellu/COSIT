@@ -1,10 +1,14 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
 import { findDuplicateSubmissions, formatPercent, needsFollowUp, pipelineStats, PIPELINE_COLUMNS, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import type { Contact, SubmissionWithRefs, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
+import { loadSearch } from "./_components/search-data";
+import { SearchOverview } from "./_components/search-overview";
 import { StatusBadge } from "./_components/status";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -14,6 +18,7 @@ export default async function Dashboard() {
   const now = new Date();
   const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
+  const timeZone = await getTimeZone();
   const [subsRes, tasksRes, contactsRes, profileRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -42,7 +47,9 @@ export default async function Dashboard() {
 
   const firstName = profileRes.data?.full_name?.split(" ")[0];
 
-  if (submissions.length === 0 && contacts.length === 0) {
+  const search = jobSearchEnabled() ? await loadSearch(supabase) : null;
+
+  if (submissions.length === 0 && contacts.length === 0 && !search?.jobs.length) {
     return <Onboarding name={firstName} />;
   }
 
@@ -75,19 +82,23 @@ export default async function Dashboard() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Active submissions" value={String(stats.active)} />
-        <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
-        <Stat label="Submission → interview" value={formatPercent(stats.interviewRate)} />
-        <Stat label="Interview → offer" value={formatPercent(stats.offerRate)} />
-      </div>
+      {search ? (
+        <SearchOverview supabase={supabase} search={search} now={now} timeZone={timeZone} />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Active submissions" value={String(stats.active)} />
+          <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
+          <Stat label="Submission → interview" value={formatPercent(stats.interviewRate)} />
+          <Stat label="Interview → offer" value={formatPercent(stats.offerRate)} />
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardTitle action={<Link href="/app/pipeline" className="text-sm text-indigo-600">Open pipeline</Link>}>
             Pipeline
           </CardTitle>
-          <div className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="mb-5 grid grid-cols-3 gap-2 xl:grid-cols-6">
             {PIPELINE_COLUMNS.map((s) => (
               <div key={s} className="rounded-md bg-slate-50 p-2 text-center">
                 <p className="text-lg font-semibold">{stats.byStatus[s]}</p>
@@ -141,7 +152,7 @@ export default async function Dashboard() {
                       {c.full_name}
                     </Link>
                     <span className="shrink-0 text-xs text-slate-500">
-                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at)}` : "Never logged"}
+                      {c.last_contacted_at ? `Last ${formatDate(c.last_contacted_at, false, timeZone)}` : "Never logged"}
                     </span>
                   </li>
                 ))}
@@ -172,7 +183,7 @@ function Onboarding({ name }: { name?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome{name ? `, ${name}` : ""}</h1>
-      <p className="mt-1 text-sm text-slate-600">Three steps to get your search organised.</p>
+      <p className="mt-1 text-sm text-slate-600">Three steps to get your search organized.</p>
       <ol className="mt-6 grid gap-4 md:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.href}>

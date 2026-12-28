@@ -1,11 +1,18 @@
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
-import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, buttonClass, formatDate } from "@/components/ui";
+import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, Textarea, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { jobSearchEnabled } from "@/lib/env";
+import { WORK_MODES, WORK_MODE_LABEL } from "@/lib/domain";
+import { DEFAULT_WEIGHTS, PARTS, PART_LABEL } from "@/lib/job-score";
+import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
-import { updateProfile } from "../actions";
+import { savePreferences, updateProfile } from "../actions";
+import { loadPreferences } from "../_components/search-data";
+import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -30,7 +37,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       .maybeSingle<GmailConnection>(),
     searchParams,
   ]);
+  const timeZone = await getTimeZone();
+  // Read on its own so the page still works before the column's migration is applied.
+  const { data: scan } = await supabase
+    .from("gmail_connections")
+    .select("last_scanned_at")
+    .eq("user_id", user.id)
+    .maybeSingle<{ last_scanned_at: string | null }>();
   const profile = data;
+  const prefs = jobSearchEnabled() ? await loadPreferences(supabase) : null;
   const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
   return (
@@ -38,7 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Profile" description={user.email} />
       <Card>
         <CardTitle>About you</CardTitle>
-        <ActionForm action={updateProfile} className="space-y-4" resetOnSuccess={false} successMessage="Profile saved.">
+        <ActionForm requireChanges action={updateProfile} className="space-y-4" resetOnSuccess={false} successMessage="Profile saved.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name" htmlFor="full_name">
               <Input id="full_name" name="full_name" defaultValue={profile?.full_name ?? ""} />
@@ -53,7 +68,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <Input id="work_authorization" name="work_authorization" placeholder="H-1B, GC, US Citizen…" defaultValue={profile?.work_authorization ?? ""} />
             </Field>
             <div className="grid grid-cols-[1fr_auto] gap-2">
-              <Field label="Target rate" htmlFor="target_rate">
+              <Field label="Target rate (USD)" htmlFor="target_rate">
                 <Input id="target_rate" name="target_rate" inputMode="decimal" defaultValue={profile?.target_rate ?? ""} />
               </Field>
               <Field label="Per" htmlFor="target_rate_unit">
@@ -67,6 +82,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </Card>
+      {prefs ? <LookingFor prefs={prefs} /> : null}
+      {prefs ? (
+        <Card>
+          <div id="your-day" className="scroll-mt-6">
+            <CardTitle>Your day</CardTitle>
+          </div>
+          <ActionForm requireChanges action={savePreferences} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Minutes per day for your job search" htmlFor="minutes_per_day" hint="The Today page fits your work into this time. Empty: show everything.">
+                <Input id="minutes_per_day" name="minutes_per_day" inputMode="numeric" defaultValue={prefs.minutes_per_day ?? ""} />
+              </Field>
+              <Field label="Days until a follow-up" htmlFor="follow_up_days" hint="Counted from the day an application was sent.">
+                <Input id="follow_up_days" name="follow_up_days" inputMode="numeric" defaultValue={prefs.follow_up_days} />
+              </Field>
+            </div>
+            <SubmitButton>Save your day</SubmitButton>
+          </ActionForm>
+        </Card>
+      ) : null}
       {gmailConfigured() ? (
         <Card>
           <CardTitle>Gmail</CardTitle>
@@ -78,8 +112,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {gmail ? (
             <div className="space-y-4 text-sm text-slate-700">
               <p>
-                Connected as <strong>{gmail.google_email}</strong>. Last synced{" "}
-                {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true) : "never"}.
+                Connected as <strong>{gmail.google_email}</strong>. Email last synced{" "}
+                {gmail.last_synced_at ? formatDate(gmail.last_synced_at, true, timeZone) : "never"}.
+                {scan?.last_scanned_at ? ` Last scanned for suggestions ${formatDate(scan.last_scanned_at, true, timeZone)}.` : ""}
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
               <div className="flex flex-wrap items-start gap-3">
@@ -105,6 +140,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 sender, recipients, subject and date of those emails. It never sends, deletes or changes mail, and you can
                 disconnect at any time.
               </p>
+              <p className="text-slate-500">
+                Early access with limited places. Google has not reviewed COSIT yet, so it shows a warning before you connect.
+              </p>
               <a href="/auth/google/start" className={buttonClass.primary}>
                 Connect Gmail
               </a>
@@ -112,13 +150,84 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           )}
         </Card>
       ) : null}
+      {prefs ? (
+        <Card>
+          <CardTitle>Your data</CardTitle>
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>
+              Download everything you recorded: companies, contacts, jobs, applications, history, tasks and activity as tables for Excel or Google
+              Sheets, and your resume files. It is a copy to keep. COSIT cannot load it back in.
+            </p>
+            <a href="/app/export" className={buttonClass.secondary}>Download my data</a>
+            <p className="text-slate-500">It holds personal data about you and your contacts, so keep it in a safe place.</p>
+          </div>
+        </Card>
+      ) : null}
       <Card>
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">
           You&apos;re on the <Badge tone="indigo">{(profile?.plan ?? "free").toUpperCase()}</Badge> plan. Everything is free
-          during the beta. Pro and Premium (email sync, AI assistant) are coming soon.
+          during the beta. {gmailConfigured() ? "Gmail connection is included. " : ""}Pro and Premium (Outlook sync, AI assistant) are coming soon.
         </p>
       </Card>
     </div>
+  );
+}
+
+function LookingFor({ prefs }: { prefs: SearchPreferences }) {
+  const boxes = <T extends string>(name: string, legend: string, options: readonly T[], labels: Record<T, string>, chosen: T[]) => (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium text-slate-700">{legend}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {options.map((o) => (
+          <label key={o} className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" name={name} value={o} defaultChecked={chosen.includes(o)} className="size-4" />
+            {labels[o]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+  return (
+    <Card>
+      <div id="looking-for" className="scroll-mt-6">
+        <CardTitle action={<Link href="/app/profile-facts" className="text-sm text-indigo-600 hover:underline">Skills and experience</Link>}>What you look for</CardTitle>
+      </div>
+      <p className="mb-4 text-sm text-slate-600">Used to score jobs. What you leave empty is not judged.</p>
+      <ActionForm requireChanges action={saveLookingFor} className="space-y-4" resetOnSuccess={false}>
+        <Field label="Target roles" htmlFor="roles" hint="One per line.">
+          <Textarea id="roles" name="roles" rows={4} placeholder={"Power BI Developer\nData Analyst"} defaultValue={prefs.roles.join("\n")} />
+        </Field>
+        {boxes("levels", "Levels", LEVELS, LEVEL_LABEL, prefs.levels)}
+        {boxes("work_modes", "Work arrangement", WORK_MODES, WORK_MODE_LABEL, prefs.work_modes)}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Years of experience" htmlFor="years_experience">
+            <Input id="years_experience" name="years_experience" inputMode="decimal" defaultValue={prefs.years_experience ?? ""} />
+          </Field>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Field label="Lowest pay (USD)" htmlFor="min_pay">
+              <Input id="min_pay" name="min_pay" inputMode="decimal" defaultValue={prefs.min_pay ?? ""} />
+            </Field>
+            <Field label="Per" htmlFor="pay_unit">
+              <Select id="pay_unit" name="pay_unit" defaultValue={prefs.pay_unit}>
+                <option value="annual">Year</option>
+                <option value="hourly">Hour</option>
+              </Select>
+            </Field>
+          </div>
+        </div>
+        <details>
+          <summary className="cursor-pointer text-sm text-indigo-700">How much each part counts</summary>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {PARTS.map((p) => (
+              <Field key={p} label={PART_LABEL[p]} htmlFor={`weight_${p}`} hint={p === "role" ? "All six add up to 100." : undefined}>
+                <Input id={`weight_${p}`} name={`weight_${p}`} inputMode="numeric" defaultValue={prefs.weights[p] ?? DEFAULT_WEIGHTS[p]} />
+              </Field>
+            ))}
+          </div>
+        </details>
+        <SubmitButton>Save what you look for</SubmitButton>
+      </ActionForm>
+    </Card>
   );
 }

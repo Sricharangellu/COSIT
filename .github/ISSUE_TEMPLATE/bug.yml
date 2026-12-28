@@ -1,0 +1,25 @@
+name: Bug
+description: Something works wrongly
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, description: Leave out real names, emails and other personal data. }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: What happened }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should happen }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: [High - data at risk or work blocked, Medium - there is a way around it, Low - cosmetic]
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes: { label: Where, description: "Page, browser, device and time zone" }

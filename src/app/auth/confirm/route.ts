@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { safeNext } from "@/lib/next-path";
 import { createClient } from "@/lib/supabase/server";
 
 // Handles the link in the sign-up confirmation email.
@@ -19,8 +20,10 @@ export async function GET(request: NextRequest) {
 
   const target = request.nextUrl.clone();
   target.search = "";
-  target.pathname = ok ? "/app" : "/login";
+  const next = safeNext(searchParams.get("next"));
+  target.pathname = ok ? (next ?? "/app") : "/login";
   if (!ok) {
+    if (next) target.searchParams.set("next", next);
     // A ?code= only arrives after Supabase has already verified the email. The exchange fails when the
     // link is opened in a different browser than the one used to sign up (no PKCE verifier cookie),
     // so the account is confirmed and the user just needs to log in.
