@@ -24,6 +24,11 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `invoices`, `invoice_lines`, `payments`, `expenses` | Billing records | `finance.read` | functions |
 | `split_agreements`, `split_shares` | Who shares revenue | `finance.read` | functions |
 | `allocations`, `allocation_lines`, `allocation_items` | Shares worked out from an agreement | `finance.read` | functions |
+| `resumes`, `profile_facts`, `search_preferences`, `interview_questions` | Personal job search | that person | that person |
+| `resume_versions`, `job_scores` | Fixed records: added, never changed | that person | that person, add only |
+| `job_events` | History of stages, statuses and resumes used | that person | a trigger |
+
+The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).
 
 ## How they connect
 

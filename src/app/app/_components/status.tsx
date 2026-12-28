@@ -1,5 +1,7 @@
 import { Badge, type BadgeTone } from "@/components/ui";
 import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import { bandOf, type Band } from "@/lib/job-score";
+import { JOB_STAGE_LABEL, type JobStage } from "@/lib/job-search";
 
 const tone: Record<SubmissionStatus, BadgeTone> = {
   prospect: "slate",
@@ -14,4 +16,16 @@ const tone: Record<SubmissionStatus, BadgeTone> = {
 
 export function StatusBadge({ status }: { status: SubmissionStatus }) {
   return <Badge tone={tone[status]}>{SUBMISSION_STATUS_LABEL[status]}</Badge>;
+}
+
+const stageTone: Record<JobStage, BadgeTone> = { discovered: "slate", analyzing: "blue", qualified: "indigo", approved: "green", skipped: "slate" };
+
+const bandTone: Record<Band, BadgeTone> = { Excellent: "green", Strong: "indigo", Possible: "amber", Low: "slate" };
+
+export function ScoreBadge({ score }: { score: number }) {
+  return <Badge tone={bandTone[bandOf(score)]}>{score} {bandOf(score)}</Badge>;
+}
+
+export function StageBadge({ stage }: { stage: JobStage }) {
+  return <Badge tone={stageTone[stage]}>{JOB_STAGE_LABEL[stage]}</Badge>;
 }

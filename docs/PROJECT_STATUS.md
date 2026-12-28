@@ -20,6 +20,7 @@ live in GitHub issues.
 | M10 | Billing | Not started | |
 | M11 | WhatsApp Business | Not started | |
 | M12 | AI | Not started | Design in #14 |
+| M13 | Full job search: stages, resumes, scores, interviews | In progress | #24 to #27, and application details, history and export on top. See [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md) |
 
 "In progress" here means built and in review, not released.
 
@@ -49,7 +50,7 @@ The release goes out without these. #9 stays open as the backlog for them, but n
 | --- | --- |
 | Bulk complete and delete for tasks, bulk delete for contacts | No |
 | Drag and drop on the pipeline | No. The dropdown moves a submission |
-| Contact export to CSV | No. **First feature after the release** |
+| Contact export to CSV | No. **First feature after the release** (#22). The export of everything comes with M13 |
 | Contact import on the personal pages | No. It exists in the workspace pages, which are hidden at launch |
 | One contact per email | Rejected: the app warns instead |
 
