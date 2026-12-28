@@ -1,0 +1,40 @@
+# Risks and incidents
+
+Likelihood and effect are the writer's estimate, not a measurement. Owner must confirm them. "Live", "Launch", "After launch" and "Later" are
+explained in the [README](README.md).
+
+## Risks
+
+| Risk | Likelihood | Effect | In place | Missing |
+| --- | --- | --- | --- | --- |
+| **Data is lost for good**: a wrong change, a deleted project, a fault at the supplier | Medium | High | Launch: the database change is [one transaction](../../supabase/release/apply.sql), with a [trial](../../supabase/release/trial.sql) first | Any backup. The owner decided on Dec 27, 2026 to launch without one, while live holds only their own account. Restoring was never rehearsed |
+| **An owner account is taken over** | Low to medium | High: all data | Keys are outside the repository | Proof of two-step sign-in, a list of accounts, a regular review |
+| **One user sees another's data** | Low | High | [Row-level security](../../supabase/migrations/20261221000000_init.sql) and [tests](../../supabase/tests/rls_test.sql) on every pull request | An outside security test |
+| **Gmail tokens are stolen** | Low | High | Encrypted, key kept apart, read-only permission ([gmail.ts](../../src/lib/gmail.ts)) | A schedule for replacing the key |
+| **A user's password is guessed or reused** | Medium | Medium | Supabase Auth and its limits | Two-step sign-in for users, limits of our own |
+| **Someone stored as a contact objects** | Medium | Medium | Users can delete contacts | A way to answer, and legal advice |
+| **The privacy page promises something else than COSIT does** | High: true today | Medium | [DATA.md](DATA.md) records what the code does | Corrected text, a lawyer's review |
+| **An account is not deleted in time** | Medium | Medium | The database removes personal records with the account, [partly tested](DATA.md#how-long-and-how-it-is-deleted) | Written steps, a record of requests |
+| **Personal data in logs** | Live: medium. Launch: low | Medium | Launch: only place, code and reference ([log.ts](../../src/lib/log.ts)). Next.js can still log a message for errors nobody handled | The launch itself |
+| **COSIT is down and nobody notices** | High until the monitoring change is live, then low | Medium | After launch: [hourly check](../../.github/workflows/monitor.yml) | Any check in live and at launch. On the free plan, an unused database also pauses |
+| **A bad change reaches live** | Medium | High | Live: a simpler [CI](../../.github/workflows/ci.yml). Launch: its current version and [branch rules](../BRANCHING.md) | A lock on `main`, a second person |
+| **A package or tool brings in harmful code** | Low to medium | High | Lock file. Launch: `npm audit`, [Dependabot](../../.github/dependabot.yml) | A review of new packages by someone else |
+| **An AI tool reads or changes too much** | Medium | High | Launch: the connection in [.mcp.json](../../.mcp.json) is read-only, [settings](../../.claude/settings.json) ask before known commands that change the database, and a [hook](../../.claude/hooks/guard-files.mjs) protects secrets and old migrations from the edit tools only | A technical block on changes through the command line. A connection that cannot see real records |
+| **The owner is unavailable** | Medium | High | After launch: the [runbook](../engineering/RUNBOOK.md) | A deputy with emergency access |
+
+**First to fix:** backups and a tested restore before other people's data arrives, two-step sign-in everywhere, and the privacy text.
+
+## Incidents
+
+For any incident follow [/incident-response](../../.claude/skills/incident-response/SKILL.md) (launch). The [runbook](../engineering/RUNBOOK.md) (after
+launch) adds the steps for an outage, errors, going back a version and replacing keys. They do not cover these points:
+
+1. **Write down when you learned of it.** Legal deadlines can start then. Ask a lawyer at once which apply and who must be told.
+2. **Decide whose data it is.** Contacts and candidates count too, and COSIT may have no other link to them than the user who added them.
+3. **Gmail tokens and their key both leaked:** create a new `GOOGLE_CLIENT_SECRET`, disable the old one at Google, and replace
+   `GMAIL_TOKEN_KEY`. The new key alone does not help, because the stolen tokens stay valid at Google. COSIT uses a token together with
+   the client secret ([gmail.ts](../../src/lib/gmail.ts)). Everyone must connect Gmail again. Ask users to remove COSIT in their Google account.
+4. **Lost data cannot be restored** while there is no backup. Say so plainly to the people affected.
+5. **Keep a record** in [docs/releases](../releases/README.md), also when you decide not to tell anyone, with the reason.
+
+Owner must confirm: a lawyer to call, and how to reach all users if the site is down.
