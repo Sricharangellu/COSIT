@@ -19,6 +19,7 @@ export async function startFakeSupabase(port, database) {
       PGDATABASE: database,
       PGRST_DB_URI: "postgresql://",
       PGRST_DB_SCHEMAS: "public",
+      PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions", // as on Supabase
       PGRST_DB_ANON_ROLE: "anon",
       PGRST_DB_MAX_ROWS: "1000", // Supabase's default
       PGRST_JWT_SECRET: secret,
@@ -97,7 +98,8 @@ export async function startFakeSupabase(port, database) {
     if (path === "signup") {
       const { rows } = await pool.query("insert into auth.users (email, raw_user_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [email, body.data ?? {}]);
       passwords.set(email, body.password);
-      return [200, session(rows[0])];
+      // As on the live site, where an address must be confirmed first: no session yet.
+      return [200, email.startsWith("unconfirmed") ? userOf(rows[0]) : session(rows[0])];
     }
     if (path === "token") {
       const { rows } = await pool.query("select id, email from auth.users where email = $1", [email]);

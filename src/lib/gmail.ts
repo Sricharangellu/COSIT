@@ -121,15 +121,21 @@ export async function getAccessToken(refreshToken: string): Promise<string> {
   return json.access_token;
 }
 
-/** Best effort: tells Google to drop the grant so it disappears from the user's account permissions. */
-export async function revokeToken(token: string): Promise<void> {
-  await fetch("https://oauth2.googleapis.com/revoke", {
+/**
+ * Best effort: tells Google to drop the grant so it disappears from the user's account permissions.
+ * Returns whether Google confirmed that the grant is gone.
+ */
+export async function revokeToken(token: string): Promise<boolean> {
+  const res = await fetch("https://oauth2.googleapis.com/revoke", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ token }),
     cache: "no-store",
     signal: patience(),
-  }).catch(() => undefined);
+  }).catch(() => null);
+  if (!res) return false;
+  // "invalid_token": it was removed in the Google account before, or has expired.
+  return res.ok || ((await res.json().catch(() => null)) as { error?: string } | null)?.error === "invalid_token";
 }
 
 // ---------------------------------------------------------------------------

@@ -23,6 +23,8 @@ rename the heading to the date.
   application. The privacy page says what is stored
 - Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
   person recorded, with the resume files, as one ZIP
+- The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
+  addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
@@ -32,6 +34,7 @@ rename the heading to the date.
 - When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
 - A failure while changing a status no longer replaces the submission date with today's
 - Gmail actions stop after 10 seconds without an answer from Google
+- The sign-up form keeps what was typed when something is wrong. Disconnecting Gmail says so when Google did not confirm it
 - Dates follow the user's time zone, and the stage list updates at once (#8)
 - Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)

@@ -16,7 +16,7 @@ How COSIT is built. It covers architecture, server interface, security, testing 
 | Tests | Vitest, SQL tests on plain Postgres, Playwright |
 | CI | GitHub Actions |
 
-Not in use: ORM, cache, job queue, object storage, email provider, payment provider, error tracking, analytics. Add one when a
+Not in use: ORM, cache, job queue, object storage, email provider, payment provider, analytics. Add one when a
 feature needs it, and record the decision.
 
 ## Architecture
@@ -58,7 +58,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | `src/app/w/[id]/_finance/actions.ts` | Rates, hours, invoices, payments, splits | `finance.write` |
 
 Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/auth/google/callback`, which saves the Gmail connection.
-`/app/contacts/export` downloads the personal contacts as CSV.
+`/app/contacts/export` downloads the personal contacts as CSV. `/api/health` tells everyone whether COSIT works, without details.
 
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.
@@ -73,11 +73,13 @@ read fails. ESLint refuses a database call whose error is ignored. `tests/e2e/fa
    `COSIT_COMPANIES` hides the workspace pages at launch, in `src/proxy.ts` and `src/app/workspace-actions.ts`. It is not a boundary either.
 3. Row-level security is the boundary. Policies use `workspaces_with('<permission>')`; profiles and Gmail connections belong to one person.
 4. Links between records are composite keys that include the workspace, so they cannot cross it.
-5. `anon` has no table access. New functions are revoked from `public` and `anon`.
+5. `anon` has no table access. New functions are revoked from `public` and `anon`. Two exceptions: `record_error()` stores known places and strict formats
+   only, with a limit per hour, and `health()` answers yes or no.
 6. Gmail refresh tokens are encrypted by the app with `GMAIL_TOKEN_KEY`. Only a hash of an invitation secret is stored.
 7. Secrets live in `.env.local` and Vercel. Only public values start with `NEXT_PUBLIC_`.
 8. `src/proxy.ts` gives every page a content security policy with a new code. Scripts without that code do not run, so all pages are made per request.
-9. Log problems with `logError()` (`src/lib/log.ts`) only. It writes place, code and a reference, never what someone typed.
+9. Log problems with `logError()` (`src/lib/log.ts`) only. It writes place, code and a reference, never what someone typed,
+   to the log and to `app_errors`. `src/instrumentation.ts` does the same for errors that nothing handled. A new place goes into `PLACES` and `record_error()`.
 10. `src/lib/settings.ts` stops a production build with missing or wrong settings. `COSIT_ENV=test` shows a "Test version" banner.
 
 ## Testing
@@ -98,6 +100,8 @@ together they can fail with "Cannot find module './routes.js'". The browser suit
 
 **Browser tests on a Mac:** `npm install --no-save playwright && npx playwright install chromium`, then download the PostgREST version
 named in `.github/workflows/ci.yml` and set `POSTGREST` to its path. It needs `libpq` (`brew install libpq`).
+
+`supabase/tests/stub_auth.sql` gives new tables the few rights that live Supabase gives them, so a forgotten grant fails in these tests.
 
 A fresh database is not the live one. When live has something the migrations do not, add it to the upgrade test
 (`supabase/tests/crm_upgrade_before.sql` is an example).
@@ -120,7 +124,7 @@ A fresh database is not the live one. When live has something the migrations do 
 
 ## Known gaps
 
-- No error tracking, alerts or product analytics.
+- Errors in the browser are not recorded, and there are no product analytics. What the hourly check does notice: [RUNBOOK.md](../engineering/RUNBOOK.md).
 - No rate limits of our own; only those of Supabase Auth.
 - No separate staging database is documented, and restoring a backup has not been rehearsed.
 - No load test, and no accessibility audit.

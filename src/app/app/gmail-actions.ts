@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
@@ -142,13 +143,15 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
 /** Revokes the Google grant and deletes the stored token. Already-logged emails stay as activities. */
 export async function disconnectGmail(): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  let confirmed = true;
   try {
     const conn = await loadConnection(supabase, user.id);
     if (conn) {
       try {
-        await revokeToken(decryptToken(conn.refresh_token_enc));
+        confirmed = await revokeToken(decryptToken(conn.refresh_token_enc));
       } catch {
-        // The row is deleted regardless, so the app can no longer use the token.
+        // The token cannot be read. The row is deleted regardless, so the app can no longer use it.
+        confirmed = false;
       }
       const { error } = await supabase.from("gmail_connections").delete().eq("user_id", user.id);
       if (error) return { error: `Gmail is still connected here. Please try again. Reference: ${logError("gmail disconnect", error)}` };
@@ -157,7 +160,8 @@ export async function disconnectGmail(): Promise<FormState> {
     return failure(e);
   }
   revalidatePath("/app", "layout");
-  return { ok: true };
+  // The card with the button is gone after this, so the page shows the result.
+  redirect(`/app/settings?gmail=${confirmed ? "disconnected" : "unconfirmed"}`);
 }
 
 export type SuggestionsResult =

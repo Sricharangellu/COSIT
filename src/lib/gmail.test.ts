@@ -22,6 +22,23 @@ describe("token encryption", () => {
   });
 });
 
+describe("revokeToken", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([
+    [new Response("{}"), true],
+    [Response.json({ error: "invalid_token" }, { status: 400 }), true], // gone already
+    [Response.json({ error: "server_error" }, { status: 500 }), false],
+    [new Response("<html>", { status: 502 }), false],
+  ])("says whether Google confirmed (%#)", async (answer, confirmed) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer));
+    expect(await revokeToken("t")).toBe(confirmed);
+  });
+  it("is not confirmed without a connection", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    expect(await revokeToken("t")).toBe(false);
+  });
+});
+
 describe("when Google does not answer", () => {
   afterEach(() => {
     vi.restoreAllMocks();

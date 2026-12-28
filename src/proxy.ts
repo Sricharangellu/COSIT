@@ -23,8 +23,8 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set("Content-Security-Policy", policy);
     const next = NextResponse.next({ request: { headers } });
-    // A resume file has a stricter policy of its own, and one set here would win.
-    if (!path.startsWith("/app/resumes/file/")) next.headers.set("Content-Security-Policy", policy);
+    // A resume file has a stricter policy of its own, and one set here would win. Addresses below it are ordinary "Not found" pages.
+    if (!/^\/app\/resumes\/file\/[^/]+$/.test(path)) next.headers.set("Content-Security-Policy", policy);
     return next;
   };
   let response = proceed();

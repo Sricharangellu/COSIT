@@ -23,6 +23,11 @@ const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   cancelled: { tone: "error", text: "Gmail wasn't connected because the Google sign-in was cancelled." },
   scope: { tone: "error", text: "Gmail wasn't connected. Tick the box that allows COSIT to read your email, then try again." },
   error: { tone: "error", text: "Gmail couldn't be connected. Please try again." },
+  disconnected: { tone: "ok", text: "Gmail disconnected." },
+  unconfirmed: {
+    tone: "error",
+    text: "Gmail is disconnected here and COSIT deleted its access. Google didn't confirm it, so COSIT may still be listed in your Google Account. You can remove it there: open Security, then your connections to third-party apps.",
+  },
 };
 
 type GmailConnection = { google_email: string; connected_at: string; last_synced_at: string | null; last_scanned_at: string | null; last_error: string | null };

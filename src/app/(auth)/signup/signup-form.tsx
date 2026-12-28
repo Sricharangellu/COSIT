@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
-import { SubmitButton } from "@/components/action-form";
+import { useState } from "react";
+import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, Input } from "@/components/ui";
+import type { FormState } from "@/lib/validation";
 import { signUp } from "../actions";
 
 export function SignUpForm({ next }: { next: string | null }) {
-  const [state, action] = useActionState(signUp, {});
-  if (state.ok) {
+  const [sent, setSent] = useState(false);
+  const submit = async (state: FormState, form: FormData) => {
+    const result = await signUp(state, form);
+    if (result?.ok) setSent(true); // nothing comes back when it leads to the app
+    return result;
+  };
+  if (sent) {
     return (
       <div role="status" className="mt-6 rounded-md bg-green-50 p-4 text-sm text-green-800">
         Check your inbox. We sent a link to confirm your email. Click it to continue.
@@ -15,7 +21,7 @@ export function SignUpForm({ next }: { next: string | null }) {
     );
   }
   return (
-    <form action={action} className="mt-6 space-y-4" noValidate>
+    <ActionForm action={submit} className="mt-6 space-y-4" resetOnSuccess={false}>
       {next ? <input type="hidden" name="$next" value={next} /> : null}
       <Field label="Full name" htmlFor="full_name">
         <Input id="full_name" name="full_name" autoComplete="name" required />
@@ -26,14 +32,9 @@ export function SignUpForm({ next }: { next: string | null }) {
       <Field label="Password" htmlFor="password" hint="At least 8 characters.">
         <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
       </Field>
-      {state.error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {state.error}
-        </p>
-      ) : null}
       <SubmitButton className="w-full" pendingText="Creating account…">
         Create free account
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
