@@ -11,6 +11,7 @@ import { logError } from "@/lib/log";
 import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
 import { skillKey, understand } from "@/lib/job-score";
 import { factSchema, lookingForSchema, newJobSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
+import { ReadError } from "@/lib/query";
 import { all } from "./_components/search-data";
 
 // Adding jobs, and what the person looks for and can show. Every action checks the user and the setting first.
@@ -26,6 +27,12 @@ async function open() {
 function failure(error: { code?: string; message: string }): FormState {
   if (error.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
   return { error: `Something went wrong saving that. Please try again. Reference: ${logError("job search", error)}` };
+}
+
+/** For reads inside an action: the error page would throw away what was typed. */
+function unread(e: unknown): FormState {
+  if (e instanceof ReadError) return failure(e);
+  throw e;
 }
 
 function saved(message?: string): FormState {
@@ -44,7 +51,12 @@ const companyKey = (name: string) => name.toLowerCase().trim().replace(/[,. ]+(i
 
 /** Finds companies by name and adds the missing ones. Returns how to look up an id, or what to tell the person. */
 async function companyIds(supabase: SupabaseClient, userId: string, wanted: { name: string; type: EmploymentType | null }[]) {
-  const known = await all<{ id: string; name: string; kind: CompanyKind }>((from, to) => supabase.from("companies").select("id, name, kind").neq("kind", "vendor").order("created_at").order("id").range(from, to));
+  let known: { id: string; name: string; kind: CompanyKind }[];
+  try {
+    known = await all((from, to) => supabase.from("companies").select("id, name, kind").neq("kind", "vendor").order("created_at").order("id").range(from, to));
+  } catch (e) {
+    return { error: unread(e) };
+  }
   const ids = new Map<string, string>();
   for (const c of known) if (!ids.has(companyKey(c.name))) ids.set(companyKey(c.name), c.id);
   const missing = new Map<string, { user_id: string; name: string; kind: CompanyKind }>();
@@ -77,8 +89,9 @@ export async function addJob(_: FormState, formData: FormData): Promise<FormStat
     const { source_url, more_links } = known.data;
     if (more_links.length >= 20) return { error: "That job already has the most links it can hold." };
     const change = source_url ? { more_links: [...more_links, job.source_url] } : { source_url: job.source_url };
-    const { error } = await supabase.from("jobs").update(change).eq("id", id);
+    const { data, error } = await supabase.from("jobs").update(change).eq("id", id).select("id");
     if (error) return failure(error);
+    if (!data.length) return GONE;
     saved();
     redirect(`/app/jobs/${id}`);
   }
@@ -197,7 +210,12 @@ export async function addSkills(_: FormState, formData: FormData): Promise<FormS
   const { supabase } = await open();
   const parsed = parseForm(skillsSchema, formData);
   if (parsed.error) return parsed.error;
-  const have = await all<{ title: string }>((from, to) => supabase.from("profile_facts").select("title").eq("kind", "skill").order("id").range(from, to));
+  let have: { title: string }[];
+  try {
+    have = await all((from, to) => supabase.from("profile_facts").select("title").eq("kind", "skill").order("id").range(from, to));
+  } catch (e) {
+    return unread(e);
+  }
   const keys = new Set(have.map((f) => skillKey(f.title)));
   const added = parsed.data.skills.filter((s) => !keys.has(skillKey(s)) && keys.add(skillKey(s)));
   if (added.length) {

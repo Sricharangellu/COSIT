@@ -110,7 +110,7 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
         .insert({ name: company_name, kind: "vendor", website: `https://${email.split("@")[1]}`, user_id: user.id })
         .select("id")
         .single();
-      if (error) return { error: "Couldn't save the company. Try again." };
+      if (error) return { error: `Couldn't save the company. Try again. Reference: ${logError("gmail new contact", error)}` };
       companyId = created.id;
     }
   }
@@ -120,21 +120,22 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
     .insert({ full_name, email, title, company_id: companyId, user_id: user.id })
     .select("id, email, company_id, full_name")
     .single();
-  if (error) return { error: "Couldn't save the contact. Try again." };
+  if (error) return { error: `Couldn't save the contact. Try again. Reference: ${logError("gmail new contact", error)}` };
 
   let logged = 0;
+  let missed = "";
   try {
     const conn = await loadConnection(supabase, user.id);
     const since = Date.now() / 1000 - FIRST_SYNC_DAYS * DAY;
     if (conn) logged = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), [contact as ContactEmail], since);
   } catch (e) {
-    logError("gmail new contact", e);
+    missed = ` Their emails could not be logged. To try again, delete the contact and save it from here once more. Reference: ${logError("gmail new contact", e)}`;
   }
 
   revalidatePath("/app", "layout");
   return {
     ok: true,
-    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.`,
+    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${missed}`,
   };
 }
 

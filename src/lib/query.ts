@@ -7,8 +7,11 @@ type Result<T> = { data: T; error: { code?: string } | null };
 /** Names the code only: database messages can quote what someone typed. */
 export class ReadError extends Error {
   override name = "ReadError";
+  readonly code: string;
   constructor(error: unknown) {
-    super(`Could not load (${codeOf(error)})`);
+    const code = codeOf(error);
+    super(`Could not load (${code})`);
+    this.code = code;
   }
 }
 

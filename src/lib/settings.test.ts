@@ -28,6 +28,9 @@ describe("settingProblems", () => {
     [{ ...gmail, GMAIL_TOKEN_KEY: undefined }, "Also set GMAIL_TOKEN_KEY"],
     [{ ...gmail, GMAIL_TOKEN_KEY: "c2hvcnQ=" }, "GMAIL_TOKEN_KEY must be 32 bytes"],
     [{ COSIT_ENV: "prod" }, "COSIT_ENV must be"],
+    [{ COSIT_ENV: "local", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" }, "COSIT_ENV must be production"],
+    [{ NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_secret_invented" }, "is a secret key"],
+    [{ NEXT_PUBLIC_SUPABASE_ANON_KEY: `x.${Buffer.from('{"role":"service_role"}').toString("base64url")}.y` }, "is a secret key"],
   ])("refuses %o", (change, message) => {
     const problems = settingProblems({ ...live, ...change });
     expect(problems).toHaveLength(1);

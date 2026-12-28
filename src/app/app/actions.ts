@@ -41,6 +41,7 @@ function dbFailure(error: DbError, duplicateMessage = "That already exists."): F
 
 /** Ends an action that changes or deletes one record. The person must learn when it did not happen. */
 function finish({ data, error }: { data: unknown[] | null; error: DbError }, failed: string): FormState {
+  if (error?.code === "P0001") return { error: error.message }; // written for the person, in the migrations
   if (error) return { error: `${failed} Please try again. Reference: ${logError("personal records", error)}` };
   if (!data?.length) return { error: "That no longer exists. Refresh the page." };
   refresh();
@@ -51,6 +52,11 @@ function finish({ data, error }: { data: unknown[] | null; error: DbError }, fai
 async function zoned(formData: FormData, key: string) {
   const value = formData.get(key);
   if (typeof value === "string" && value) formData.set(key, localToIso(value, await getTimeZone()));
+}
+
+/** Ends an edit. The form stays as it is when nothing was saved. */
+function edited({ data, error }: { data: unknown[] | null; error: DbError }, duplicateMessage?: string): FormState {
+  return error ? dbFailure(error, duplicateMessage) : finish({ data, error }, "Nothing was saved.");
 }
 
 const idSchema = z.uuid();
@@ -113,10 +119,7 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
   const id = getId(formData);
   const parsed = parseForm(companySchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("companies").update(parsed.data).eq("id", id);
-  if (error) return dbFailure(error, "You already have a company with that name and type.");
-  refresh();
-  return { ok: true };
+  return edited(await supabase.from("companies").update(parsed.data).eq("id", id).select("id"), "You already have a company with that name and type.");
 }
 
 export async function deleteCompany(_: FormState, formData: FormData): Promise<FormState> {
@@ -161,10 +164,7 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
   const id = getId(formData);
   const parsed = parseForm(contactSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("contacts").update(parsed.data).eq("id", id);
-  if (error) return dbFailure(error);
-  refresh();
-  return { ok: true };
+  return edited(await supabase.from("contacts").update(parsed.data).eq("id", id).select("id"));
 }
 
 export async function deleteContact(_: FormState, formData: FormData): Promise<FormState> {
@@ -196,10 +196,7 @@ export async function updateJob(_: FormState, formData: FormData): Promise<FormS
   const id = getId(formData);
   const parsed = jobSearchEnabled() ? parseForm(jobDetailsSchema, formData) : parseForm(jobSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("jobs").update(parsed.data).eq("id", id);
-  if (error) return dbFailure(error);
-  refresh();
-  return { ok: true };
+  return edited(await supabase.from("jobs").update(parsed.data).eq("id", id).select("id"));
 }
 
 export async function deleteJob(_: FormState, formData: FormData): Promise<FormState> {
@@ -211,6 +208,7 @@ export async function deleteJob(_: FormState, formData: FormData): Promise<FormS
 
 export async function setJobStage(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!jobSearchEnabled()) redirect("/app");
   const parsed = parseForm(jobStageSchema, formData);
   if (parsed.error) return { error: "Choose a stage from the list." };
   const { id, stage } = parsed.data;
@@ -263,10 +261,7 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (missing) return missing.code === "PGRST116" ? { error: "That no longer exists. Refresh and try again." } : dbFailure(missing);
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;
-  const { error } = await supabase.from("submissions").update(row).eq("id", id);
-  if (error) return dbFailure(error, "This vendor already has a submission for this job.");
-  refresh();
-  return { ok: true };
+  return edited(await supabase.from("submissions").update(row).eq("id", id).select("id"), "This vendor already has a submission for this job.");
 }
 
 export async function setSubmissionStatus(_: FormState, formData: FormData): Promise<FormState> {
@@ -287,6 +282,7 @@ export async function setSubmissionStatus(_: FormState, formData: FormData): Pro
 /** The person followed up, so ask again after their usual number of days. */
 export async function followedUp(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!jobSearchEnabled()) redirect("/app");
   const { data, error } = await supabase.from("search_preferences").select("follow_up_days").maybeSingle();
   if (error) return dbFailure(error);
   const next = addDays(dayKey(new Date(), await getTimeZone()), data?.follow_up_days ?? 7);
@@ -360,14 +356,12 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   const { supabase, user } = await requireUser();
   const parsed = parseForm(profileSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
-  if (error) return dbFailure(error);
-  refresh();
-  return { ok: true };
+  return edited(await supabase.from("profiles").update(parsed.data).eq("id", user.id).select("id"));
 }
 
 export async function savePreferences(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
+  if (!jobSearchEnabled()) redirect("/app");
   const parsed = parseForm(preferencesSchema, formData);
   if (parsed.error) return parsed.error;
   // The database fills in the person's own workspace.

@@ -16,8 +16,8 @@ import { all } from "../_components/search-data";
 export async function GET() {
   const { supabase, user } = await requireUser();
   if (!jobSearchEnabled()) notFound();
-  const workspace = must<string | null>(await supabase.rpc("personal_workspace"));
-  if (!workspace) throw new Error("No personal workspace to export");
+  const { data: workspace, error } = await supabase.rpc("personal_workspace");
+  if (error || !workspace) return new Response(`Your data could not be exported. Go back and try again. Reference: ${logError("export", error)}`, { status: 500 });
   const day = dayKey(new Date(), await getTimeZone());
 
   const parts = zip(entries(supabase, workspace, user, day));

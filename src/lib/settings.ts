@@ -9,10 +9,16 @@ export function environmentOf(s: Settings): Environment {
   return s.VERCEL_ENV === "production" ? "production" : s.VERCEL_ENV === "preview" ? "test" : "local";
 }
 
+/** Supabase's keys that skip every access rule. */
+const isSecretKey = (key: string) => key.startsWith("sb_secret_") || Buffer.from(key.split(".")[1] ?? "", "base64url").toString().includes('"service_role"');
+
 /** What is wrong with the settings of a live site. Names settings only, never their values. */
 export function settingProblems(s: Settings): string[] {
   const problems: string[] = [];
   if (s.COSIT_ENV && !["production", "test", "local"].includes(s.COSIT_ENV)) problems.push("COSIT_ENV must be production, test or local");
+  // Otherwise one wrong setting would switch off the checks below on the live site.
+  else if (s.VERCEL_ENV === "production" && s.COSIT_ENV && s.COSIT_ENV !== "production") problems.push("COSIT_ENV must be production, or empty, on the live site");
+  if (isSecretKey(s.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "")) problems.push("NEXT_PUBLIC_SUPABASE_ANON_KEY is a secret key, which every visitor could read. Use the anon or publishable key");
   const google = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GMAIL_TOKEN_KEY"];
   const missing = google.filter((name) => !s[name]);
   if (missing.length > 0 && missing.length < google.length) problems.push(`Gmail is half set up. Also set ${missing.join(" and ")}, or remove the others`);

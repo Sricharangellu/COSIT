@@ -10,17 +10,24 @@ const SIGNED_IN = /^\/(app|workspaces|onboarding|w|invite)(\/|$)/;
 // refreshes the Supabase session cookie and sends signed-out visitors to the login page.
 // This is an optimistic check only; every page and action verifies the user again.
 export async function proxy(request: NextRequest) {
+  // An address can hide letters: /%6Fnboarding opens the page /onboarding.
+  let path = request.nextUrl.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Not a valid address. Next.js answers it.
+  }
   const policy = contentSecurityPolicy(Buffer.from(crypto.randomUUID()).toString("base64"), process.env.NODE_ENV === "development");
   // Next.js reads the code from the request's header and puts it on its own scripts.
   const proceed = () => {
     const headers = new Headers(request.headers);
     headers.set("Content-Security-Policy", policy);
     const next = NextResponse.next({ request: { headers } });
-    next.headers.set("Content-Security-Policy", policy);
+    // A resume file has a stricter policy of its own, and one set here would win.
+    if (!path.startsWith("/app/resumes/file/")) next.headers.set("Content-Security-Policy", policy);
     return next;
   };
   let response = proceed();
-  const path = request.nextUrl.pathname;
   const authPage = path === "/login" || path === "/signup";
   if (!authPage && !SIGNED_IN.test(path)) return response;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

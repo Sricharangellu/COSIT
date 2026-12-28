@@ -118,6 +118,19 @@ await runInBrowser(
     assert.deepEqual([row.status, row.next_step, row.submitted_at.toISOString()], ["submitted", null, "2026-01-02T10:00:00.000Z"]);
     step("a refused status, tick or edit says so, shows the saved value again and keeps the date");
 
+    // Deleted in another tab while the edit form is open: that must not look like saved.
+    api.refuse(null);
+    const gone = await insert("contacts", { full_name: "Gone Soon" });
+    await ann.goto(`${base}/app/contacts/${gone}`);
+    await ann.getByText("Edit contact").click();
+    const edit = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save changes" }) });
+    await edit.getByLabel("Name", { exact: true }).fill("Typed name");
+    await api.pool.query("delete from public.contacts where id = $1", [gone]);
+    await edit.getByRole("button", { name: "Save changes" }).click();
+    await alert(/That no longer exists/);
+    assert.equal(await edit.getByLabel("Name", { exact: true }).inputValue(), "Typed name");
+    step("an edit of a record that is gone says so and keeps the typed text");
+
     // And with the database back, the same buttons work.
     api.refuse(null);
     await ann.goto(`${base}/app/jobs/${job}`);
@@ -189,17 +202,29 @@ await runInBrowser(
     assert.deepEqual(kept, { completed_at: null, due: true, stage: "discovered", archived_at: null, confirmed_at: null });
     step("a refused button on Today, skills and resumes says so, and nothing changed");
 
+    api.refuse(null);
+    await ann.goto(`${base}/app/jobs/${job}`);
+    const stage = ann.getByLabel("Stage", { exact: true });
+    api.refuse((call) => call.startsWith("PATCH"));
+    await stage.selectOption("qualified");
+    await alert(REFERENCE);
+    assert.equal(await stage.inputValue(), "discovered", "the list shows the saved stage again");
+    step("a refused stage shows the saved one again");
+
     // The company cannot be saved: the typed job stays in the form, and no job is added.
     api.refuse(null);
     await ann.goto(`${base}/app/jobs/new`);
     await ann.getByLabel("Job title").fill("ML Engineer");
     await ann.getByLabel("Company", { exact: false }).first().fill("Invented Labs");
-    api.refuse((call) => call.startsWith("POST /rest/v1/companies"));
-    await ann.getByRole("button", { name: "Save job" }).click();
-    await alert(REFERENCE);
-    assert.equal(await ann.getByLabel("Job title").inputValue(), "ML Engineer");
+    for (const method of ["GET", "POST"]) {
+      api.refuse((call) => call.startsWith(`${method} /rest/v1/companies`));
+      await ann.getByRole("button", { name: "Save job" }).click();
+      await ann.getByRole("button", { name: "Saving…" }).waitFor({ state: "detached" });
+      await alert(REFERENCE);
+      assert.equal(await ann.getByLabel("Job title").inputValue(), "ML Engineer");
+    }
     assert.equal(await count("jobs"), 2);
-    step("a job whose company cannot be saved is not added, and the typed text stays");
+    step("a job whose company cannot be read or saved is not added, and the typed text stays");
 
     api.refuse((call) => call.startsWith("GET /rest/v1/contacts"));
     const file = await ann.request.get(`${base}/app/contacts/export`);

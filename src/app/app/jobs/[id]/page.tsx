@@ -113,7 +113,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           </span>
         }
         action={
-          // The database refuses this too. What was sent stays on record.
+          // What was sent stays on record. The database refuses it too, once 20261227000000_job_search.sql ran.
           sent ? null : (
             <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
           )
@@ -121,7 +121,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       />
 
       {search && !sent ? (
-        <ActionForm action={setJobStage} resetOnSuccess={false} className="flex flex-wrap items-center gap-3">
+        <ActionForm action={setJobStage} resetOnSuccess={false} resetOnError className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={id} />
           <label htmlFor="job-stage" className="text-sm font-medium text-slate-700">Stage</label>
           <div className="w-40">

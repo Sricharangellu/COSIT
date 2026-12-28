@@ -88,7 +88,7 @@ await runInBrowser(
       assert.equal(await ann.locator('a[href^="/w"], a[href="/onboarding"]').count(), 0, `no company links on /app${path}`);
     }
     const { rows } = await api.pool.query("select id from public.workspaces where type = 'personal'");
-    const hidden = ["/workspaces", "/onboarding", `/w/${rows[0].id}`, `/w/${rows[0].id}/finance`, `/invite/${"a".repeat(64)}`];
+    const hidden = ["/workspaces", "/onboarding", "/%6Fnboarding", `/w/${rows[0].id}`, `/w/${rows[0].id}/finance`, `/invite/${"a".repeat(64)}`];
     for (const path of hidden) {
       await ann.goto(base + path);
       assert.equal(ann.url(), `${base}/app`, path);

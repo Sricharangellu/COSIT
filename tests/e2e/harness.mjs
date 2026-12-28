@@ -20,7 +20,8 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
   let app, api, browser;
   try {
     sql(["-d", db, "-f", "supabase/tests/stub_auth.sql"]);
-    const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n");
+    const migrations = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n")
+      .filter((f) => jobSearch || f < "supabase/migrations/20261227"); // the live database does not have the job search yet
     sql(["-d", db, ...migrations.flatMap((f) => ["-f", f])]);
     api = await startFakeSupabase(54999, db);
     app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], {
