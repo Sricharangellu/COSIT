@@ -6,8 +6,10 @@ import { cn } from "@/components/ui";
 
 const items = [
   { href: "/app", label: "Dashboard" },
+  { href: "/app/today", label: "Today" },
   { href: "/app/pipeline", label: "Pipeline" },
   { href: "/app/jobs", label: "Jobs" },
+  { href: "/app/resumes", label: "Resumes" },
   { href: "/app/companies", label: "Vendors & companies" },
   { href: "/app/contacts", label: "Contacts" },
   { href: "/app/tasks", label: "Tasks" },
@@ -15,11 +17,12 @@ const items = [
 ];
 const workspaces = { href: "/workspaces", label: "Workspaces" };
 
-export function Nav({ showWorkspaces }: { showWorkspaces: boolean }) {
+export function Nav({ showWorkspaces, showJobSearch }: { showWorkspaces: boolean; showJobSearch: boolean }) {
   const pathname = usePathname();
+  const shown = items.filter((i) => showJobSearch || (i.href !== "/app/today" && i.href !== "/app/resumes"));
   return (
     <nav aria-label="Main" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-      {(showWorkspaces ? [...items, workspaces] : items).map((item) => {
+      {(showWorkspaces ? [...shown, workspaces] : shown).map((item) => {
         const active = item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
         return (
           <Link

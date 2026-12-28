@@ -34,7 +34,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         <Facts
           items={[
             ["Client", job.client ? <Link href={`/w/${id}/companies/${job.client.id}`} className="hover:text-indigo-700">{job.client.name}</Link> : null],
-            ["Type", EMPLOYMENT_TYPE_LABEL[job.employment_type]],
+            ["Type", job.employment_type && EMPLOYMENT_TYPE_LABEL[job.employment_type]],
             ["Where", [job.work_mode ? WORK_MODE_LABEL[job.work_mode] : null, job.location].filter(Boolean).join(", ")],
             ["Duration", job.duration],
             ["Openings", String(job.openings)],

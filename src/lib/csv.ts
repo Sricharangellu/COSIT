@@ -26,9 +26,10 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-/** Quote every cell and defuse values a spreadsheet would run as a formula. */
+const PHONE = /^\+?[\d\s().-]+$/;
+
+/** Quote every cell and defuse values a spreadsheet would run as a formula. Phone numbers are safe and stay as they are. */
 export function toCsv(rows: (string | null)[][]): string {
-  return rows
-    .map((r) => r.map((v) => `"${(v ?? "").replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`).join(","))
-    .join("\r\n");
+  const safe = (v: string) => (PHONE.test(v) ? v : v.replace(/^([=+\-@\t\r])/, "'$1"));
+  return rows.map((r) => r.map((v) => `"${safe(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
 }

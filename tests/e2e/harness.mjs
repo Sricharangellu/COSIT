@@ -14,8 +14,8 @@ const db = `cosit_e2e_${process.pid}`;
 const base = "http://localhost:3111";
 const sql = (args) => execFileSync("psql", ["-X", "-q", "-v", "ON_ERROR_STOP=1", ...args], { cwd: root, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, PGOPTIONS: "-c client_min_messages=error" } });
 
-/** `companies: false` runs the app as job seekers get it at launch, without workspaces. */
-export async function runInBrowser(name, test, { companies = true } = {}) {
+/** `companies: false` runs the app as job seekers get it at launch, without workspaces. `jobSearch` adds stages and the Today page. */
+export async function runInBrowser(name, test, { companies = true, jobSearch = false } = {}) {
   execFileSync("createdb", [db]);
   let app, api, browser;
   try {
@@ -26,7 +26,7 @@ export async function runInBrowser(name, test, { companies = true } = {}) {
     app = spawn("node_modules/.bin/next", ["start", "-p", "3111"], {
       cwd: root,
       stdio: ["ignore", "ignore", "inherit"],
-      env: { ...process.env, COSIT_COMPANIES: companies ? "on" : "" },
+      env: { ...process.env, COSIT_COMPANIES: companies ? "on" : "", COSIT_JOB_SEARCH: jobSearch ? "on" : "" },
     });
     for (let i = 0; ; i++) {
       if (await fetch(base).then((r) => r.ok, () => false)) break;

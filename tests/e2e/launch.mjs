@@ -2,6 +2,14 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
+const expectSoon = async (check) => {
+  for (let i = 0; i < 50; i++) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail("did not happen in 5 seconds");
+};
+
 await runInBrowser(
   "Launch test",
   async ({ api, base, person, shot, signUp, step }) => {
@@ -45,6 +53,24 @@ await runInBrowser(
     await ann.getByText("Call Rita").waitFor();
     step("sign up, company, contact, job, submission, pipeline and task work");
 
+    await open(ann, "/app/jobs");
+    await ann.getByRole("link", { name: "BI Developer" }).first().click();
+    await ann.getByRole("button", { name: "Delete job" }).waitFor();
+    const jobPath = new URL(ann.url()).pathname.replace("/app", "");
+    const status = ann.getByLabel("Change status");
+    await status.selectOption("withdrawn");
+    await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
+    const sentOn = async () => (await api.pool.query("select submitted_at from public.submissions")).rows[0].submitted_at;
+    await expectSoon(async () => (await api.pool.query("select status from public.submissions")).rows[0].status === "withdrawn");
+    assert.equal(await sentOn(), null, "withdrawing something never sent does not mark it as sent");
+    await status.selectOption("submitted");
+    await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
+    assert.notEqual(await sentOn(), null);
+    await ann.getByText("Edit submission").click();
+    await ann.getByText("This was sent, so it stays on record.").waitFor();
+    assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
+    step("a submission that was sent cannot be deleted, nor its job");
+
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");
     for (const path of ["", "/pipeline", "/jobs", "/companies", "/contacts", "/tasks", "/settings"]) {
@@ -58,6 +84,19 @@ await runInBrowser(
       assert.equal(ann.url(), `${base}/app`, path);
     }
     step("no page links to the company side, and its addresses lead back to the job search");
+
+    for (const path of ["today", "jobs/import", "profile-facts", "resumes", "resumes/file/00000000-0000-4000-8000-000000000000", "export"]) {
+      await ann.goto(`${base}/app/${path}`);
+      assert.equal(ann.url(), `${base}/app`);
+    }
+    for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
+      await open(ann, `/app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Date sent|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+    }
+    await open(ann, "/privacy");
+    assert.equal(await ann.getByText(/resume/i).count(), 1, "only the sentence about deleting");
+    assert.equal(await ann.getByText(/You can download/).count(), 0);
+    step("the job search pages that are not released yet stay hidden");
 
     const bob = await person();
     await bob.goto(`${base}/signup`);
