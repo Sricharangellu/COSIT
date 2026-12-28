@@ -4,7 +4,7 @@ begin;
 --
 -- Errors also happen before anyone is signed in, so record_error() accepts calls from everyone who has the public key. It therefore
 -- stores only places and codes from fixed lists, and stops at about 200 rows an hour. An outsider can cause a false alarm and use up that
--- limit, but can read nothing here and leave no text.
+-- limit, but can read nothing here and leave no words. A number of up to ten digits fits, because the numbers of Next.js look the same.
 
 create table public.app_errors (
   id bigint generated always as identity primary key,
@@ -52,7 +52,7 @@ begin
     or (split_part(p_place, ' ', 1) = any (array['render', 'route', 'action', 'proxy']) and substr(p_place, strpos(p_place, ' ') + 1) = any (routes)))
   then p_place := 'other'; end if;
   -- Codes of Postgres and of Supabase's data API, or a known name.
-  if p_code is null or length(p_code) > 50 or not (p_code ~ '^([0-9A-Z]{5}|PGRST[0-9]{3})$' or p_code = any (codes)) then p_code := 'unknown'; end if;
+  if p_code is null or length(p_code) > 50 or not (p_code ~ '^((?=.*[0-9])[0-9A-Z]{5}|PGRST[0-9]{3})$' or p_code = any (codes)) then p_code := 'unknown'; end if;
   if length(p_reference) > 30 or p_reference !~ '^([0-9a-f]{8}|[0-9]{1,10}(@E[0-9]{1,5})?)$' then p_reference := null; end if;
   delete from public.app_errors where happened_at < now() - interval '30 days';
   insert into public.app_errors (place, code, reference) values (p_place, p_code, p_reference);

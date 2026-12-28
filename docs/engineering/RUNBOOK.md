@@ -50,7 +50,9 @@ group by place, code order by errors desc;
 ## Go back a version
 
 On the project's overview page in Vercel, choose **Instant Rollback**. The free plan can go back only to the deployment just before. Afterwards, new versions no
-longer go live by themselves, until you promote one: **Manage** on the same tile, choose the deployment, **Confirm**. Settings do not change with a rollback.
+longer go live by themselves, until you promote one: **Manage** on the same tile, choose the deployment, **Confirm**.
+
+The older version runs with the settings it was built with. So after replacing a key, do not go back past that change: redeploy instead.
 
 The database stays as it is, so first check on the release page in `docs/releases/` that this version works with the current database. A database change is not undone but repaired with a new one.
 

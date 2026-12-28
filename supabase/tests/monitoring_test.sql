@@ -30,9 +30,10 @@ select public.record_error('render /app/jobs/0a1b2c3d-0000-4000-8000-00000000000
 select public.record_error('render /app?email=ann', E'TypeError\nAnn', E'12345678\nAnn');
 select public.record_error(null, null, null);
 select public.record_error('render /call/john/smith/about/his_visa', 'JohnSmith_4155551234', '4155551234567');
+select public.record_error('Smith', 'SMITH', 'smith');
 select public.record_error(repeat('sign up', 100000), repeat('A', 1000000), repeat('1', 1000000));
 do $$ begin
-  assert (select count(*) from public.app_errors) = 6;
+  assert (select count(*) from public.app_errors) = 7;
   assert not exists (select 1 from public.app_errors where place <> 'other' or code <> 'unknown' or reference is not null), 'only known formats';
 end $$;
 truncate public.app_errors;
