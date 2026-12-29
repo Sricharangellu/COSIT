@@ -972,7 +972,7 @@ Neither side sees the other's records.
 3. **Avoid duplicate contacts.** Save a contact with the name and email of an existing one.
    - A warning appears before saving. The user can open the existing contact or save anyway.
 4. **Connect Gmail.** Consent, then sync.
-   - Sync reads only message headers. Syncing twice never logs an email twice. Disconnecting removes the stored token.
+   - The sync reads only message headers. The search for new contacts also opens up to 60 emails from company addresses or about jobs, to find a signature, and keeps no text. Syncing twice never logs an email twice. Disconnecting removes the stored token.
 5. **Work as a team.** Create an organization and invite a colleague with a role.
    - The link works once, for 7 days, for the invited and confirmed email only.
    - A person sees only the workspaces they belong to, and only the areas their role allows.

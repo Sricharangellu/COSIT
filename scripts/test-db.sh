@@ -39,6 +39,13 @@ for v in 20261226100000 20261226200000; do
 done > "$body"
 same_as_migrations supabase/release/fixes_apply.sql "$body"
 same_as_migrations supabase/release/fixes_trial.sql "$body"
+for pair in "20261226300000 suggestions" "20261226400000 filters"; do
+  read -r v name <<< "$pair"
+  f=$(ls supabase/migrations/"$v"_*.sql)
+  { echo "-- ===== $(basename "$f" .sql)"; grep -vxE 'begin;|commit;' "$f"; } > "$body"
+  same_as_migrations "supabase/release/${name}_apply.sql" "$body"
+  same_as_migrations "supabase/release/${name}_trial.sql" "$body"
+done
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null

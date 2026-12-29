@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/log", async (original) => ({ ...(await original<typeof import("@/lib/log")>()), logError: () => "abcd1234" }));
+vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "America/Chicago" }));
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 const { requireUser } = await import("@/lib/auth");
 const { encryptToken } = await import("@/lib/gmail");
@@ -17,9 +18,11 @@ const daysAgo = (n: number) => new Date(NOW - n * DAY).toISOString();
 // ---------------------------------------------------------------------------
 // A small Gmail behind fetch: it searches by from, to, cc and after, lists the newest first, and answers in pages.
 // ---------------------------------------------------------------------------
-type Mail = { id: string; from: string; to: string; cc?: string; subject?: string; at: number };
+type Mail = { id: string; from: string; to: string; cc?: string; subject?: string; at: number; text?: string; bulk?: boolean };
 let mailbox: Mail[];
 let read: string[];
+/** Emails whose text was opened. */
+let opened: string[];
 let searches: string[];
 /** Gmail lists the newest first, but nothing may depend on it. */
 let listOrder: (a: Mail, b: Mail) => number;
@@ -46,10 +49,14 @@ async function google(input: string) {
   if (url.pathname === "/token") return Response.json({ access_token: "access" });
   const id = /messages\/(.+)$/.exec(url.pathname)?.[1];
   if (id) {
-    expect(url.searchParams.get("format")).toBe("metadata"); // never the text of an email
-    read.push(id);
     const m = mailbox.find((x) => x.id === id)!;
-    const headers = [["From", m.from], ["To", m.to], ["Cc", m.cc ?? ""], ["Subject", m.subject ?? "Hello"]].map(([name, value]) => ({ name, value }));
+    if (url.searchParams.get("format") === "full") {
+      opened.push(id);
+      return Response.json({ id, payload: { mimeType: "text/plain", body: { data: Buffer.from(m.text ?? "Hello").toString("base64url") } } });
+    }
+    expect(url.searchParams.get("format")).toBe("metadata");
+    read.push(id);
+    const headers = [["From", m.from], ["To", m.to], ["Cc", m.cc ?? ""], ["Subject", m.subject ?? "Hello"], ...(m.bulk ? [["List-Unsubscribe", "<mailto:x>"]] : [])].map(([name, value]) => ({ name, value }));
     return Response.json({ id, threadId: `t-${id}`, internalDate: String(m.at), payload: { headers } });
   }
   const q = url.searchParams.get("q")!;
@@ -64,7 +71,7 @@ async function google(input: string) {
 // A small database with the calls these actions use.
 // ---------------------------------------------------------------------------
 type Row = Record<string, unknown>;
-let db: Record<"gmail_connections" | "contacts" | "companies" | "activities", Row[]>;
+let db: Record<"gmail_connections" | "contacts" | "companies" | "activities" | "gmail_suggestions" | "page_filters", Row[]>;
 /** Names a call that the database refuses, such as "activities upsert". */
 let refuses: (call: string) => boolean;
 let nextId = 0;
@@ -78,10 +85,24 @@ function from(table: keyof typeof db) {
   let values: Row[] = [];
   let range: [number, number] = [0, 999];
   let one = false;
+  let keepOld = false;
   const tests: ((r: Row) => boolean)[] = [];
   const run = () => {
     if (refuses(`${table} ${action}`)) return { data: null, error: { code: "57014", message: "refused by the test" } };
     let rows = db[table].filter((r) => tests.every((t) => t(r)));
+    if (action === "delete") {
+      db[table] = db[table].filter((r) => !rows.includes(r));
+      return { data: rows, error: null };
+    }
+    if (table === "gmail_suggestions" && action === "upsert") {
+      if (keepOld) values = values.filter((v) => !db[table].some((r) => r.email === v.email));
+      db[table] = [...db[table].filter((r) => !values.some((v) => v.email === r.email)), ...values];
+      return { data: null, error: null };
+    }
+    if (table === "page_filters" && action === "upsert") {
+      db[table] = [...db[table].filter((r) => r.page !== values[0]!.page), ...values];
+      return { data: null, error: null };
+    }
     if (action === "insert" || action === "upsert") {
       rows = values
         .filter((v) => action === "insert" || !db[table].some((r) => r.external_id === v.external_id))
@@ -99,6 +120,8 @@ function from(table: keyof typeof db) {
     limit: () => query,
     range: (a: number, b: number) => ((range = [a, b]), query),
     eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), query),
+    lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), query),
+    delete: () => ((action = "delete"), query),
     is: (k: string, v: null) => (tests.push((r) => (r[k] ?? null) === v), query),
     // Only "empty or earlier than".
     or: (v: string) => {
@@ -110,7 +133,7 @@ function from(table: keyof typeof db) {
     not: (k: string) => (tests.push((r) => r[k] != null), query),
     ilike: (k: string, v: string) => (tests.push((r) => ilike(v).test(String(r[k]))), query),
     insert: (v: Row) => ((action = "insert"), (values = [v]), query),
-    upsert: (v: Row[]) => ((action = "upsert"), (values = v), query),
+    upsert: (v: Row | Row[], o?: { ignoreDuplicates?: boolean }) => ((action = "upsert"), (values = [v].flat()), (keepOld = o?.ignoreDuplicates ?? false), query),
     update: (v: Row) => ((action = "update"), (values = [v]), query),
     single: () => ((one = true), query),
     maybeSingle: () => ((one = true), query),
@@ -137,6 +160,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(google));
   mailbox = [];
   read = [];
+  opened = [];
   searches = [];
   listOrder = (a, b) => b.at - a.at;
   gmailFails = () => null;
@@ -146,6 +170,8 @@ beforeEach(() => {
     contacts: [contact("Rita", "rita@test.invalid")],
     companies: [],
     activities: [],
+    gmail_suggestions: [],
+    page_filters: [],
   };
   vi.mocked(requireUser).mockResolvedValue({ supabase: { from }, user: { id: "u1" } } as never);
 });
@@ -445,6 +471,15 @@ describe("saveSuggestedContact", () => {
     expect(db.contacts.at(-1)).toMatchObject({ email: "john_doe@test.invalid", company_id: db.companies[0]!.id });
   });
 
+  it("saves the phone number, and no website for an address at gmail.com", async () => {
+    await save({ company_name: "Acme", phone: " (555) 010-7150 " });
+    expect(db.contacts.at(-1)).toMatchObject({ phone: "(555) 010-7150" });
+    expect(db.companies[0]).toMatchObject({ website: "https://test.invalid" });
+    await save({ email: "jo@gmail.com", company_name: "Other" });
+    expect(db.companies[1]).toMatchObject({ name: "Other", website: null });
+    expect(await save({ email: "al@test.invalid", phone: "5".repeat(41) })).toEqual({ error: "The phone number is too long" });
+  });
+
   it("takes _ and % literally", async () => {
     db.contacts.push(contact("Other", "john.doe@test.invalid"));
     db.companies.push({ id: "wrong", name: "A1 100 percent" }, { id: "right", name: "a_ 100%" });
@@ -528,34 +563,151 @@ describe("loadSuggestions", () => {
   it("asks to wait when Google's limit per minute is reached", async () => {
     mailbox = mails(60, "omar@acme.invalid");
     gmailFails = () => (read.length >= 30 ? new Response("", { status: 429 }) : null);
-    expect(await loadSuggestions()).toEqual({ ok: false, error: "Google limits how much COSIT can read per minute. Wait a minute, then try again." });
+    expect(await loadSuggestions("last:30")).toEqual({ ok: false, error: "Google limits how much COSIT can read per minute. Wait a minute, then try again." });
     expect(connection().last_scanned_at).toBeUndefined();
   });
 
   it("suggests people who are not contacts yet, and stores no email", async () => {
     mailbox = [...mails(2, "rita@test.invalid"), ...mails(2, "Omar Diaz <omar@acme-staffing.invalid>", 3, "o")];
-    const result = await loadSuggestions();
+    const result = await loadSuggestions("last:30");
     expect(result).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme-staffing.invalid", name: "Omar Diaz", count: 2 }] });
     expect(db.activities).toEqual([]);
     expect(connection()).toMatchObject({ last_scanned_at: new Date(NOW).toISOString(), last_synced_at: null });
   });
 
+  it("stores who was found and how, and why others were left out, but no text and no subject", async () => {
+    const text = "MARKER-7781\nRegards,\nOmar Diaz\nTechnical Recruiter\nAcme Staffing\n555-010-7150";
+    mailbox = [
+      { id: "o1", from: "Omar Diaz <omar@acme-staffing.invalid>", to: ME, subject: "MARKER-7782 role", at: NOW - DAY, text },
+      { id: "n1", from: "no-reply@board.invalid", to: ME, subject: "New role", at: NOW - DAY, text },
+      { id: "p1", from: "Mum <mum@gmail.com>", to: ME, subject: "Dinner", at: NOW - DAY, text },
+    ];
+    db.gmail_suggestions = [{ user_id: "u1", email: "before@test.invalid", processed_at: daysAgo(3) }];
+    const result = await loadSuggestions("last:30");
+    expect(result).toMatchObject({ ok: true, suggestions: [{ name: "Omar Diaz", title: "Technical Recruiter", company: "Acme Staffing", phone: "(555) 010-7150", kind: "recruiter" }, { email: "mum@gmail.com", kind: "unknown" }] });
+    expect(opened).toEqual(["o1"]);
+    expect(JSON.stringify(result)).not.toContain("MARKER-7781");
+    expect(JSON.stringify(db)).not.toContain("MARKER");
+    expect(db.gmail_suggestions.map((r) => r.email).sort()).toEqual(["before@test.invalid", "mum@gmail.com", "no-reply@board.invalid", "omar@acme-staffing.invalid"]);
+    expect(db.gmail_suggestions.find((r) => r.email === "no-reply@board.invalid")).toMatchObject({ kind: "automated", exclusion_reason: "address", full_name: null, processed_at: new Date(NOW).toISOString() });
+    expect(db.gmail_suggestions.find((r) => r.email === "omar@acme-staffing.invalid")).toMatchObject({ sender_name: "Omar Diaz", title_source: "signature", company_source: "signature", exclusion_reason: null });
+  });
+
+  it("opens at most 60 emails, and the newest two of a person", async () => {
+    mailbox = [...mails(50, "Omar <omar@acme.invalid>", 1, "o"), ...Array.from({ length: 80 }, (_, i) => mails(1, `Al B <al${i}@acme.invalid>`, 2, `a${i}-`)).flat()];
+    expect((await loadSuggestions("last:30")).ok).toBe(true);
+    expect(opened).toHaveLength(60);
+    expect(new Set(opened).size).toBe(60);
+    expect(opened.filter((id) => id.startsWith("o"))).toEqual(["o0"]);
+  });
+
+  it("hides nobody who writes about jobs only because their email was not opened, and keeps what is known about them", async () => {
+    const text = "Regards,\nTechnical Recruiter\n555-010-7150";
+    mailbox = Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, from: `R <r${i}@acme.invalid>`, to: ME, subject: "Java role", at: NOW - (i + 1) * 60_000, text, bulk: true }));
+    db.gmail_suggestions = [{ user_id: "u1", email: "r79@acme.invalid", title: "Senior Recruiter", processed_at: daysAgo(3) }];
+    const result = await loadSuggestions("last:30");
+    expect(opened).toHaveLength(60);
+    expect(db.gmail_suggestions).toHaveLength(80);
+    expect(db.gmail_suggestions.filter((r) => r.exclusion_reason)).toEqual([]);
+    expect(db.gmail_suggestions.find((r) => r.email === "r79@acme.invalid")).toMatchObject({ title: "Senior Recruiter" });
+    expect(result.ok && result.suggestions.filter((s) => s.kind === "recruiter")).toHaveLength(60);
+    expect(result.ok && result.suggestions.filter((s) => s.unread)).toHaveLength(20);
+  });
+
+  it("keeps the details of an earlier check when this one finds none", async () => {
+    db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", processed_at: daysAgo(3) }];
+    mailbox = [{ id: "s1", from: ME, to: "omar@acme.invalid", subject: "Hello", at: NOW - DAY }];
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
+    expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
+  });
+
+  it("stores nothing when another mailbox is connected during the check", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    gmailFails = (url) => {
+      if (/messages\/./.test(url.pathname)) connection().google_email = "other@test.invalid";
+      return null;
+    };
+    expect(await loadSuggestions("last:30")).toEqual({ ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." });
+    expect(db.gmail_suggestions).toEqual([]);
+  });
+
+  it("says so when the result cannot be saved", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    refuses = (call) => call === "gmail_suggestions upsert";
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: false, error: "We couldn't save the result. Please try again. Reference: abcd1234" });
+  });
+
+  it("fills in the title from the sender's name, and the name of a company that is saved", async () => {
+    db.companies = [{ id: "v9", name: "Acme Staffing, LLC", website: "https://acme-staffing.invalid" }];
+    mailbox = mails(1, "Omar Recruiter <omar@acme-staffing.invalid>");
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ name: "Omar", title: "Recruiter", company: "Acme Staffing, LLC" }] });
+  });
+
   it("knows every contact when there are more than 1,000", async () => {
     db.contacts = Array.from({ length: 1500 }, (_, i) => contact(`c${i}`, `c${i}@test.invalid`));
     mailbox = mails(1, "c1400@test.invalid");
-    expect(await loadSuggestions()).toEqual({ ok: true, suggestions: [] });
+    expect(await loadSuggestions("last:30")).toEqual({ ok: true, suggestions: [], more: false });
+  });
+
+  describe("of a period", () => {
+    const at = (id: string, from: string, time: string): Mail => ({ id, from, to: ME, at: Date.parse(time) });
+    const emails = (r: Awaited<ReturnType<typeof loadSuggestions>>) => (r.ok ? r.suggestions.map((s) => s.email).sort() : r);
+
+    it("begins and ends at the user's midnight, and asks Google only for that", async () => {
+      // December in Chicago is 06:00 UTC on Dec 1 until 06:00 UTC on Jan 1.
+      mailbox = [
+        at("a", "early@acme.invalid", "2026-12-01T05:59:59.999Z"), at("b", "first@acme.invalid", "2026-12-01T06:00:00.000Z"),
+        at("c", "nov@acme.invalid", "2026-11-01T05:00:00.000Z"), at("d", "oct@acme.invalid", "2026-11-01T04:59:59.000Z"),
+      ];
+      expect(emails(await loadSuggestions("month:2026-12-15"))).toEqual(["first@acme.invalid"]);
+      expect(emails(await loadSuggestions("preset:last_month"))).toEqual(["early@acme.invalid", "nov@acme.invalid"]);
+      expect(emails(await loadSuggestions("custom:2026-10-31:2026-10-31"))).toEqual(["oct@acme.invalid"]);
+      expect(emails(await loadSuggestions("all"))).toHaveLength(4);
+      expect(searches.slice(0, 3).every((q) => /^after:\d+ before:\d+ /.test(q))).toBe(true);
+      expect(searches[3]).not.toMatch(/after|before|newer/);
+      expect(read.filter((id) => id === "d")).toHaveLength(2); // its own day, and all time
+    });
+
+    it("is remembered, also when Gmail fails, and keeps what other periods found", async () => {
+      mailbox = [at("a", "new@acme.invalid", "2026-12-20T12:00:00Z"), at("b", "old@acme.invalid", "2025-05-20T12:00:00Z")];
+      await loadSuggestions("year:2025-01-01");
+      await loadSuggestions("last:30");
+      expect(db.gmail_suggestions.map((r) => r.email).sort()).toEqual(["new@acme.invalid", "old@acme.invalid"]);
+      gmailFails = () => new Response("", { status: 503 });
+      await loadSuggestions("day:2026-12-20");
+      expect(db.page_filters).toMatchObject([{ page: "gmail_suggestions", period: "day:2026-12-20", date_field: "last_email" }]);
+    });
+
+    it("still works when it cannot be remembered", async () => {
+      mailbox = [at("a", "new@acme.invalid", "2026-12-20T12:00:00Z")];
+      refuses = (call) => call.startsWith("page_filters");
+      expect(emails(await loadSuggestions("last:30"))).toEqual(["new@acme.invalid"]);
+    });
+
+    it("says when there are more emails than it checks", async () => {
+      mailbox = mails(201, "omar@acme.invalid").map((m, i) => ({ ...m, at: NOW - i * 60_000 }));
+      expect(await loadSuggestions("last:7")).toMatchObject({ ok: true, more: true, suggestions: [{ count: 200 }] });
+      mailbox.pop();
+      expect(await loadSuggestions("last:7")).toMatchObject({ ok: true, more: false });
+    });
+
+    it.each(["", "last:31", "day:2026-12-20 OR in:sent", null as never])("refuses %j without asking Google", async (value) => {
+      expect(await loadSuggestions(value)).toEqual({ ok: false, error: "Choose a valid period." });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(db.page_filters).toEqual([]);
+    });
   });
 
   it("finds nobody in an empty mailbox", async () => {
-    expect(await loadSuggestions()).toEqual({ ok: true, suggestions: [] });
+    expect(await loadSuggestions("last:30")).toEqual({ ok: true, suggestions: [], more: false });
   });
 
   it("tells a missing connection, expired access and a silent Gmail apart", async () => {
     gmailFails = () => new Response("", { status: 503 });
-    expect(await loadSuggestions()).toEqual({ ok: false, error: "Gmail didn't respond. Try again in a minute." });
+    expect(await loadSuggestions("last:30")).toEqual({ ok: false, error: "Gmail didn't respond. Try again in a minute." });
     connection().refresh_token_enc = "damaged";
-    expect(await loadSuggestions()).toEqual({ ok: false, error: "Google access expired. Disconnect and connect Gmail again." });
+    expect(await loadSuggestions("last:30")).toEqual({ ok: false, error: "Google access expired. Disconnect and connect Gmail again." });
     db.gmail_connections = [];
-    expect(await loadSuggestions()).toMatchObject({ ok: false, notConnected: true });
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: false, notConnected: true });
   });
 });

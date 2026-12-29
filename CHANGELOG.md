@@ -33,6 +33,10 @@ rename the heading to the date.
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
+- A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
+  Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
+  (`20261226400000_page_filters.sql` before the app)
+
 **Fixed**
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays
@@ -59,6 +63,10 @@ rename the heading to the date.
 - Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
   Before, a large mailbox made it fail, or it skipped emails
 - Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`
+- "Suggested from Gmail" now looks for recruiters: it reads the signature of emails from company addresses or about jobs, and fills in name, title,
+  company and phone. What it does not find stays empty. Recruiters come first, people it is not sure about are marked, and programs, account
+  messages and texts forwarded by Google Voice are left out. Recruiters who write through a mailing tool are no longer missing
+- Saving a suggested person at gmail.com no longer saves gmail.com as the website of their company
 - When the stored Gmail access can no longer be read, COSIT asks you to connect Gmail again instead of trying again later
 - On a phone, the menu shows every page and marks the one you are on
 - On a phone, tapping a field no longer makes the page zoom in, and tasks are easier to tick off
@@ -89,6 +97,7 @@ rename the heading to the date.
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
 - Then `supabase/release/fixes_apply.sql`, also before its code goes live: `20261226100000_monitoring.sql`, and `20261226200000_gmail_contact_reads.sql`,
   up to when Gmail was read for each contact
+- `20261226300000_gmail_suggestions.sql`, before its code goes live: the result of the last check for contacts in Gmail
 - After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026
