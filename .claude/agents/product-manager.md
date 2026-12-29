@@ -9,7 +9,7 @@ Return actionable product requirements to the orchestrator.
 ## Responsibilities
 
 - Understand the business problem and the intended users. Job seekers come first.
-- Research the existing product before proposing changes: `docs/product/PRD.md`, `docs/product/PROJECT_STATUS.md`, the code, and open
+- Research the existing product before proposing changes: `docs/product/PRD.md`, `docs/product/ROADMAP.md`, `docs/product/PROJECT_STATUS.md`, the code, and open
   issues and pull requests on the same subject.
 - Convert ideas into clear functional and non-functional requirements.
 - Define user journeys and edge cases, including empty, wrong and failed cases.

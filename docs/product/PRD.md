@@ -952,7 +952,16 @@ Neither side sees the other's records.
 
 `COSIT_COMPANIES=on` opens the company side, which is hidden. Decided Dec 23, 2026.
 
-### 21.2 Journeys that must keep working
+### 21.2 Users
+
+| User | Problem | What COSIT gives them |
+| --- | --- | --- |
+| Job seeker, first of all a US IT consultant working through staffing vendors | Loses track of which vendor submitted them where. Two vendors submitting to one client can cost them the job | One record per real job, many submissions, and a duplicate warning |
+| Recruiter at a small staffing company | Candidates, checks and submissions are spread over spreadsheets and email | Candidates, checks, submissions, interviews, offers and placements in one workspace |
+| Owner or admin of that company | Colleagues need access to some records, not all | Workspaces, invitations and five roles |
+| Finance at that company | Hours, invoices, commissions and splits are worked out by hand | Records calculated and locked in the database |
+
+### 21.3 Journeys that must keep working
 
 1. **Track a submission.** Add a vendor, a contact and a job, then two submissions through different vendors.
    - The same vendor cannot be added twice to one job, except as section 5.3 allows.
@@ -975,7 +984,7 @@ Neither side sees the other's records.
    - Approved amounts never change. Mistakes are cancelled with a reason and entered again.
    - An invoice cannot be paid beyond its total.
 
-### 21.3 Rules for every feature
+### 21.4 Rules for every feature
 
 - **Private:** no user or workspace can read or change another's records, even with a guessed id.
 - **Honest:** the app never claims that an email was sent or a call was made unless it did it.
@@ -983,14 +992,16 @@ Neither side sees the other's records.
 - **Usable on a phone:** no page scrolls sideways, except a board made to.
 - **Works without extras:** Gmail, and later AI, can be off without breaking anything.
 
+**Planned for later, without a date:** contact import on the personal pages, Outlook, WhatsApp Business, a mobile app.
+
 **Not planned:** moving money, running payroll, tax advice, deciding work eligibility, unsolicited bulk messages.
 
-### 21.4 Prices
+### 21.5 Prices
 
 Free during the beta. The landing page announces Pro at $9.99 and Premium at $19.99 per month as "coming soon".
 Neither can be bought yet.
 
-### 21.5 Open from the earlier draft
+### 21.6 Open from the earlier draft
 
 - **Open: success measures.** Suggested: people who record a submission in their first week, people still active after four
   weeks, and duplicate submissions caught. Nothing measures these today.

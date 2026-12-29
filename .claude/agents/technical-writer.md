@@ -18,7 +18,7 @@ Update a document only where the change made it untrue. Which document holds wha
 | Setup, commands, or the rules of an area | `README.md` |
 | Structure, server actions, integrations, testing, deployment | `docs/architecture/EDD.md` |
 | Tables, roles, migrations | `docs/architecture/DATABASE_SCHEMA.md` |
-| Agreed behavior | `docs/product/PRD.md` |
+| Agreed behavior | The task and `docs/product/ROADMAP.md`. `PRD.md` only when the owner changes a requirement |
 | Milestones, known problems | `docs/product/PROJECT_STATUS.md` |
 | Shared interface parts | `docs/engineering/DESIGN_SYSTEM.md` |
 | A choice that is hard to undo, once the owner agreed | a new entry in `docs/decisions/DECISIONS.md`. Never rewrite old ones |

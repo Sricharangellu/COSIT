@@ -44,15 +44,15 @@ live in GitHub issues.
 
 The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md).
 
-1. The next release: monitoring and the fixes made since the launch, Gmail sync among them. Its two database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
-2. Improve the contacts suggested from Gmail, which the owner finds inaccurate. Check "Sync now" and COSIT on a phone on live.
+1. A backup and one tested restore. Then the next release: monitoring and the fixes since the launch, with the Gmail suggestions and the date
+   filter. Its database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
+2. Compare the rebuilt Gmail suggestions with the owner's inbox. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
 4. Connect the owner's domain, an email service and a support address. **Until then, do not invite others:** Supabase's
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were
    confirmed by email.
-5. Decide on a backup, and test restoring it, before more people use COSIT.
-6. Test with an outside email address, invite a few job seekers, then open to everyone.
-7. Release the job search: a backup, a release script for its three database changes, those changes with the switch still off, then `COSIT_JOB_SEARCH=on`.
+5. Test with an outside email address, then invite a few job seekers. Opening to everyone is decision 1 of the roadmap.
+6. Release the job search: a backup, a release script for its three database changes, those changes with the switch still off, then `COSIT_JOB_SEARCH=on`.
 
 ## What only #9 has
 

@@ -3,7 +3,7 @@
 The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 29, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-**The order is a proposal** until the owner approves it. Each step still needs its own plan, and each merge and release its own yes.
+**The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each release its own yes.
 
 ## In short
 
@@ -27,36 +27,36 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-05 | Part | A message without details | The existing submission, with "Open" and "Cancel" | 1 |
 | AC-06 | Yes | Editing on the job page | | 1 |
 | AC-07 | No | The database always refuses, also after a withdrawn one | Override with a reason, recorded in the history | 1 |
-| AC-08 | Part | Off: reads skills, years and pay from pasted text | Reading a link, and a review before saving | 2 |
+| AC-08 | No | Off: reads skills and years from a pasted description, but saves them without a review | Reading a link, and a review before saving | 2 |
 | AC-09 | Yes | Add a job | | 2 |
 | AC-10 | Off | Same link, or same company and similar title, with the reason | Reference ID, description, weights, submissions of the match | 1 |
 | AC-11 | Part | Vendors are companies and recruiters are contacts, both with search and own pages | Archive, relationship status, address, similar vendors | 2 |
 | AC-12 | Part | A menu on each card, usable by keyboard | Drag and drop | 2 |
-| AC-13 | Part | Vendor, rate, next step | Recruiter, submission and follow-up date, alerts | 2 |
+| AC-13 | Yes | Vendor, rate and next step on each card | The other fields of section 6.3: recruiter, dates, alerts | 2 |
 | AC-14 | No | Separate search on contacts and companies | One search in the header over everything | 3 |
 | AC-15 | Part | Status or type on jobs and companies. A date filter for contacts waits for review | The other fields of section 7.2 | 3 |
-| AC-16 | No | | Combining filters, chips, counts | 3 |
+| AC-16 | Part | Companies combine type and name | Combining every filter, chips, counts | 3 |
 | AC-17 | No | | Saved views | 3 |
 | AC-18 | No | The pipeline is a board only | A submission table that shares its filters with the board | 3 |
 | AC-19 | Part | A job page with all its submissions | A page for one submission, reference ID, skills on live | 2 |
 | AC-20 | Part | Tasks with due dates, in the user's time zone. Follow-up date: Off | RTR expiry date and alerts, rescheduling | 4 |
-| AC-21 | Part | Counts. Rates and weekly trends: Off | Written formulas, results per vendor, response times, export | 4 |
-| AC-22 | Part | Off: rates count from the history | "Not known yet" shown apart, in every figure | 4 |
-| AC-23 | Part | Off: a score with a reason for every part, from skills the user confirmed | Evidence from the resume itself | 5 |
+| AC-21 | Part | Counts and two rates on live. `dev` removes these rates, because they are wrong. Rates from the history and weekly trends: Off | Written formulas, results per vendor, response times, export | 4 |
+| AC-22 | No | Submissions still waiting for an answer count as "no interview", on live and in the switched-off version | "Not known yet" shown apart, in every figure | 0 and 4 |
+| AC-23 | Part | Off: a score with a reason for every part, and the skills found in the text of the resume | The matching lines, and how strong the evidence is | 5 |
 | AC-24 | Yes | No AI is used. Off: a proposed fact counts only once confirmed | Keep it so when AI comes | 6 |
 | AC-25 | Yes | Row-level security, proven by tests on every pull request | | always |
-| AC-26 | Part | An audit log for organizations. Statuses of jobs and submissions: Off | Rate, RTR, override and deletion in personal workspaces | 1 |
+| AC-26 | Part | An audit log for organizations. In personal workspaces only deleted contacts and companies; statuses of jobs and submissions: Off | Rate, RTR, override, and deleted jobs and submissions in personal workspaces | 1 |
 | AC-27 | Yes | Unit, database and browser tests in CI | Tests for each new requirement | always |
-| AC-28 | Yes | Checks before each merge, trial scripts for the database | A backup, see phase 0 | always |
+| AC-28 | Yes | Checks before each merge, trial scripts for the database | GitHub does not enforce it on this plan. A backup, see phase 0 | always |
 
 ## Order of work
 
 ### Phase 0: release what is ready
 
-1. The fixes and monitoring already on `dev`.
-2. The Gmail suggestions and the date filter, together, after review.
-3. A backup and one tested restore. The PRD asks for recovery (section 14), and live has none.
-4. The job search (`COSIT_JOB_SEARCH`), with its privacy text.
+1. **A backup and one tested restore**, before the next database change on live. The PRD asks for recovery (section 14), and live has none.
+2. What is on `dev`: fixes, monitoring, the Gmail suggestions and the date filter. Database first, then the code.
+3. The job search (`COSIT_JOB_SEARCH`), with its privacy text. Before the switch goes on: show the skills read from a description for review
+   before saving (section 3.1), and leave submissions without an answer out of the rates (AC-22).
 
 *Done when* these work on live and the switch is on.
 
@@ -64,7 +64,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 
 1. **Job and vendor duplicates:** check before saving, show the existing submission with "Open" and "Cancel", and allow an override only with a
    reason. The database rule changes from "one ever" to "one active", and stays safe when two are saved at once.
-2. **Timeline of a submission:** every event of section 5.4 with its time and who did it. It extends `job_events` instead of adding a second history.
+2. **Timeline of a submission:** the events of section 5.4 that exist by then, with their time and who did it. Interviews and follow-ups join in phases 2 and 4. It extends `job_events` instead of adding a second history.
 3. **Similar jobs:** reference ID and description, weights, and the submissions of the job found.
 
 *Done when* AC-03 to AC-07, AC-10 and AC-26 are met.
@@ -76,7 +76,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 3. **Quick add and link capture:** read what a public page offers, show it for review, save only after a yes.
 4. **Vendors and recruiters:** archive, relationship status, similar vendors, and a recruiter who changes company keeps the history.
 
-*Done when* AC-08, AC-11 to AC-13 and AC-19 are met.
+*Done when* AC-08, AC-11, AC-12 and AC-19 are met, and the cards show what section 6.3 lists.
 
 ### Phase 3: search (P1)
 
@@ -100,17 +100,31 @@ Requirements next to the matching lines of the resume, with how strong the evide
 Search in plain language, summaries, drafts, calendar, browser extension, autofill. Needs a provider, a budget and the design in
 [ai-architecture.md](../architecture/ai-architecture.md). *Done when* AC-24 is proven with AI switched on.
 
+### Requirements without an acceptance criterion
+
+The PRD asks for these too, and section 19 does not list them. They belong to the phase named here.
+
+| PRD | Requirement | Today | Phase |
+| --- | --- | --- | --- |
+| 14 | A person deletes their own account | Only by writing to support. Designed for pull request 42 | 1 |
+| 14 | How long data is kept | No rule, except for errors and Gmail suggestions | 1 |
+| 14 | Export of everything a person recorded | Off. Contacts as CSV: live | 0 |
+| 3.2 | Saving an unfinished job as a draft | Not built | 2 |
+| 16 | Navigation and dashboard as described | A dashboard and seven pages. No own pages for submissions, recruiters and analytics | 2 to 4 |
+| 10 | Choosing which notifications to get | No notifications | 4 |
+
 ## Decisions the owner has to make
 
 | # | Question | Recommendation | Needed before |
 | --- | --- | --- | --- |
-| 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements | Open COSIT to others after P0 and P1. Charge money only when all 28 are met | Phase 1 |
-| 2 | Several vendors for one job are normal in the PRD. Today COSIT asks "Save anyway" when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks | Phase 1 |
-| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving a card to an RTR stage also sets the RTR field, so that the two never differ. Show "Screening" as part of "Interview" | Phase 2 |
+| 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements. The older plan in [PROJECT_STATUS.md](PROJECT_STATUS.md) opens COSIT to everyone even earlier | Invite a few people after phase 0, open to everyone after P0 and P1, and charge money only when all 28 are met | Inviting others |
+| 2 | Several vendors for one job are normal in the PRD. `dev` asks "Save anyway" when a second one is marked as sent, and live warns afterwards, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks | Phase 1 |
+| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving a card to an RTR stage also sets the RTR field, so that the two never differ. Keep "Screening" as its own status, shown under "Submitted", so that a recruiter's call never counts as an interview | Phase 2 |
 | 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Phase 2 |
 | 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks | Phase 2 |
 | 6 | Reminders by email need an email service and the owner's domain | First inside COSIT, email later | Phase 4 |
 | 7 | AI costs money per use, and so far the rule is: no paid AI | Phases 1 to 5 with fixed rules. Decide on a provider and a budget before phase 6 | Phase 6 |
+| 8 | An earlier decision puts AI after billing. The PRD has no phase for billing | Plan billing between phases 3 and 6, once decision 1 is made | Phase 6 |
 
 ## How to plan from this
 

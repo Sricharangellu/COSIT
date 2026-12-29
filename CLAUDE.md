@@ -20,8 +20,8 @@ happens.
 
 1. **No coding before understanding.** For substantial features, requirements and architecture are established first, and the owner has
    approved the plan.
-2. **No self-approval.** Whoever built a change is never its only reviewer. Anything beyond a small fix gets a separate `code-reviewer`. A
-   small fix gets green CI and the owner's look at the pull request before it is merged.
+2. **No self-approval.** Whoever built a change is never its only reviewer. Every change to code gets a separate
+   `code-reviewer`. Other small changes get green CI and the owner's look at the pull request before it is merged.
 3. **No unverified completion.** Tests and deployments count only with evidence from actually running them: the command or step, and its
    result. Otherwise the status is "not tested".
 4. **No uncontrolled production changes.** Releases, destructive migrations and anything that cannot be undone need the owner's yes, for that
@@ -129,7 +129,7 @@ agents; no further question is needed.
 | Question, status, wording or another tiny change | No agent. A skill if one fits |
 | New feature or unclear request | `/discover-feature` with `product-manager`, then `solution-architect`; `ux-designer` if there is a screen |
 | Build | `/execute-task` with `frontend-engineer`, `backend-engineer`, or both when the parts are independent |
-| Bug | `/bugfix` |
+| Bug | `/bugfix`, then `code-reviewer` |
 | Any change to code | `code-reviewer`, always, and never the author. `qa-engineer` for more than a small fix |
 | Access, sign-in, database, secrets, packages | Also `security-engineer` and the two Supabase skills |
 | Anything with AI | Also `enterprise-ai-architecture` |
@@ -163,7 +163,7 @@ Say in the report which agents and skills were used, and why an expected one was
 | `ui-ux-pro-max` | Page, layout, color or type |
 | `docx`, `xlsx`, `pdf`, `pptx` | Word, Excel, PDF or slides |
 
-If a skill is missing, follow the rules above. Do not install skills or plugins without the user's yes: they can run code and
+If a skill is missing, follow the rules in section 7. Do not install skills or plugins without the user's yes: they can run code and
 change how agents behave.
 
 ## 4. Tasks and the board
