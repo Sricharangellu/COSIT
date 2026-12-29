@@ -33,6 +33,13 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- A date typed without its time is no longer dropped while COSIT says "Task added.": the form asks for the time and keeps what was typed
+- After a refused save, the first field with a problem gets the focus and its message is read out. "Try again" on an error page loads the page again,
+  and the keyboard stays at a delete button when it asks for confirmation
+- Losing the connection while saving no longer replaces the page: the form and its text stay, with a message
+- When sign-in is not working, COSIT says so instead of "Email or password is incorrect" or "link expired", keeps people logged in, and logs it.
+  The hourly check notices it too. Logging out then still works on the device in use
+- A sign-up link works only in the browser that signed up, so nobody can be logged in to someone else's account by a link
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails

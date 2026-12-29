@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 export const PLACES = [
   "contact export", "export", "gmail", "gmail connect", "gmail connection save", "gmail disconnect", "gmail new contact", "gmail scan time",
   "gmail sync result", "gmail sync time", "half-saved candidate", "job search", "password reset request", "password update", "personal records",
-  "resumes", "sign out other sessions", "sign up", "workspace", "workspace records",
+  "resumes", "sign in", "sign out other sessions", "sign up", "workspace", "workspace records",
 ] as const;
 export type Place = (typeof PLACES)[number];
 

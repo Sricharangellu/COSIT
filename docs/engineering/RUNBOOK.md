@@ -7,11 +7,11 @@ the live site needs the owner's yes.
 
 - Every hour, `.github/workflows/monitor.yml` opens `https://cosit-alpha-sandy.vercel.app/api/health`. When it fails four times in a row, the run
   fails and GitHub emails the person who last changed its schedule. Failed runs must be turned on in GitHub under Settings → Notifications → Actions.
-- `{"ok":true}` means: the app answers, the database answers, and there were fewer than 10 errors in the last two hours.
+- `{"ok":true}` means: the app answers, the database and the sign-in service answer, and there were fewer than 10 errors in the last two hours.
 - Someone sends you the reference from an error message.
 
 It does not notice: errors in the browser, a wrong result without an error, emails that never arrive, and probably errors in `src/proxy.ts` that
-affect only some addresses. Refusals count as errors too: one person whose Gmail access expired and who tries ten times causes an alarm.
+affect only some addresses. The sign-in service can answer the check and still refuse people; that is noticed once it caused 10 errors. Refusals count as errors too: one person whose Gmail access expired and who tries ten times causes an alarm.
 
 GitHub may start the check late, and stops running it when the month's free minutes are used up. It needs about 720 of 2,000, and the tests use the rest. While the database is down, errors are only in Vercel's log, which the free plan keeps for about an hour.
 

@@ -1,22 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { safeNext } from "@/lib/next-path";
 import { createClient } from "@/lib/supabase/server";
 
-// Handles the link in the sign-up confirmation email.
+// Handles the link in the sign-up confirmation email. It accepts only a code, which works in the browser that signed up. A link with a
+// token would work anywhere, so someone could send a link that signs other people in to the sender's account.
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
-  const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  const supabase = await createClient();
-
-  let ok = false;
-  if (code) {
-    ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
-  } else if (tokenHash && type) {
-    ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
-  }
+  const ok = code ? !(await (await createClient()).auth.exchangeCodeForSession(code)).error : false;
 
   const target = request.nextUrl.clone();
   target.search = "";

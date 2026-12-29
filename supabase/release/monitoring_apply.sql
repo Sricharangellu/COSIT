@@ -25,7 +25,7 @@ declare
   -- still in the server's log with its name.
   places constant text[] := array['contact export', 'export', 'gmail', 'gmail connect', 'gmail connection save', 'gmail disconnect', 'gmail new contact',
     'gmail scan time', 'gmail sync result', 'gmail sync time', 'half-saved candidate', 'job search', 'password reset request', 'password update',
-    'personal records', 'resumes', 'sign out other sessions', 'sign up', 'workspace', 'workspace records'];
+    'personal records', 'resumes', 'sign in', 'sign out other sessions', 'sign up', 'workspace', 'workspace records'];
   routes constant text[] := array[
     '/', '/api/health', '/app', '/app/companies', '/app/companies/[id]', '/app/contacts', '/app/contacts/[id]', '/app/contacts/export',
     '/app/contacts/suggestions', '/app/export', '/app/jobs', '/app/jobs/[id]', '/app/jobs/import', '/app/jobs/new', '/app/pipeline',
