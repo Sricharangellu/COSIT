@@ -243,7 +243,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     {s.submitted_at ? (
                       <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
                     ) : (
-                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission?" />
+                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission? The calls, emails, meetings and notes logged on the job stay." />
                     )}
                   </div>
                 </details>

@@ -37,13 +37,13 @@ live in GitHub issues.
 ## Live database
 
 - It has the versions `20261221000000` to `20261226000000`, and its history lists them (checked Dec 29, 2026).
-- Not on live yet: `20261226100000` (monitoring) and `20261227000000` to `20261229000000` (job search).
+- Not on live yet: `20261226100000` (monitoring), `20261226200000` (Gmail, up to when each contact was read) and `20261227000000` to `20261229000000` (job search).
 - **There is no backup.** A mistake in the database cannot be undone.
 
 ## Next
 
-1. Gmail: find out why "Sync now" has not finished, and improve the suggested contacts. Then check COSIT on a phone.
-2. The next release: monitoring and the fixes made since the launch. Its database change goes first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
+1. The next release: monitoring and the fixes made since the launch, Gmail sync among them. Its two database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
+2. Improve the contacts suggested from Gmail, which the owner finds inaccurate. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
 4. Connect the owner's domain, an email service and a support address. **Until then, do not invite others:** Supabase's
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were

@@ -85,7 +85,8 @@ rename the heading to the date.
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
-- `20261226200000_gmail_contact_reads.sql`, also before the code goes live: up to when Gmail was read for each contact
+- Then `supabase/release/fixes_apply.sql`, also before its code goes live: `20261226100000_monitoring.sql`, and `20261226200000_gmail_contact_reads.sql`,
+  up to when Gmail was read for each contact
 - After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026

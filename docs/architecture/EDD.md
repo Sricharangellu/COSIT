@@ -136,12 +136,13 @@ its code, that is the commit on `test` whose SQL was run, not `main`.
    git fetch origin
    git worktree add --detach ../cosit-release <commit>
    cd ../cosit-release && npm ci
-   ls supabase/migrations/20261226100000_*.sql      # must show one file. Otherwise stop
+   ls supabase/migrations/20261226100000_*.sql      # one file for each version you want to mark. Otherwise stop
    ```
 
 2. **Compare.** Run `supabase/tests/structure.sql` in the SQL editor of the changed project, and in another Supabase project that has exactly the
    same versions. Is there none? Then compare with a throwaway database on your own computer, best with the same Postgres version as live (17).
-   Load only the versions that live now has, here those of Dec 21 to 26:
+   Load only the versions that live now has, here those of Dec 21 to 26. Leave out
+   what is not on live yet, for example by moving that file out of the new folder:
 
    ```bash
    createdb cosit_compare

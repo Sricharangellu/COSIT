@@ -246,8 +246,8 @@ export async function deleteJob(_: FormState, formData: FormData): Promise<FormS
   // First from its submissions, which are deleted too, and then from the job.
   const own = await supabase.from("submissions").select("id").eq("job_id", id);
   if (own.error) return finish(own, "Nothing was deleted.");
-  if (own.data.length) {
-    const freed = await keepSharedActivities(supabase, "submission_id", own.data.map((s) => s.id));
+  for (const ids of chunk(own.data.map((s) => s.id as string), 100)) {
+    const freed = await keepSharedActivities(supabase, "submission_id", ids);
     if (freed.error) return finish(freed, "Nothing was deleted.");
   }
   const detached = await keepSharedActivities(supabase, "job_id", [id]);

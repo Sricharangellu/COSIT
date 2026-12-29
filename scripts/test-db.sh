@@ -32,9 +32,13 @@ for v in 20261222000000 20261223000000 20261224000000 20261225000000 20261226000
 done > "$body"
 same_as_migrations supabase/release/apply.sql "$body"
 same_as_migrations supabase/release/trial.sql "$body"
-grep -vxE 'begin;|commit;' supabase/migrations/20261226100000_monitoring.sql > "$body"
-same_as_migrations supabase/release/monitoring_apply.sql "$body"
-same_as_migrations supabase/release/monitoring_trial.sql "$body"
+for v in 20261226100000 20261226200000; do
+  f=$(ls supabase/migrations/"$v"_*.sql)
+  echo "-- ===== $(basename "$f" .sql)"
+  grep -vxE 'begin;|commit;' "$f"
+done > "$body"
+same_as_migrations supabase/release/fixes_apply.sql "$body"
+same_as_migrations supabase/release/fixes_trial.sql "$body"
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
