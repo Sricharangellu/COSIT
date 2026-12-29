@@ -111,7 +111,7 @@ export function JobFields({ value, companies, search = false }: { value?: Partia
       <Field label="End client" htmlFor={`${p}-end_client_id`} hint="The company you'd actually work for.">
         <Select id={`${p}-end_client_id`} name="end_client_id" defaultValue={value?.end_client_id ?? ""}>
           <option value="">Unknown / not disclosed</option>
-          <CompanyOptions companies={companies} kinds={["client", "employer"]} />
+          <CompanyOptions companies={companies} kinds={["client", "employer"]} current={value?.end_client_id} />
         </Select>
       </Field>
       )}
@@ -211,7 +211,7 @@ export function SubmissionFields({
       <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
         <Select key={value?.vendor_id} id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
           <option value="">Direct application</option>
-          <CompanyOptions companies={companies} kinds={["vendor"]} />
+          <CompanyOptions companies={companies} kinds={["vendor"]} current={value?.vendor_id} />
         </Select>
       </Field>
       <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>

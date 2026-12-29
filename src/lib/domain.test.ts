@@ -1,8 +1,10 @@
 import { localToIso } from "./timezone";
 import { describe, expect, it } from "vitest";
 import {
+  containsText,
   findDuplicateSubmissions,
   formatRate,
+  furthestSubmission,
   needsFollowUp,
   pipelineStats,
   taskState,
@@ -39,7 +41,7 @@ describe("wouldDuplicate", () => {
 });
 
 describe("pipelineStats", () => {
-  it("computes counts and conversion rates", () => {
+  it("counts the submissions by their current status", () => {
     const stats = pipelineStats([
       { status: "submitted" },
       { status: "rejected" },
@@ -48,17 +50,36 @@ describe("pipelineStats", () => {
       { status: "prospect" },
       { status: "withdrawn" },
     ]);
-    expect(stats.total).toBe(6);
-    expect(stats.byStatus.submitted).toBe(1);
+    expect(stats.byStatus).toEqual({ prospect: 1, submitted: 1, screening: 0, interviewing: 1, offer: 1, accepted: 0, rejected: 1, withdrawn: 1 });
     expect(stats.active).toBe(4); // excludes rejected and withdrawn
-    expect(stats.interviewRate).toBeCloseTo(2 / 4); // interviewing + offer out of submitted, rejected, interviewing, offer
-    expect(stats.offerRate).toBeCloseTo(1 / 2);
   });
 
-  it("returns null rates with no data", () => {
-    const stats = pipelineStats([]);
-    expect(stats.interviewRate).toBeNull();
-    expect(stats.offerRate).toBeNull();
+  it("offers no rates: a rejected submission does not say how far it got", () => {
+    expect(Object.keys(pipelineStats([{ status: "rejected" }, { status: "accepted" }])).sort()).toEqual(["active", "byStatus", "total"]);
+  });
+});
+
+describe("furthestSubmission", () => {
+  const furthest = (...all: SubmissionStatus[]) => furthestSubmission(all.map((status) => ({ status })))?.status;
+  it("prefers the one that got furthest, whatever the order", () => {
+    expect(furthest("rejected", "interviewing", "submitted")).toBe("interviewing");
+    expect(furthest("submitted", "offer", "withdrawn")).toBe("offer");
+    expect(furthest("rejected", "prospect")).toBe("prospect");
+  });
+  it("shows a closed one only when nothing else is left", () => {
+    expect(furthest("withdrawn", "rejected")).toBe("rejected");
+    expect(furthest("withdrawn")).toBe("withdrawn");
+    expect(furthest()).toBeUndefined();
+  });
+});
+
+describe("containsText", () => {
+  it("searches several columns and takes every character literally", () => {
+    expect(containsText(["full_name", "email"], "rita")).toBe('full_name.ilike."%rita%",email.ilike."%rita%"');
+    // ilike needs a backslash before _ % and backslash. Inside the quotes, every backslash and " needs one more.
+    expect(containsText(["email"], "john_doe@x.com")).toBe(String.raw`email.ilike."%john\\_doe@x.com%"`);
+    expect(containsText(["title"], "Doe, John (IT)")).toBe('title.ilike."%Doe, John (IT)%"');
+    expect(containsText(["title"], '5" 100% \\')).toBe(String.raw`title.ilike."%5\" 100\\% \\\\%"`);
   });
 });
 

@@ -36,6 +36,7 @@ import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/
 import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
 import { JobHistory } from "../../_components/job-history";
+import { SaveAnyway } from "../../_components/save-anyway";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -115,7 +116,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         action={
           // What was sent stays on record. The database refuses it too, once 20261227000000_job_search.sql ran.
           sent ? null : (
-            <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions?" />
+            <ConfirmButton action={deleteJob} fields={{ id }} label="Delete job" confirmText="Delete this job and all its submissions? Calls, emails, meetings and notes that belong only to this job are deleted. Those that also belong to a contact or a company stay there. Its follow-ups stay, but no longer name the job." />
           )
         }
       />
@@ -223,6 +224,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                           </option>
                         ))}
                       </AutoSubmitSelect>
+                      <SaveAnyway />
                       <noscript><button type="submit">Update</button></noscript>
                     </ActionForm>
                   </div>
@@ -235,6 +237,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                       <input type="hidden" name="$status_before" value={s.status} />
                       <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
                       <SubmitButton>Save submission</SubmitButton>
+                      <SaveAnyway />
                     </ActionForm>
                     {s.submitted_at ? (
                       <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
@@ -255,6 +258,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
               <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
               <SubmitButton>Add submission</SubmitButton>
+              <SaveAnyway />
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
               Vendor not listed? <Link href="/app/companies" className="text-indigo-600 hover:underline">Add it under Vendors &amp; companies</Link>.

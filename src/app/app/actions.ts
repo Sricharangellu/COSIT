@@ -6,7 +6,7 @@ import { z } from "zod";
 import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
-import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import { SENT_TO_CLIENT, SUBMISSION_STATUS_LABEL, wouldDuplicate, type SubmissionStatus } from "@/lib/domain";
 import { RULES_VERSION, scoreJob } from "@/lib/job-score";
 import type { Job } from "@/lib/types";
 import { loadMe } from "./_components/search-data";
@@ -78,6 +78,18 @@ function submittedAt(status: string, existing: string | null | undefined) {
   return existing || status === "withdrawn" ? {} : { submitted_at: new Date().toISOString() };
 }
 
+/**
+ * The database deletes every activity that is linked to a deleted company, contact or job. Call this before the delete: it
+ * detaches the activities that also belong to something else, so that history stays. If the delete then fails, they have
+ * lost only the link. Tasks need nothing: the database only unlinks them.
+ */
+function keepSharedActivities(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], column: "company_id" | "contact_id" | "job_id", id: string) {
+  // A job's submissions are deleted with it, so they cannot keep an activity, and a link to one would delete it too.
+  const gone = column === "job_id" ? { job_id: null, submission_id: null } : { [column]: null };
+  const others = ["company_id", "contact_id", "job_id", "submission_id"].filter((c) => !(c in gone));
+  return supabase.from("activities").update(gone).eq(column, id).or(others.map((c) => `${c}.not.is.null`).join(","));
+}
+
 type SubmissionInput = z.output<typeof submissionSchema>;
 
 /** What to save from the submission form. Dates and the resume only when the form has them. */
@@ -132,11 +144,19 @@ export async function deleteCompany(_: FormState, formData: FormData): Promise<F
   if (sent.data.length) {
     return { error: "Nothing was deleted. You were sent to a job through this company, and that stays on record. Keep it, and write in its notes that you no longer work with it. If it is the wrong company, change the vendor of that submission first." };
   }
-  const deleted = await supabase.from("companies").delete().eq("id", id).select("id");
-  // submissions_job_direct_uniq: a job can have only one direct application.
-  if (deleted.error?.code === "23505") {
-    return { error: "Nothing was deleted. A job has a direct application and also an unsent submission through this company. Remove that submission or choose another vendor for it, then delete the company." };
+  // submissions_job_direct_uniq: a job can have only one direct application. Checked before anything changes, and again by the database.
+  const clash: FormState = { error: "Nothing was deleted. A job has a direct application and also an unsent submission through this company. Remove that submission or choose another vendor for it, then delete the company." };
+  const unsent = await supabase.from("submissions").select("job_id").eq("vendor_id", id);
+  if (unsent.error) return finish(unsent, "Nothing was deleted.");
+  if (unsent.data.length) {
+    const direct = await supabase.from("submissions").select("id").is("vendor_id", null).in("job_id", unsent.data.map((s) => s.job_id)).limit(1);
+    if (direct.error) return finish(direct, "Nothing was deleted.");
+    if (direct.data.length) return clash;
   }
+  const detached = await keepSharedActivities(supabase, "company_id", id);
+  if (detached.error) return finish(detached, "Nothing was deleted.");
+  const deleted = await supabase.from("companies").delete().eq("id", id).select("id");
+  if (deleted.error?.code === "23505") return clash;
   const result = finish(deleted, "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/companies");
@@ -182,7 +202,10 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
 
 export async function deleteContact(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
-  const result = finish(await supabase.from("contacts").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
+  const id = getId(formData);
+  const detached = await keepSharedActivities(supabase, "contact_id", id);
+  if (detached.error) return finish(detached, "Nothing was deleted.");
+  const result = finish(await supabase.from("contacts").delete().eq("id", id).select("id"), "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/contacts");
 }
@@ -220,6 +243,8 @@ export async function deleteJob(_: FormState, formData: FormData): Promise<FormS
   const sent = await supabase.from("submissions").select("id").eq("job_id", id).not("submitted_at", "is", null).limit(1);
   if (sent.error) return finish(sent, "Nothing was deleted.");
   if (sent.data.length) return { error: "This job has a submission that was sent, so it stays on record." };
+  const detached = await keepSharedActivities(supabase, "job_id", id);
+  if (detached.error) return finish(detached, "Nothing was deleted.");
   const result = finish(await supabase.from("jobs").delete().eq("id", id).select("id"), "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/jobs");
@@ -247,12 +272,38 @@ export async function setJobStage(_: FormState, formData: FormData): Promise<For
 // ---------------------------------------------------------------------------
 // Submissions
 // ---------------------------------------------------------------------------
+
+/** Many clients reject someone who arrives twice, so ask before a submission becomes the second one that was sent. */
+async function askBeforeDuplicate(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  formData: FormData,
+  next: { id?: string; job_id: string; vendor_id: string | null; status: SubmissionStatus },
+  before: SubmissionStatus = "prospect",
+): Promise<FormState | null> {
+  if (formData.get("$allowDuplicate") || SENT_TO_CLIENT.has(before) || !SENT_TO_CLIENT.has(next.status)) return null;
+  const { data, error } = await supabase
+    .from("submissions")
+    .select("id, status, vendor_id, vendor:companies(name)")
+    .eq("job_id", next.job_id);
+  if (error) return finish({ data: null, error }, "Nothing was saved.");
+  const others = data as unknown as { id: string; status: SubmissionStatus; vendor_id: string | null; vendor: { name: string } | null }[];
+  // The database refuses the same vendor twice, with its own message.
+  if (others.some((s) => s.id !== next.id && s.vendor_id === next.vendor_id)) return null;
+  const sent = wouldDuplicate(others, next.id ?? "", next.status);
+  if (!sent) return null;
+  const who = sent.vendor_id ? `Already sent by ${sent.vendor?.name ?? "another vendor"}.` : "You already applied directly.";
+  const duplicate = `${who} Many clients reject candidates who arrive twice. Nothing was saved yet.`;
+  return { error: duplicate, fieldErrors: { duplicate, duplicateStatus: next.status } };
+}
+
 export async function createSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
   const parsed = parseForm(submissionSchema, formData);
   if (parsed.error) return parsed.error;
   const { row, error: refused } = await submissionRow(parsed.data, null);
   if (refused) return refused;
+  const ask = await askBeforeDuplicate(supabase, formData, parsed.data);
+  if (ask) return ask;
   const { error } = await supabase.from("submissions").insert({ ...row, user_id: user.id });
   if (error) {
     return dbFailure(
@@ -288,6 +339,8 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (current.status !== before) return statusChanged(current.status);
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;
+  const ask = await askBeforeDuplicate(supabase, formData, { ...parsed.data, id }, current.status);
+  if (ask) return ask;
   // The status is also part of the update, for another save at the same moment.
   const saved = await supabase.from("submissions").update(row).eq("id", id).eq("status", before).select("id");
   if (!saved.error && !saved.data.length) {
@@ -302,13 +355,19 @@ export async function setSubmissionStatus(_: FormState, formData: FormData): Pro
   const { supabase } = await requireUser();
   const parsed = submissionStatusSchema.safeParse({
     id: formData.get("id"),
-    status: formData.get("status"),
+    status: formData.get("$allowDuplicate") ?? formData.get("status"),
   });
   if (!parsed.success) return { error: "Choose a status from the list." };
   const { id, status } = parsed.data;
   // Without the date it already has, a submission would get today's.
-  const { data: current, error } = await supabase.from("submissions").select("submitted_at").eq("id", id).maybeSingle();
+  const { data: current, error } = await supabase
+    .from("submissions")
+    .select("submitted_at, status, job_id, vendor_id")
+    .eq("id", id)
+    .maybeSingle<{ submitted_at: string | null; status: SubmissionStatus; job_id: string; vendor_id: string | null }>();
   if (error) return finish({ data: null, error }, "Nothing was saved.");
+  const ask = current && (await askBeforeDuplicate(supabase, formData, { id, job_id: current.job_id, vendor_id: current.vendor_id, status }, current.status));
+  if (ask) return ask;
   const change = { status, ...submittedAt(status, current?.submitted_at), ...(status === "prospect" && jobSearchEnabled() ? { confirmed_on: null } : {}) };
   return finish(await supabase.from("submissions").update(change).eq("id", id).select("id"), "Nothing was saved.");
 }

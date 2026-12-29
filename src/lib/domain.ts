@@ -68,7 +68,7 @@ export const PIPELINE_COLUMNS: SubmissionStatus[] = [
 export const CLOSED_STATUSES: SubmissionStatus[] = ["rejected", "withdrawn"];
 
 /** Statuses meaning the candidate's profile has actually gone to the client via this vendor. */
-const SENT_TO_CLIENT: ReadonlySet<SubmissionStatus> = new Set([
+export const SENT_TO_CLIENT: ReadonlySet<SubmissionStatus> = new Set([
   "submitted",
   "screening",
   "interviewing",
@@ -130,39 +130,32 @@ export type PipelineStats = {
   total: number;
   byStatus: Record<SubmissionStatus, number>;
   active: number;
-  /** Share of sent submissions that reached at least an interview. */
-  interviewRate: number | null;
-  /** Share of interviews that reached at least an offer. */
-  offerRate: number | null;
 };
 
-const REACHED_INTERVIEW: ReadonlySet<SubmissionStatus> = new Set(["interviewing", "offer", "accepted"]);
-const REACHED_OFFER: ReadonlySet<SubmissionStatus> = new Set(["offer", "accepted"]);
-
+/** Counts by current status. No rates: a rejected submission does not say whether there was an interview first. */
 export function pipelineStats(submissions: { status: SubmissionStatus }[]): PipelineStats {
   const byStatus = Object.fromEntries(SUBMISSION_STATUSES.map((s) => [s, 0])) as Record<
     SubmissionStatus,
     number
   >;
-  let sent = 0;
-  let interviews = 0;
-  let offers = 0;
-  for (const { status } of submissions) {
-    byStatus[status] += 1;
-    if (SENT_TO_CLIENT.has(status) || status === "rejected") sent += 1;
-    if (REACHED_INTERVIEW.has(status)) interviews += 1;
-    if (REACHED_OFFER.has(status)) offers += 1;
-  }
+  for (const { status } of submissions) byStatus[status] += 1;
   const active = submissions.filter(
     (s) => !CLOSED_STATUSES.includes(s.status) && s.status !== "accepted",
   ).length;
-  return {
-    total: submissions.length,
-    byStatus,
-    active,
-    interviewRate: sent > 0 ? interviews / sent : null,
-    offerRate: interviews > 0 ? offers / interviews : null,
-  };
+  return { total: submissions.length, byStatus, active };
+}
+
+/** The submission that got furthest. A closed one only when no other is left. */
+export function furthestSubmission<T extends { status: SubmissionStatus }>(submissions: T[]): T | undefined {
+  const order: SubmissionStatus[] = ["withdrawn", "rejected", ...PIPELINE_COLUMNS];
+  return submissions.toSorted((a, b) => order.indexOf(b.status) - order.indexOf(a.status))[0];
+}
+
+/** A PostgREST `or` filter for rows with this text in any of the columns. Every character counts as typed. */
+export function containsText(columns: string[], text: string): string {
+  const pattern = `%${text.replace(/[%_\\]/g, "\\$&")}%`;
+  const quoted = `"${pattern.replace(/[\\"]/g, "\\$&")}"`;
+  return columns.map((c) => `${c}.ilike.${quoted}`).join(",");
 }
 
 export function formatRate(rate: number | string | null, unit: RateUnit = "hourly"): string {

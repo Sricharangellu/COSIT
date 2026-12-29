@@ -10,13 +10,14 @@ vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 vi.mock("./_components/search-data", () => ({ loadMe: vi.fn() }));
 const { requireUser } = await import("@/lib/auth");
 const { jobSearchEnabled } = await import("@/lib/env");
-const { deleteCompany, updateSubmission } = await import("./actions");
+const { deleteCompany, deleteContact, deleteJob, setSubmissionStatus, updateSubmission } = await import("./actions");
 
 type Row = Record<string, unknown>;
 type Answer = { data: unknown; error: { code: string; message: string } | null };
 const ID = "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const JOB = "4f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const VENDOR = "5f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+const OWNER = "7f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const SENT_AT = "2026-01-02T10:00:00+00:00";
 
 let tables: Record<string, Row[]>;
@@ -54,6 +55,9 @@ function from(table: string) {
     eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), query),
     is: (k: string, v: null) => (filters.push((r) => r[k] === v), query),
     not: (k: string, _: "is", v: null) => (filters.push((r) => r[k] !== v), query),
+    in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), query),
+    // Understands only "a.not.is.null,b.not.is.null".
+    or: (any: string) => (filters.push((r) => any.split(",").some((x) => r[x.replace(/\.not\.is\.null$/, "")] != null)), query),
     single: () => one({ code: "PGRST116", message: "no rows" }),
     maybeSingle: () => one(null),
     then: (done: (a: Answer) => void) => done(run()),
@@ -73,7 +77,7 @@ beforeEach(() => {
   vi.mocked(jobSearchEnabled).mockReturnValue(false);
   meanwhile = null;
   refuse = () => null;
-  tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null }], companies: [{ id: VENDOR, name: "Vendor A" }] };
+  tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [] };
 });
 
 describe.each([false, true])("updateSubmission, job search %s", (search) => {
@@ -114,6 +118,68 @@ describe.each([false, true])("updateSubmission, job search %s", (search) => {
   });
 });
 
+describe("a job that was already sent through another vendor", () => {
+  const OTHER = "6f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+  const move = (status: string, more: Record<string, string> = {}) => setSubmissionStatus({}, form({ id: ID, status, ...more }));
+  const asks = { fieldErrors: { duplicate: expect.stringMatching(/^Already sent by Apex\./), duplicateStatus: "submitted" } };
+  beforeEach(() => {
+    tables.submissions!.push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "interviewing", submitted_at: SENT_AT });
+  });
+
+  it("asks before the status becomes sent, and saves nothing", async () => {
+    expect(await move("submitted")).toMatchObject(asks);
+    expect(submission()).toMatchObject({ status: "prospect", submitted_at: null });
+  });
+  it("saves as usual once confirmed, although the list shows the old status again", async () => {
+    expect(await move("prospect", { $allowDuplicate: "submitted" })).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ status: "submitted", submitted_at: expect.any(String) });
+  });
+  it("asks in the edit form too", async () => {
+    const values = { id: ID, job_id: JOB, vendor_id: VENDOR, $status_before: "prospect", status: "submitted" };
+    expect(await updateSubmission({}, form(values))).toMatchObject(asks);
+    expect(submission().status).toBe("prospect");
+    expect(await updateSubmission({}, form({ ...values, $allowDuplicate: "submitted" }))).toEqual({ ok: true });
+    expect(submission().status).toBe("submitted");
+  });
+  it("does not ask when it stays unsent, was sent already, or the other one is closed", async () => {
+    expect(await move("withdrawn")).toEqual({ ok: true });
+    Object.assign(submission(), { status: "submitted", submitted_at: SENT_AT });
+    expect(await move("interviewing")).toEqual({ ok: true });
+    Object.assign(submission(), { status: "prospect", submitted_at: null });
+    tables.submissions![1]!.status = "rejected";
+    expect(await move("submitted")).toEqual({ ok: true });
+  });
+});
+
+describe.each([
+  { table: "contacts", column: "contact_id", remove: deleteContact, id: OWNER, keeps: ["job_id", "submission_id", "company_id"] },
+  { table: "jobs", column: "job_id", remove: deleteJob, id: JOB, keeps: ["contact_id", "company_id"] },
+])("deleting from $table", ({ table, column, remove, id, keeps }) => {
+  const linked = () => tables.activities!.filter((a) => a[column] === id).map((a) => a.id);
+  beforeEach(() => {
+    tables[table] = [{ id }];
+    const none = { company_id: null, contact_id: null, job_id: null, submission_id: null };
+    tables.activities = [{ ...none, id: "alone", [column]: id }, ...keeps.map((k) => ({ ...none, id: k, [column]: id, [k]: "other" }))];
+  });
+
+  it("first detaches the entries that also belong elsewhere", async () => {
+    let left: unknown[] = [];
+    refuse = (t, change) => {
+      if (t === table && change === "delete") left = linked();
+      return null;
+    };
+    await expect(remove({}, form({ id }))).rejects.toThrow(`redirect /app/${table}`);
+    expect(left).toEqual(["alone"]); // the database deletes what is still linked
+    expect(tables[table]).toHaveLength(0);
+  });
+  it("deletes nothing when they cannot be detached", async () => {
+    refuse = (t) => (t === "activities" ? "57014" : null);
+    expect((await remove({}, form({ id }))).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
+    expect(tables[table]).toHaveLength(1);
+    expect(linked()).toHaveLength(keeps.length + 1);
+  });
+});
+
 describe("deleteCompany", () => {
   const remove = () => deleteCompany({}, form({ id: VENDOR }));
 
@@ -129,6 +195,36 @@ describe("deleteCompany", () => {
   it("still deletes a company with only unsent submissions, or none", async () => {
     await expect(remove()).rejects.toThrow("redirect /app/companies");
     expect(tables.companies).toHaveLength(0);
+  });
+  describe("the history of its contacts and jobs", () => {
+    const entry = (id: string, links: Row) => ({ id, company_id: VENDOR, contact_id: null, job_id: null, submission_id: null, ...links });
+    const linked = () => tables.activities!.filter((a) => a.company_id === VENDOR).map((a) => a.id);
+    beforeEach(() => {
+      tables.activities = [entry("contact", { contact_id: "c1" }), entry("job", { job_id: JOB }), entry("submission", { submission_id: ID }), entry("company", {})];
+    });
+
+    it("is taken off the company before the company is deleted", async () => {
+      let left: unknown[] = [];
+      refuse = (table, change) => {
+        if (table === "companies" && change === "delete") left = linked();
+        return null;
+      };
+      await expect(remove()).rejects.toThrow("redirect /app/companies");
+      expect(left).toEqual(["company"]); // the database deletes what is still linked
+      expect(tables.activities).toHaveLength(4);
+    });
+    it("stops the delete when it cannot be taken off", async () => {
+      refuse = (table) => (table === "activities" ? "57014" : null);
+      expect((await remove()).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
+      expect(tables.companies).toHaveLength(1);
+      expect(linked()).toHaveLength(4);
+    });
+    it("stays linked when a direct application stops the delete", async () => {
+      tables.submissions!.push({ id: "direct", job_id: JOB, vendor_id: null, status: "prospect", submitted_at: null });
+      expect((await remove()).error).toMatch(/^Nothing was deleted\. .*direct application.*Remove/);
+      expect(tables.companies).toHaveLength(1);
+      expect(linked()).toHaveLength(4);
+    });
   });
   it("deletes nothing when the submissions cannot be read", async () => {
     const real = tables;
