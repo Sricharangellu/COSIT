@@ -73,24 +73,28 @@ for (const migrations of ["live", "all"]) await runInBrowser(
     const cookie = async () => (await ann.context().cookies()).find((c) => c.name === "sb-localhost-auth-token");
     const holdSession = async (session) => ann.context().addCookies([{ ...(await cookie()), value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` }]);
     const expire = async () => holdSession(await api.expiredSession("ann@test.invalid"));
-    const renewals = (count) => assert.equal(api.renewed.length, count, "times the session was renewed");
+    const held = async () => JSON.parse(Buffer.from((await cookie()).value.replace("base64-", ""), "base64url").toString());
+    const renewals = async (count) => {
+      assert.equal(api.renewed.length, count, "times the session was renewed");
+      assert.ok((await held()).expires_at > Date.now() / 1000, "the browser holds the renewed session");
+    };
     // Next.js loads linked pages in the background, four at a time. One that starts just after the session is over renews it too,
     // so on a slow computer the count would differ. Only what the person does counts here.
     const noBackground = (route) => (route.request().headers()["next-router-prefetch"] ? route.abort() : route.continue());
     await ann.route("**/*", noBackground);
     await expire();
     await open(ann, "/app/tasks");
-    renewals(1);
+    await renewals(1);
     await expire();
     await ann.getByLabel("New follow-up").fill("Typed for over an hour");
     await ann.getByRole("button", { name: "Add", exact: true }).click();
     await ann.getByText("Typed for over an hour").waitFor();
-    renewals(2);
+    await renewals(2);
     await expire();
     await open(ann, "/login");
     assert.equal(ann.url(), `${base}/app`, "still signed in");
-    renewals(3); // the renewed session came along with the redirect
-    const good = JSON.parse(Buffer.from((await cookie()).value.replace("base64-", ""), "base64url").toString());
+    await renewals(3); // the renewed session came along with the redirect
+    const good = await held();
     await holdSession({ ...(await api.expiredSession("ann@test.invalid")), refresh_token: "unknown" });
     await ann.goto(`${base}/app/tasks`);
     await ann.waitForURL(`${base}/login`);
