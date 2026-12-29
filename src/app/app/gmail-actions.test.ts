@@ -99,6 +99,13 @@ function from(table: keyof typeof db) {
     limit: () => query,
     range: (a: number, b: number) => ((range = [a, b]), query),
     eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), query),
+    is: (k: string, v: null) => (tests.push((r) => (r[k] ?? null) === v), query),
+    // Only "empty or earlier than".
+    or: (v: string) => {
+      const [, k, before] = /^(\w+)\.is\.null,\w+\.lt\.(.+)$/.exec(v)!;
+      tests.push((r) => r[k!] == null || String(r[k!]) < before!);
+      return query;
+    },
     in: (k: string, v: unknown[]) => (tests.push((r) => v.includes(r[k])), query),
     not: (k: string) => (tests.push((r) => r[k] != null), query),
     ilike: (k: string, v: string) => (tests.push((r) => ilike(v).test(String(r[k]))), query),
@@ -481,6 +488,39 @@ describe("saveSuggestedContact", () => {
     mailbox = mails(201, "john_doe@test.invalid", 20);
     expect((await save({})).message).toBe("John saved with 200 emails logged. Not everything is read yet. Press Sync now on your Profile page in a minute to continue.");
     expect(await syncGmail()).toEqual({ ok: true, message: "1 new email logged." });
+  });
+});
+
+describe("emails that stayed with a company after their contact was deleted", () => {
+  const at = (id: string) => new Date(mailbox.find((m) => m.id === id)!.at).toISOString();
+  const kept = (id: string, contactId: string | null = null) =>
+    db.activities.push({ id, kind: "email", external_id: `gmail:${id}`, contact_id: contactId, company_id: "acme", user_id: "u1", occurred_at: at(id) });
+
+  it("belong to the person again when saved from a suggestion", async () => {
+    db.contacts = [contact("Sam", "sam@test.invalid", daysAgo(1))];
+    mailbox = [...mails(3, "rita@test.invalid", 20), ...mails(1, "someone@test.invalid", 20)];
+    ["r0", "r1"].forEach((id) => kept(id));
+    kept("r2", "Sam"); // has a contact, so it stays there
+    kept("s0"); // from someone else
+    const form = new FormData();
+    form.set("email", "rita@test.invalid");
+    form.set("full_name", "Rita");
+    expect((await saveSuggestedContact({}, form)).message).toBe("Rita saved with 2 emails logged.");
+    const rita = db.contacts.at(-1)!;
+    expect(db.activities.map((a) => a.contact_id)).toEqual([rita.id, rita.id, "Sam", null]);
+    expect(db.activities[0]!.company_id).toBe("acme");
+    expect(rita.last_contacted_at).toBe(at("r0"));
+  });
+
+  it("belong to the person again after a sync, over several presses, without moving the last contact back", async () => {
+    mailbox = mails(230, "rita@test.invalid", 20);
+    mailbox.forEach((m) => kept(m.id));
+    db.contacts[0]!.last_contacted_at = daysAgo(1);
+    expect((await syncGmail()).message).toMatch(/^200 .*Not everything/);
+    expect(await syncGmail()).toEqual({ ok: true, message: "30 new emails logged." });
+    expect(db.activities.every((a) => a.contact_id === "Rita")).toBe(true);
+    expect(db.activities).toHaveLength(230);
+    expect(db.contacts[0]!.last_contacted_at).toBe(daysAgo(1));
   });
 });
 

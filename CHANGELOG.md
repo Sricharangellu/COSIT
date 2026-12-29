@@ -54,6 +54,7 @@ rename the heading to the date.
 - Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
 - Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
   change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted
+- When you delete a contact and save the same person again, the emails that stayed with the company belong to the contact again
 - Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
   Before, a large mailbox made it fail, or it skipped emails
 - Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`

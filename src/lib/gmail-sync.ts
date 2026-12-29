@@ -61,11 +61,11 @@ async function fetchMetas(accessToken: string, ids: string[]): Promise<GmailMess
   return out;
 }
 
-/** The ids of these messages that are not logged yet, in the same order. */
+/** The ids of these messages that are not logged yet, or lost their contact when it was deleted, in the same order. */
 async function notLogged(supabase: SupabaseClient, userId: string, ids: string[]): Promise<string[]> {
   const logged = new Set<string>();
   for (const batch of chunk(ids, IDS_PER_LOOKUP)) {
-    const saved = await supabase.from("activities").select("external_id").eq("user_id", userId).in("external_id", batch.map((id) => `gmail:${id}`));
+    const saved = await supabase.from("activities").select("external_id").eq("user_id", userId).not("contact_id", "is", null).in("external_id", batch.map((id) => `gmail:${id}`));
     for (const a of must<{ external_id: string }[]>(saved)) logged.add(a.external_id);
   }
   return ids.filter((id) => !logged.has(`gmail:${id}`));
@@ -180,9 +180,32 @@ async function save(supabase: SupabaseClient, userId: string, activities: (Email
   const { data, error } = await supabase
     .from("activities")
     .upsert(rows, { onConflict: "user_id,external_id", ignoreDuplicates: true })
-    .select("id");
+    .select("external_id");
   if (error) throw new SaveError(error);
-  return data?.length ?? 0;
+  const added = new Set(data.map((a) => a.external_id as string));
+  return added.size + (await linkAgain(supabase, userId, rows.filter((r) => !added.has(r.external_id))));
+}
+
+/** Emails that stayed with a company when their contact was deleted belong to the contact again. Returns how many. */
+async function linkAgain(supabase: SupabaseClient, userId: string, rows: EmailActivity[]): Promise<number> {
+  let linked = 0;
+  for (const id of new Set(rows.map((r) => r.contact_id))) {
+    const own = rows.filter((r) => r.contact_id === id);
+    const last = own.map((r) => r.occurred_at).sort().at(-1)!;
+    // The database does this for new entries only. First, because linked emails are not looked at again.
+    const contact = await supabase.from("contacts").update({ last_contacted_at: last }).eq("id", id).or(`last_contacted_at.is.null,last_contacted_at.lt.${last}`);
+    if (contact.error) throw new SaveError(contact.error);
+    const { data, error } = await supabase
+      .from("activities")
+      .update({ contact_id: id })
+      .eq("user_id", userId)
+      .is("contact_id", null)
+      .in("external_id", own.map((r) => r.external_id))
+      .select("id");
+    if (error) throw new SaveError(error);
+    linked += data.length;
+  }
+  return linked;
 }
 
 /**
