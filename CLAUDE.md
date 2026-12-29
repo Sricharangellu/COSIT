@@ -31,8 +31,9 @@ If you were started as one of the specialists, follow your own role file. Do not
 
 ## 2. Project
 
-A vendor-centric platform to manage job opportunities and submissions: one job, several vendors, each submission with its own history. `/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job
-to the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
+A vendor-centric platform to manage job opportunities and submissions: one job, several vendors, each submission with its own history.
+`/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job to
+the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
 
 Repository: `Sricharangellu/COSIT` (formerly `careeros`). Launch is to job seekers first.
 
@@ -100,7 +101,9 @@ npm run build:test && npm run test:e2e   # browser tests (also need Playwright a
 - Env: copy `.env.example` → `.env.local`. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   are required; `src/lib/env.ts` throws a clear error if they are missing.
 
-## 3. Agents
+## 3. Agents and skills
+
+### Agents (`.claude/agents/`)
 
 | Agent | Responsibility |
 | --- | --- |
@@ -121,6 +124,30 @@ through the role files yourself, say that the review was not independent, and le
 
 - Give each agent a goal, inputs, expected output, limits and a "done when" check.
 - Agents have the same limits as you. An agent's "done" is not proof: look at the diff and the test results.
+
+### Skills and commands
+
+| In this repository | Use it for |
+| --- | --- |
+| `/discover-feature` | An idea or issue: requirements, design and tasks before any code |
+| `/execute-task` | One agreed task, up to a tested change |
+| `/bugfix` | Cause of a bug, a failing test, the fix |
+| `/review-release` | Go or no-go before a release. Read-only |
+| `/incident-response` | The live site is down, or data is lost, wrong or leaked |
+| `/milestone` | A milestone against its definition of done |
+| `/retrospective` | What to improve after a feature or milestone |
+| `supabase` | Anything with Supabase: database, sign-in, access rules |
+| `supabase-postgres-best-practices` | Tables, queries and indexes, before writing SQL |
+| `enterprise-ai-architecture` | Anything that calls an AI model or prepares for it |
+
+| Only if installed on the computer | Use it for |
+| --- | --- |
+| `karpathy-coding-guidelines` | Any code change |
+| `ui-ux-pro-max` | Page, layout, color or type |
+| `docx`, `xlsx`, `pdf`, `pptx` | Word, Excel, PDF or slides |
+
+If a skill is missing, follow the rules above. Do not install skills or plugins without the user's yes: they can run code and
+change how agents behave.
 
 ## 4. Tasks and the board
 
@@ -192,16 +219,6 @@ tools must read them. What matters most:
 - **Interface:** reuse the existing look. Check phone width, keyboard, contrast, and the empty and error states. No decorative gradients,
   cards inside cards or filler text.
 - **Checks:** never weaken a test, skip a check or hide a failing one.
-
-| Task | Skill |
-| --- | --- |
-| Database, sign-in or access rules | `supabase`, `supabase-postgres-best-practices` (in this repository) |
-| Any code change | `karpathy-coding-guidelines` (if installed) |
-| Page, layout, color or type | `ui-ux-pro-max` (if installed) |
-| Word, Excel, PDF or slides | `docx`, `xlsx`, `pdf`, `pptx` (if installed) |
-
-If a skill is missing, follow the rules above. Do not install skills or plugins without the user's yes: they can run code and
-change how agents behave.
 
 ## 8. Git
 
