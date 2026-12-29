@@ -4,7 +4,7 @@
 | --- | --- |
 | `docs/product/` | What COSIT must do (`PRD.md`), what is done and next (`PROJECT_STATUS.md`) |
 | `docs/architecture/` | How it is built, tested and deployed (`EDD.md`), tables and roles (`DATABASE_SCHEMA.md`), AI design |
-| `docs/engineering/` | How to build consistently (`DESIGN_SYSTEM.md`), how a task moves (`WORKFLOW.md`) |
+| `docs/engineering/` | How to build consistently (`DESIGN_SYSTEM.md`), how a task moves (`WORKFLOW.md`), what to do when COSIT is broken (`RUNBOOK.md`) |
 | `docs/decisions/` | Why it is like this (`DECISIONS.md`). Add entries, never rewrite old ones |
 | `docs/releases/` | One page per release or incident |
 | `CHANGELOG.md` | What changed for people who use or run COSIT |

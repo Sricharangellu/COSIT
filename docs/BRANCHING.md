@@ -15,12 +15,36 @@
 
 For an urgent fix, branch `hotfix/name` from `main`, open a pull request into `main`, then bring it back into `dev`.
 
+GitHub's **Revert** button makes a branch like `revert-46-test`, which may go straight into `main` too. Merge it with a merge commit and bring it back
+into `dev`. Git then counts the reverted change as merged already: to release it again later, first revert the revert. When the live site
+is broken, going back a version in Vercel is faster: [RUNBOOK.md](engineering/RUNBOOK.md#go-back-a-version).
+
+## Security updates from Dependabot
+
+GitHub always opens these against the default branch, `main`, whatever `target-branch` says
+([reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch-)).
+`.github/dependabot.yml` therefore names their branches `hotfix/...`, and they follow the path of an urgent fix:
+
+1. Read what changed, wait for green CI and try the preview if Vercel builds one.
+2. Merge into `main` with **Create a merge commit**. This releases to the live site, so it needs the owner's yes like any release.
+3. Bring `main` back into `dev` with a pull request from a short-lived branch.
+
+If one arrives as `dependabot/...` instead, the branch flow check refuses it, and merging it anyway would not reach the live site.
+Make a branch with an allowed name from it, open a pull request into `main` from that, and close the first one:
+
+```bash
+git fetch origin && git switch -c hotfix/<package> origin/dependabot/<rest of the name>
+```
+
+The setting works only once `dependabot.yml` is on `main`, and "Dependabot security updates" must be on in the repository's settings.
+
 ## What is enforced
 
 The repository is private on the free GitHub plan, so GitHub cannot block a merge or push. Instead:
 
 - **Production build guard** (`vercel.json`): Vercel skips the production build unless `main` was updated by a
-  merge commit from `test` or `hotfix/*`. It needs "Automatically expose System Environment Variables" on in Vercel.
+  merge commit from `test`, `hotfix/*` or a revert. It needs "Automatically expose System Environment Variables" on in Vercel. If a build
+  was skipped by mistake: [RUNBOOK.md](engineering/RUNBOOK.md#the-live-site-stays-old-after-a-merge).
 - **Branch flow check** (GitHub Actions): turns red on a pull request from the wrong branch, or a direct push.
 - **Local hook**: rejects `git push` to `main` or `test`. It is switched on by `npm install`.
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
-await runInBrowser("Workspaces test", async ({ base, create, invite, person, shot, signUp, step }) => {
+await runInBrowser("Workspaces test", async ({ api, base, create, invite, person, shot, signUp, step }) => {
   const ann = await person();
   await ann.goto(`${base}/w/not-signed-in`);
   await ann.waitForURL(/\/login$/);
@@ -33,7 +33,29 @@ await runInBrowser("Workspaces test", async ({ base, create, invite, person, sho
 
   await ann.getByRole("link", { name: "Team" }).click();
   await ann.waitForURL(`${acme}/team`);
+  // A failed save keeps what was typed, whether the address is wrong or the database does not answer.
+  const email = ann.getByLabel("Email", { exact: true });
+  const role = ann.getByLabel("Role", { exact: true });
+  await role.selectOption({ label: "Recruiter" });
+  for (const [typed, refuse, message] of [
+    ["rita@", null, /email/i],
+    ["rita@test.invalid", (call) => call.startsWith("POST /rest/v1/rpc/invite_member"), /nothing was saved/],
+  ]) {
+    api.refuse(refuse);
+    await email.fill(typed);
+    await ann.getByRole("button", { name: "Create invitation link" }).click();
+    await ann.locator("form").filter({ has: email }).locator("[data-field-error], [role=alert]").filter({ hasText: message }).waitFor();
+    await ann.getByRole("button", { name: "Create invitation link" }).waitFor();
+    assert.deepEqual([await email.inputValue(), await role.inputValue()], [typed, "recruiter"], "the form keeps what was typed");
+  }
+  api.refuse(null);
+  step("an invitation that could not be saved keeps the email and the role");
   const link = await invite(ann, "rita@test.invalid", "Recruiter");
+  assert.equal(await email.inputValue(), "", "ready for the next person");
+  await email.fill("fred@");
+  await ann.getByRole("button", { name: "Create invitation link" }).click();
+  await ann.locator("[data-field-error]").filter({ hasText: /email/i }).waitFor();
+  assert.equal(await ann.getByLabel("Invitation link").inputValue(), link, "a failed next invitation leaves the last link, which is shown only once");
   assert.match(link, /\/invite\/[0-9a-f]{64}$/);
   await shot(ann, "2-team-invitation");
   const rita = await person();

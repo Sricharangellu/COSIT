@@ -19,6 +19,15 @@ $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
--- Supabase does this too, which is why migrations must revoke what a role should not have.
-alter default privileges in schema public grant all on tables to anon, authenticated;
+-- The rights that Supabase itself gives on new tables of the live project (checked on Dec 28, 2026). They include neither reading nor
+-- writing, so a migration that forgets a grant fails here and not on the live site. New functions can be run by everyone;
+-- granting them by name as well, as Supabase does on some projects, makes a migration that revokes only from "public" fail here.
 alter default privileges in schema public grant execute on functions to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated; -- on some projects too
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;
+-- Supabase keeps extensions in a schema of their own.
+create schema if not exists extensions;
+create extension if not exists pgcrypto schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
+set search_path = "$user", public, extensions;
+do $$ begin execute format('alter database %I set search_path = "$user", public, extensions', current_database()); end $$;

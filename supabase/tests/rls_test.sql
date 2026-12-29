@@ -172,5 +172,32 @@ do $$ begin
           where user_id = '00000000-0000-0000-0000-00000000000a') = 'alice@gmail.com', 'alice gmail untouched by bob';
 end $$;
 
+-- ---- Every table, also one that a later migration adds
+do $$ declare found text; begin
+  select string_agg(relname, ', ' order by relname) into found from pg_class
+    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity;
+  assert found is null, 'tables without row-level security: ' || found;
+
+  -- Without security_invoker, a view shows everyone the records that its owner may see. A materialized view cannot have it.
+  select string_agg(relname, ', ' order by relname) into found from pg_class c
+    where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')
+      and not exists (select 1 from pg_options_to_table(c.reloptions) where option_name = 'security_invoker' and option_value::boolean);
+  assert found is null, 'views without security_invoker: ' || found;
+
+  select string_agg(relname, ', ' order by relname) into found from pg_class
+    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'f')
+      and (has_table_privilege('anon', oid, 'select, insert, update, delete, truncate, references, trigger')
+        or has_any_column_privilege('anon', oid, 'select, insert, update, references'));
+  assert found is null, 'signed-out visitors have rights on: ' || found;
+
+  -- Add a function here only when signed-out visitors need it. Trigger functions are left out: Postgres refuses to run them directly.
+  select string_agg(oid::regprocedure::text, ', ' order by proname) into found from pg_proc
+    where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('anon', oid, 'execute')
+      and oid not in ('public.record_error(text, text, text)'::regprocedure, 'public.health()'::regprocedure);
+  assert found is null, 'signed-out visitors may run: ' || found;
+  assert has_function_privilege('anon', 'public.record_error(text, text, text)', 'execute')
+    and has_function_privilege('anon', 'public.health()', 'execute'), 'signed-out visitors can report errors and ask for health';
+end $$;
+
 rollback;
 \echo 'ALL RLS TESTS PASSED'

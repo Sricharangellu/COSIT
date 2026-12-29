@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, Input } from "@/components/ui";
 import { readRecoveryLink, type RecoveryTokens } from "@/lib/recovery-link";
@@ -14,6 +14,8 @@ export function ResetPasswordForm() {
   // undefined until the link has been read: the part after # never reaches the server.
   const [tokens, setTokens] = useState<RecoveryTokens | null>();
   const [done, setDone] = useState(false);
+  const sent = useRef(false);
+  const [sentBefore, setSentBefore] = useState(false);
 
   useEffect(() => {
     const found = readRecoveryLink(window.location.hash);
@@ -42,7 +44,7 @@ export function ResetPasswordForm() {
     return (
       <>
         <p role="alert" className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-          This link is invalid, has expired or was already used. Your password has not been changed.
+          This link is invalid, has expired or was already used.{sentBefore ? null : " Your password has not been changed."}
         </p>
         <p className="mt-6 text-center text-sm">
           <Link href="/forgot-password" className={linkClass}>
@@ -54,10 +56,16 @@ export function ResetPasswordForm() {
   }
 
   const save = async (state: FormState, formData: FormData) => {
+    // If the answer to an earlier try was lost, that try may have changed the password and used up the link.
+    const before = sent.current;
+    sent.current = true;
     const result = await updatePassword(state, formData);
     if (result.ok) setDone(true);
     // The session behind the link is gone, so offer a new link instead of the form.
-    if (result.linkExpired) setTokens(null);
+    if (result.linkExpired) {
+      setSentBefore(before);
+      setTokens(null);
+    }
     return result;
   };
   return (

@@ -34,12 +34,17 @@ export function encryptToken(plain: string, k: Buffer = key()): string {
   return ["v1", iv, cipher.getAuthTag(), ct].map((p) => (typeof p === "string" ? p : p.toString("base64url"))).join(".");
 }
 
+/** A token that cannot be read, for example after a change of the key, needs a new connection: trying again never helps. */
 export function decryptToken(sealed: string, k: Buffer = key()): string {
-  const [version, iv, tag, ct] = sealed.split(".");
-  if (version !== "v1" || !iv || !tag || !ct) throw new Error("Unknown token format");
-  const decipher = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+  try {
+    const [version, iv, tag, ct] = sealed.split(".");
+    if (version !== "v1" || !iv || !tag || !ct) throw new Error("Unknown token format");
+    const decipher = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new GmailAuthError("The stored Google token cannot be read");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -66,6 +71,18 @@ export function buildAuthUrl(state: string, loginHint?: string): string {
 const patience = () => AbortSignal.timeout(10_000);
 
 export class GmailAuthError extends Error {}
+
+/** Google's limit per minute is reached. It passes by waiting, so it is neither a failure nor a lost connection. */
+export class GmailLimitError extends Error {
+  override name = "GmailLimitError";
+}
+
+async function limitReached(res: Response): Promise<boolean> {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  const body = (await res.json().catch(() => null)) as { error?: { errors?: { reason?: string }[] } } | null;
+  return Boolean(body?.error?.errors?.some((e) => e.reason === "rateLimitExceeded" || e.reason === "userRateLimitExceeded"));
+}
 
 async function tokenRequest(body: Record<string, string>) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -121,15 +138,21 @@ export async function getAccessToken(refreshToken: string): Promise<string> {
   return json.access_token;
 }
 
-/** Best effort: tells Google to drop the grant so it disappears from the user's account permissions. */
-export async function revokeToken(token: string): Promise<void> {
-  await fetch("https://oauth2.googleapis.com/revoke", {
+/**
+ * Best effort: tells Google to drop the grant so it disappears from the user's account permissions.
+ * Returns whether Google confirmed that the grant is gone.
+ */
+export async function revokeToken(token: string): Promise<boolean> {
+  const res = await fetch("https://oauth2.googleapis.com/revoke", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ token }),
     cache: "no-store",
     signal: patience(),
-  }).catch(() => undefined);
+  }).catch(() => null);
+  if (!res) return false;
+  // "invalid_token": it was removed in the Google account before, or has expired.
+  return res.ok || ((await res.json().catch(() => null)) as { error?: string } | null)?.error === "invalid_token";
 }
 
 // ---------------------------------------------------------------------------
@@ -142,15 +165,17 @@ async function gmail<T>(accessToken: string, path: string, params: URLSearchPara
     signal: patience(),
   });
   if (res.status === 401) throw new GmailAuthError("Google access expired");
+  if (await limitReached(res)) throw new GmailLimitError("Google's limit per minute is reached");
   if (!res.ok) throw new Error(`Gmail API error (${res.status})`);
   return (await res.json()) as T;
 }
 
+/** Newest first. Gmail gives at most 500 ids per page. */
 export async function listMessageIds(accessToken: string, q: string, max: number): Promise<string[]> {
   const ids: string[] = [];
   let pageToken: string | undefined;
   do {
-    const params = new URLSearchParams({ q, maxResults: String(Math.min(100, max - ids.length)) });
+    const params = new URLSearchParams({ q, maxResults: String(Math.min(500, max - ids.length)) });
     if (pageToken) params.set("pageToken", pageToken);
     const page = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(accessToken, "messages", params);
     ids.push(...(page.messages ?? []).map((m) => m.id));

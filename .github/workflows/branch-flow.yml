@@ -16,6 +16,7 @@ jobs:
   source-branch:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check where the pull request comes from
         env:
@@ -25,15 +26,17 @@ jobs:
         run: |
           want=test
           [ "$BASE" = test ] && want=dev
+          # revert-<number>-<branch> is what GitHub's Revert button makes.
           if [ "$FROM" = "$GITHUB_REPOSITORY" ]; then
-            case "$HEAD" in "$want"|hotfix/*) exit 0 ;; esac
+            case "$HEAD" in "$want"|hotfix/*|revert-[0-9]*-*) exit 0 ;; esac
           fi
-          echo "::error::Pull requests into $BASE must come from $want or hotfix/*, not $HEAD."
+          echo "::error::Pull requests into $BASE must come from $want, hotfix/* or a revert, not $HEAD."
           exit 1
 
   direct-push:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Fail if the commit did not arrive through a pull request
         env:
