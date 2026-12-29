@@ -255,9 +255,10 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
   const processed_at = new Date().toISOString();
   // Always in the same order, so that two checks at once do not block each other.
   const sorted = [...found].sort((a, b) => (a.email < b.email ? -1 : 1));
-  // What an earlier check read in someone's email is better than nothing read now.
-  const batches = [false, true].flatMap((unread) => chunk(sorted.filter((s) => s.unread === unread), IDS_PER_LOOKUP).map((people) => ({ people, unread })));
-  for (const { people, unread } of batches) {
+  // What an earlier check read in someone's email is better than nothing found now.
+  const nothing = (s: Suggestion) => s.unread || (!s.exclusion && !s.title && !s.company && !s.phone);
+  const batches = [false, true].flatMap((keepOld) => chunk(sorted.filter((s) => nothing(s) === keepOld), IDS_PER_LOOKUP).map((people) => ({ people, keepOld })));
+  for (const { people, keepOld } of batches) {
     const rows = people.map((s) => ({
       user_id: userId,
       email: s.email,
@@ -273,7 +274,7 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
       phone: s.phone,
       processed_at,
     }));
-    const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email", ignoreDuplicates: unread });
+    const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email", ignoreDuplicates: keepOld });
     if (error) throw new SaveError(error);
   }
   return true;
