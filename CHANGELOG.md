@@ -33,6 +33,10 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- On a phone, the menu shows every page and marks the one you are on
+- On a phone, tapping a field no longer makes the page zoom in, and tasks are easier to tick off
+- Example text, finished tasks and empty tick boxes are easier to see
+- A call logged on a job or company page can name the person, and shows them. COSIT then stops telling you to call someone you just called
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails
