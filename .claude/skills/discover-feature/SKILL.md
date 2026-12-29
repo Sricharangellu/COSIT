@@ -14,4 +14,4 @@ Prepare: $ARGUMENTS. Write no application code.
    that is hard to undo in `docs/decisions/DECISIONS.md`.
 
 Work through the viewpoints in `.claude/agents/product-manager.md`, `solution-architect.md` and `ux-designer.md` yourself. Start them as
-agents only for significant work, as section 3 of `CLAUDE.md` says. Next step: `/execute-task`.
+agents as the table in section 3 of `CLAUDE.md` says. Next step: `/execute-task`.

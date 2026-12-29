@@ -118,9 +118,26 @@ npm run build:test && npm run test:e2e   # browser tests (also need Playwright a
 | `devops-release-engineer` | CI, settings and release readiness |
 | `technical-writer` | Documentation |
 
-Call them by these exact names with the Agent tool. **A simple task stays with one agent:** start others only when their separate view or
-parallel work is worth the cost, and say which ones you started and why. If agents are not available or the user declined them, work
-through the role files yourself, say that the review was not independent, and leave the task In Review until someone else has looked at it.
+Call them by these exact names with the Agent tool. If agents are not available or the user declined them, work through the role files
+yourself, say that the review was not independent, and leave the task In Review until someone else has looked at it.
+
+**Use them in every task** (owner, Dec 29, 2026). Pick by what the task touches, not all of them each time. This is a standing yes to start these
+agents; no further question is needed.
+
+| The task | Use |
+| --- | --- |
+| Question, status, wording or another tiny change | No agent. A skill if one fits |
+| New feature or unclear request | `/discover-feature` with `product-manager`, then `solution-architect`; `ux-designer` if there is a screen |
+| Build | `/execute-task` with `frontend-engineer`, `backend-engineer`, or both when the parts are independent |
+| Bug | `/bugfix` |
+| Any change to code | `code-reviewer`, always, and never the author. `qa-engineer` for more than a small fix |
+| Access, sign-in, database, secrets, packages | Also `security-engineer` and the two Supabase skills |
+| Anything with AI | Also `enterprise-ai-architecture` |
+| Documents after a change | `technical-writer`, when more than a few lines |
+| Release | `/review-release` with `devops-release-engineer` |
+| Live site broken | `/incident-response` |
+
+Say in the report which agents and skills were used, and why an expected one was not. Agents never merge, release or change the live database.
 
 - Give each agent a goal, inputs, expected output, limits and a "done when" check.
 - Agents have the same limits as you. An agent's "done" is not proof: look at the diff and the test results.
