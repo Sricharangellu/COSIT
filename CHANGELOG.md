@@ -42,8 +42,14 @@ rename the heading to the date.
 - A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
   Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
   (`20261226400000_page_filters.sql` before the app)
+- The history of a job also shows changes of rate, right to represent, vendor, recruiter, follow-up date and notes, submissions added as an
+  exception or deleted, and who did it (`20261230000000_submission_integrity.sql` before the app). Behind `COSIT_JOB_SEARCH` until the
+  submission page exists
 
 **Fixed**
+- The rates on the wider dashboard leave out applications that still wait for an answer, or ended without a known result, and say how many.
+  Without any answer they say "Not enough data"
+- In the submission form, a rejection without a date is no longer given today's date as the day it was sent
 - The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays

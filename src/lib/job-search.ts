@@ -1,8 +1,9 @@
-import { CLOSED_STATUSES, SUBMISSION_STATUS_LABEL, type EmploymentType, type JobStatus, type RateUnit, type SubmissionStatus, type WorkMode } from "@/lib/domain";
+import { CLOSED_STATUSES, SENT_TO_CLIENT, type EmploymentType, type JobStatus, type RateUnit, type RtrStatus, type SubmissionStatus, type WorkMode } from "@/lib/domain";
 import { dayKey, localToIso } from "@/lib/timezone";
 
 // Personal job search. No I/O here. Mirrors supabase/migrations/20261227000000_job_search.sql and
-// 20261228000000_job_intake.sql and 20261229000000_resume_files.sql; keep them in sync.
+// 20261228000000_job_intake.sql, 20261229000000_resume_files.sql, and for JobEvent 20261230000000_submission_integrity.sql and
+// 20261230100000_submission_workflow.sql; keep them in sync.
 
 /** Before applying. Once a submission is sent, its status is the stage. */
 export const JOB_STAGES = ["discovered", "analyzing", "qualified", "approved", "skipped"] as const;
@@ -95,10 +96,23 @@ export type SearchPreferences = {
   levels: SeniorityLevel[];
 };
 
-export type JobEvent = { id: number; job_id: string; submission_id: string | null; created_at: string } & (
+/**
+ * One change of a job or a submission, written by the database. `actor_id` is empty for changes from before it was recorded.
+ * Every kind needs its sentence in describeEvent() (timeline.ts); the compiler asks for it.
+ */
+export type JobEvent = { id: number; job_id: string; submission_id: string | null; created_at: string; actor_id: string | null } & (
   | { kind: "stage"; old_value: JobStage | null; new_value: JobStage }
   | { kind: "status"; old_value: SubmissionStatus | null; new_value: SubmissionStatus }
-  | { kind: "resume"; old_value: string | null; new_value: string | null }
+  | { kind: "resume"; old_value: string | null; new_value: string | null } // ids of versions
+  | { kind: "rate"; old_value: string | null; new_value: string | null } // "65.00 hourly"
+  | { kind: "rtr"; old_value: RtrStatus | null; new_value: RtrStatus }
+  | { kind: "rtr_expiry" | "follow_up"; old_value: string | null; new_value: string | null } // days
+  | { kind: "contacted"; old_value: "yes" | null; new_value: "yes" | null }
+  | { kind: "vendor" | "recruiter"; old_value: string | null; new_value: string | null } // names, as they were then
+  | { kind: "notes"; old_value: null; new_value: null } // that they changed, never the text
+  | { kind: "override"; old_value: null; new_value: string } // the reason
+  | { kind: "deleted"; old_value: string; new_value: SubmissionStatus } // vendor and last status. submission_id is empty
+  | { kind: "interview"; old_value: string | null; new_value: string } // "scheduled 2026-12-30T15:00:00Z"
 );
 
 export type InterviewQuestion = {
@@ -139,8 +153,32 @@ const reached = (status: SubmissionStatus, step: SubmissionStatus) => OPEN_STEPS
  */
 export function furthestStep(app: ApplicationLike, events: JobEvent[]): SubmissionStatus {
   if (!isClosed(app.status)) return app.status;
-  const closing = events.find((e) => e.kind === "status" && e.submission_id === app.id && isClosed(e.new_value) && e.old_value && !isClosed(e.old_value));
-  return closing?.kind === "status" && closing.old_value ? closing.old_value : app.submitted_at ? "submitted" : "prospect";
+  return closingOf(app, events)?.from ?? (app.submitted_at ? "submitted" : "prospect");
+}
+
+/** The change that closed an application. None if it closed before the history began. */
+function closingOf(app: ApplicationLike, events: JobEvent[]) {
+  for (const e of events)
+    if (e.kind === "status" && e.submission_id === app.id && isClosed(e.new_value) && e.old_value && !isClosed(e.old_value)) return { from: e.old_value, to: e.new_value };
+  return null;
+}
+
+/**
+ * The share that reached a step, of those with a known result. `value` is null when there is none. Left out and counted:
+ * `waiting`, still without an answer; `unknown`, ended without one (withdrawn, or closed before the history began).
+ */
+export type Rate = { value: number | null; waiting: number; unknown: number };
+
+function rateOf(apps: ApplicationLike[], events: JobEvent[], step: SubmissionStatus): Rate {
+  let yes = 0, no = 0, waiting = 0, unknown = 0;
+  for (const app of apps) {
+    const closing = closingOf(app, events);
+    if (reached(furthestStep(app, events), step)) yes += 1;
+    else if (!isClosed(app.status)) waiting += 1;
+    else if (closing && (closing.to === "rejected" || app.status === "rejected")) no += 1;
+    else unknown += 1;
+  }
+  return { value: yes + no ? yes / (yes + no) : null, waiting, unknown };
 }
 
 export function reachedStats(jobs: JobLike[], apps: ApplicationLike[], events: JobEvent[]) {
@@ -150,8 +188,6 @@ export function reachedStats(jobs: JobLike[], apps: ApplicationLike[], events: J
     events.filter((e) => e.kind === "stage" && e.new_value === "skipped" && (e.old_value === "qualified" || e.old_value === "approved")).map((e) => e.job_id),
   );
   const steps = sent.map((a) => ({ status: a.status, step: furthestStep(a, events) }));
-  const interviews = steps.filter((s) => reached(s.step, "interviewing")).length;
-  const offers = steps.filter((s) => reached(s.step, "offer")).length;
   return {
     discovered: jobs.length,
     qualified: jobs.filter(
@@ -161,8 +197,8 @@ export function reachedStats(jobs: JobLike[], apps: ApplicationLike[], events: J
     waiting: openJobs(jobs, apps).filter((j) => j.stage === "qualified" || j.stage === "approved").length,
     replies: steps.filter((s) => reached(s.step, "screening") || s.status === "rejected").length,
     interviewing: apps.filter((a) => a.status === "interviewing").length,
-    interviewRate: sent.length ? interviews / sent.length : null,
-    offerRate: interviews ? offers / interviews : null,
+    interviewRate: rateOf(sent, events, "interviewing"),
+    offerRate: rateOf(sent.filter((a) => reached(furthestStep(a, events), "interviewing")), events, "offer"),
   };
 }
 
@@ -209,7 +245,8 @@ export function followUpDay(app: ApplicationLike & { follow_up_on: string | null
 
 /**
  * What to save for "Date sent" and "Confirmed on". A new day is saved as noon in the person's zone, and today as now.
- * No day given: the day already saved, else today. Not sent means neither date.
+ * No day given: the day already saved, else today, but only for a status that means it was sent (SENT_TO_CLIENT). A closed one may never
+ * have been sent, so it keeps what it had. Any other status means not sent, and neither date.
  */
 export function sentDates(
   { status, sent_on, confirmed_on }: { status: SubmissionStatus; sent_on: string | null; confirmed_on: string | null },
@@ -219,7 +256,7 @@ export function sentDates(
 ): { submitted_at: string | null; confirmed_on: string | null } | { field: "sent_on" | "confirmed_on"; error: string } {
   const today = dayKey(now, timeZone);
   const dayBefore = before && dayKey(new Date(before), timeZone);
-  if (status === "prospect") {
+  if (!SENT_TO_CLIENT.has(status) && !isClosed(status)) {
     // Setting it back corrects a mistake, and the form still holds the old dates then.
     if (sent_on && sent_on !== dayBefore) return { field: "sent_on", error: "A prospect was not sent yet. Change the status too, or leave the date empty." };
     if (confirmed_on && !before) return { field: "confirmed_on", error: "A prospect was not sent yet. Change the status too, or leave the date empty." };
@@ -228,25 +265,11 @@ export function sentDates(
   if (sent_on && sent_on > today) return { field: "sent_on", error: "The date sent cannot be in the future" };
   if (confirmed_on && confirmed_on > today) return { field: "confirmed_on", error: "The confirmation cannot be in the future" };
   const submitted_at =
-    sent_on && sent_on !== dayBefore ? (sent_on === today ? now.toISOString() : localToIso(`${sent_on}T12:00`, timeZone)) : (before ?? (status === "withdrawn" ? null : now.toISOString()));
+    sent_on && sent_on !== dayBefore ? (sent_on === today ? now.toISOString() : localToIso(`${sent_on}T12:00`, timeZone)) : (before ?? (SENT_TO_CLIENT.has(status) ? now.toISOString() : null));
   if (confirmed_on && !submitted_at) return { field: "confirmed_on", error: "Enter the date sent too" };
   if (confirmed_on && submitted_at && confirmed_on < dayKey(new Date(submitted_at), timeZone))
     return { field: "confirmed_on", error: "The confirmation cannot be before the date sent" };
   return { submitted_at, confirmed_on };
-}
-
-/** One line of a job's history. A resume version is an id, so that the page can link it. */
-export function describeEvent(e: JobEvent): (string | { version: string })[] {
-  if (e.kind === "stage")
-    return [e.old_value === null ? "Job added" : `Stage changed from ${JOB_STAGE_LABEL[e.old_value]} to ${JOB_STAGE_LABEL[e.new_value]}`];
-  if (e.kind === "status")
-    return [
-      e.old_value === null
-        ? `Application added as ${SUBMISSION_STATUS_LABEL[e.new_value]}`
-        : `Status changed from ${SUBMISSION_STATUS_LABEL[e.old_value]} to ${SUBMISSION_STATUS_LABEL[e.new_value]}`,
-    ];
-  if (e.old_value && e.new_value) return ["Resume changed from ", { version: e.old_value }, " to ", { version: e.new_value }];
-  return e.new_value ? ["Resume chosen: ", { version: e.new_value }] : ["Resume removed: ", { version: e.old_value! }];
 }
 
 /** Minutes each kind of work takes. Rough guesses, shown to the person as "about". */
@@ -279,12 +302,14 @@ export function planDay(items: WorkItem[], budget: number | null): { now: WorkIt
 
 /** What was done, from what was recorded today. */
 export function doneToday(events: JobEvent[], tasksDone: number, logged: number) {
+  // Only these two are steps. The other kinds are details of a submission.
+  const stage = events.filter((e) => e.kind === "stage");
   const status = events.filter((e) => e.kind === "status");
-  const wasSent = (e: (typeof status)[number]) => (e.old_value === null || e.old_value === "prospect") && e.new_value !== "prospect" && e.new_value !== "withdrawn";
+  const wasSent = (e: (typeof status)[number]) => (e.old_value === null || e.old_value === "prospect") && SENT_TO_CLIENT.has(e.new_value);
   return {
-    added: events.filter((e) => e.kind === "stage" && e.old_value === null).length,
+    added: stage.filter((e) => e.old_value === null).length,
     sent: new Set(status.filter(wasSent).map((e) => e.submission_id)).size,
-    moved: events.filter((e) => e.kind !== "resume" && e.old_value !== null && !(e.kind === "status" && wasSent(e))).length,
+    moved: stage.filter((e) => e.old_value !== null).length + status.filter((e) => e.old_value !== null && !wasSent(e)).length,
     tasksDone,
     logged,
   };
