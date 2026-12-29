@@ -184,31 +184,47 @@ const isRecruiting = (title: string) => /\b(recruit\w*|sourcer|talent|staffing|h
  * empty when only a company or a team writes. A title alone, such as "Senior Recruiter", stays a name for the user to correct.
  */
 function splitSenderName(s: Pick<Sender, "email" | "senderName">): { name: string; title: string | null } {
-  const raw = s.senderName.replace(/_[^\s_]*\d[^\s_]*/g, " ").trim();
+  // Without "(she/her)" and "Rita (Ritu) Verma". Nobody's name has more than a dozen words.
+  const clean = s.senderName.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/\([^()]*\/[^()]*\)/g, " ").replace(/\([^()]*\)(?=\s*\p{L})/gu, " ").replace(/,\s*(?=(inc|llc|ltd|corp)\b)/gi, " ");
+  const raw = words(clean).slice(0, 12).join(" ");
   const address = words(s.email.split("@")[0]!.replace(/[^\p{L}]+/gu, " ")).map(letters);
-  // The person's own website, such as john@johnsmith.com, is no company.
-  const isCompany = (v: string) => (isSite(v, s.email) && !words(v).some((w) => address.includes(letters(w)))) || (words(v).length > 2 && COMPANY_WORD.test(v));
+  const local = address.join("");
+  const inAddress = (w: string) => address.includes(letters(w)) || (letters(w).length >= 3 && local.includes(letters(w)));
+  // With a word of the address, such as john@johnsmith.com, it holds the person.
+  const isCompany = (v: string) => !words(v).some(inAddress) && (isSite(v, s.email) || (words(v).length > 2 && COMPANY_WORD.test(v)));
   let title: string | null = null;
-  const people: string[] = [];
-  for (const part of raw.split(/\s+[-–—@]\s+|\s*[|(),]\s*|\s+(?:at|from)\s+/i).filter(Boolean)) {
-    if (isCompany(part)) continue;
+  const read = (part: string) => {
+    if (isCompany(part)) return;
     if (isTitle(part)) {
       title ??= part;
-      continue;
+      return;
     }
     let all = words(part);
-    // "Raj Patel ABC Staff": two names stay, or the company has two words. John Smith of smith.com keeps his name.
-    for (let n = 1; n < all.length; n++) if (isCompany(all.slice(n).join(" ")) && (n >= 2 && all.length - n >= 2 || n === 1 && all.length > 2)) all = all.slice(0, n);
+    // "Raj Patel ABC Staff": the company begins after two names, or after the last one that is in the address.
+    const named = all.findLastIndex(inAddress) + 1;
+    for (let n = Math.max(1, named); n < all.length; n++) {
+      const rest = all.slice(n).join(" ");
+      if (isCompany(rest) && (n >= 2 || (isSite(rest, s.email) && all.length > 2))) all = all.slice(0, n);
+    }
     // "Clifyx Recruiting" is a team.
     for (let n = 1; n < all.length; n++) if (isCompany(all.slice(0, n).join(" ")) && all.slice(n).every((w) => TITLE_WORD.has(w.toLowerCase()))) all = [];
-    if (all.every((w) => TITLE_WORD.has(w.toLowerCase()))) continue;
+    if (all.every((w) => TITLE_WORD.has(w.toLowerCase()))) return;
     // "Ana Lima Talent Acquisition", with the longest title.
     const at = all.findIndex((_, n) => n > 0 && isTitle(all.slice(n).join(" ")));
     if (at > 0) title ??= all.slice(at).join(" ");
-    people.push((at > 0 ? all.slice(0, at) : all).join(" "));
-  }
-  if (!people.length && title && !isCompany(raw)) return { name: nameNormalizer(raw), title: null };
-  return { name: nameNormalizer(people.join(", ")), title };
+    return (at > 0 ? all.slice(0, at) : all).join(" ");
+  };
+  /** Of several parts only one is the person: the one in the address, otherwise the first. */
+  const person = (parts: string[]) => parts.find((v) => words(v).some(inAddress)) ?? parts[0];
+  const names = raw.split(/\s+[-–—@]\s+|\s*[|()]\s*|\s+(?:at|from)\s+/i).filter(Boolean).flatMap((part) => {
+    const parts = part.split(/\s*,\s*/).filter(Boolean).flatMap((v) => read(v) ?? []);
+    // "Verma, Rita" is one person, also "De Souza, Maria" of mdesouza@. "Raj Patel, Zenith Global" is not.
+    const [last = "", first = ""] = parts;
+    return parts.length === 2 && (words(last).length === 1 || (words(first).length === 1 && local.startsWith(letters(first)[0]!) && local.endsWith(letters(last)))) ? [parts.join(", ")] : (person(parts) ?? []);
+  });
+  const name = person(names);
+  if (!name && title && !isCompany(raw)) return { name: nameNormalizer(raw), title: null };
+  return { name: nameNormalizer(name ?? ""), title };
 }
 
 // ---------------------------------------------------------------------------
@@ -240,21 +256,29 @@ const isCapital = (w: string) => /^[\p{Lu}\p{N}]/u.test(w);
 /** "SSI People", "Tata Consultancy Services": capitals, and few words. */
 const looksLikeCompany = (v: string) => v.length <= 80 && words(v).length <= 6 && words(v).every((w) => isCapital(w) || /^(of|and|&|the)$/.test(w)) && isCapital(v) && !isTitle(v) && !CLIENT.test(v);
 
+type Who = { name: string; parts: Set<string>; local: string; inAddress: (v: string) => boolean };
+/** Read once per email: the words of the sender's name and address. */
+function whoWrote(s: Pick<Sender, "email" | "senderName">): Who {
+  const local = s.email.split("@")[0]!;
+  const { name } = splitSenderName(s);
+  const joined = letters(local);
+  return { name, local: joined, inAddress: (v) => words(v).some((w) => letters(w).length >= 3 && joined.includes(letters(w))), parts: new Set([...name.split(/[\s,()]+/), ...local.split(/[^\p{L}]+/u)].map(letters).filter((w) => w.length > 1)) };
+}
+
 /**
  * Whether these words are the sender's name. Every word must be part of the name or address they write from. `signed`: the place shows that it
  * is a signature, so one more name may stand there: "Sammie Jones" of sammie@.
  */
-function isSenderName(v: string, s: Pick<Sender, "email" | "senderName">, signed: boolean): boolean {
+function isSenderName(v: string, { parts, local }: Who, signed: boolean): boolean {
   const all = words(v);
   if (!all.length || all.length > 4 || v.length > 60 || !all.every((w) => /^\p{L}[\p{L}.'’-]*$/u.test(w))) return false;
-  const local = s.email.split("@")[0]!;
-  const parts = new Set([...splitSenderName(s).name.split(/[\s,()]+/), ...local.split(/[^\p{L}]+/u)].map(letters).filter((w) => w.length > 1));
   const own = all.filter((w) => parts.has(letters(w)));
   if (own.length === all.length) return true;
-  if (letters(v) === letters(local)) return true; // Rita Verma of ritaverma@
+  if (letters(v) === local) return true; // Rita Verma of ritaverma@
   const others = all.filter((w) => !own.includes(w));
   if (others.every((w) => letters(w).length === 1)) return own.length > 0; // Rita M. Verma
-  return signed && own.length > 0 && others.length === 1 && all.every(isCapital) && !JOB_SUBJECT.test(v) && !COMPANY_WORD.test(v);
+  // "Maria" signs as Maria De Souza.
+  return signed && own.length > 0 && (others.length === 1 || own.includes(all[0]!)) && all.every(isCapital) && !JOB_SUBJECT.test(v) && !COMPANY_WORD.test(v);
 }
 
 /** The number in "Direct: 555-010-7150 x12", but not in "Call my doctor: 555-010-7150". */
@@ -304,21 +328,28 @@ function fitsSite(company: string, email: string): boolean {
  */
 export function contactExtractor(text: string, s: Pick<Sender, "email" | "senderName">): Found {
   const lines = ownLines(text);
+  const who = whoWrote(s);
   const found: Found = { name: null, title: null, titleSource: null, company: null, companySource: null, phone: null, automated: lines.some((l) => PROGRAM.test(l)) };
 
   // The signature begins with the name, or below "Thanks," with a title.
   const nameIn = (i: number) =>
-    segments(lines[i]!).find((v) => isSenderName(v, s, (i > 0 && isClosing(lines[i - 1]!)) || segments(`${lines[i]} | ${lines[i + 1] ?? ""}`).some(isTitle)));
-  let start = lines.findLastIndex((l, i) => l.length <= 150 && nameIn(i));
+    segments(lines[i]!).find((v) => isSenderName(v, who, (i > 0 && isClosing(lines[i - 1]!)) || segments(`${lines[i]} | ${lines[i + 1] ?? ""}`).some(isTitle)));
+  /** "Raj", and then "Mary Wells" above a title. Below a full name it can be the company. */
+  const isSomeoneElse = (line: string, next = "") =>
+    words(found.name ?? "").length === 1 && /^\p{Lu}[\p{L}.'’-]*( \p{Lu}[\p{L}.'’-]*){1,2}$/u.test(line) && !isTitle(line) && !COMPANY_WORD.test(line) && !fitsSite(line, s.email) && !isSenderName(line, who, true) && segments(next).some(isTitle);
+  // Rather the line with a word of the address: in "Raj Patel Zenith Global" the last words are the company.
+  const signed = lines.flatMap((l, i) => (l.length <= 150 && nameIn(i) ? [i] : []));
+  let start = signed.findLast((i) => who.inAddress(nameIn(i)!)) ?? signed.at(-1) ?? -1;
   if (start >= 0) found.name = nameNormalizer(nameIn(start)!);
-  const titleBelow = (i: number) => lines.slice(i, i + 4).some((l) => segments(l).some(isTitle));
-  if (start < 0 || !titleBelow(start)) {
+  else {
+    // Below "Thanks," also without a recognized name. A name there that is not the sender's belongs to someone else, unless a team writes.
     const closing = lines.findLastIndex(isClosing);
-    if (closing >= 0 && titleBelow(closing + 1)) start = closing + 1;
-    else if (start < 0) start = lines.length;
+    const next = lines[closing + 1] ?? "";
+    const titled = lines.slice(closing + 1, closing + 5).some((l) => segments(l).some(isTitle));
+    start = closing >= 0 && titled && (!who.name || segments(next).some(isTitle)) ? closing + 1 : lines.length;
   }
   const below = lines.slice(start, start + 10);
-  const stop = below.findIndex((l) => JOB_BLOCK.test(l));
+  const stop = below.findIndex((l, i) => JOB_BLOCK.test(l) || (i > 0 && isClosing(l)) || (i > 0 && isSomeoneElse(l, below[i + 1])));
   const signature = stop < 0 ? below : below.slice(0, stop);
 
   let nearest = found.name ? 0 : -1; // the last line with the name or the title
@@ -332,10 +363,10 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     }
   });
   const companies = signature.flatMap((line, i) =>
-    CLIENT.test(line) ? [] : [...segments(line), line].map((v) => ({ i, name: v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim() })).filter((c) => looksLikeCompany(c.name) && !isSenderName(c.name, s, false)),
+    CLIENT.test(line) ? [] : [...segments(line), ...(segments(line).some(isTitle) ? [] : [line])].map((v) => ({ i, name: v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim() })).filter((c) => looksLikeCompany(c.name) && !isSenderName(c.name, who, false)),
   );
   // A name that fits the address counts anywhere in the signature, another one only right below a recognized title.
-  const company = companies.find((c) => fitsSite(c.name, s.email)) ?? companies.find((c) => found.title && COMPANY_WORD.test(c.name) && c.i >= nearest && c.i <= nearest + 1);
+  const company = companies.find((c) => fitsSite(c.name, s.email)) ?? companies.find((c) => found.title && (found.name || !who.name) && COMPANY_WORD.test(c.name) && c.i >= nearest && c.i <= nearest + 1);
   if (company) [found.company, found.companySource] = [company.name, "signature"];
 
   for (const line of lines) {
@@ -344,13 +375,13 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     const said = intro?.[2]!.split(/[.!?]\s+(?=\p{Lu})/u)[0] ?? "";
     const role = /^(?:[\p{L}.'’ -]{2,40},\s*(?:an?|the)?|(?:an?|the))\s*\b([\w ./&-]{4,60}?)\s+(?:with|at|from|for|of)\b/iu.exec(said)?.[1];
     const isRole = Boolean(role && isTitle(role)) && !/this is/i.test(intro![1]!);
-    if (!isRole && !isSenderName(words(said)[0]?.replace(/,$/, "") ?? "", s, false)) continue;
+    if (!isRole && !isSenderName(words(said)[0]?.replace(/,$/, "") ?? "", who, false)) continue;
     if (!found.title && isRole) [found.title, found.titleSource] = [role!, "text"];
     const employer = /^(.*?)\b(?:with|at|from|of|representing)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'-]*(?: [\p{Lu}\p{N}&][\p{L}\p{N}&.'-]*){0,4})/u.exec(said);
     const name = employer?.[2]!.replace(/[.']+$/, "") ?? "";
     const forJob = /^\s+(requirement|role|position|project|job|opening)/i.test(said.slice(employer?.[0].length ?? 0));
     // Another name than in the address counts only right after the sender's name or title: "Raj from X", not "Raj, hiring for X".
-    const direct = (employer?.[1] ?? "").split(/,|\band\b/).map((v) => v.trim().replace(/^(an?|the)\s+/i, "")).filter(Boolean).every((v) => isSenderName(v, s, false) || isTitle(v));
+    const direct = (employer?.[1] ?? "").split(/,|\band\b/).map((v) => v.trim().replace(/^(an?|the)\s+/i, "")).filter(Boolean).every((v) => isSenderName(v, who, false) || isTitle(v));
     if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && direct && !forJob))) [found.company, found.companySource] = [name, "text"];
   }
   // The company's name anywhere in the text, exactly as in the address.
@@ -456,8 +487,8 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
       const titled = read.find((f) => f.titleSource === "signature") ?? read.find((f) => f.title);
       const signed = read.map((f) => f.name).filter((n) => n !== null).sort((a, b) => words(b).length - words(a).length)[0];
       const found: Found = {
-        // A signature with only the first name does not shorten a full name.
-        name: signed && words(signed).length >= words(split.name).length ? signed : split.name || nameFromEmail(s.email),
+        // A signature with only the first name does not shorten a full name, but one with two names ends "Raj Patel Zenith Global".
+        name: signed && (words(signed).length >= words(split.name).length || (words(signed).length > 1 && split.name.startsWith(`${signed} `))) ? signed : split.name || nameFromEmail(s.email),
         title: titled?.title ?? split.title,
         titleSource: titled?.titleSource ?? (split.title ? "sender_name" : null),
         ...companyResolver(s.email, read, saved),
