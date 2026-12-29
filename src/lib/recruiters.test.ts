@@ -309,9 +309,10 @@ describe("what is not a detail of the sender", () => {
   });
 
   it("a long name with many short lines, quickly", () => {
-    const started = performance.now();
+    // Processor time, because a busy computer makes the clock run on.
+    const started = process.cpuUsage();
     for (const line of ["a\n", "a b, a | a\n", "Thanks\na\n"]) contactExtractor(line.repeat(25_000), { email: "a@b.com", senderName: "a ".repeat(100).trim() });
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1500);
   });
 
   it("the client whose requirement it is", () => {
@@ -394,13 +395,13 @@ it("never passes on the text of an email", () => {
 
 it("stays fast with hostile senders, subjects and texts", () => {
   const long = [" ", "a ", "Senior ", "Aa.", "- ", "Aa Bb, ", "1 ", "555-010-", "your the ", "I am ", "I am a the ", "\n", "Thanks\n", "| ", "_1", "thanksaaaa", `thanks ${"a".repeat(280)}\n`, `Thanks${"b".repeat(280)}!\n`, "From: a\n"];
-  const started = performance.now();
+  const started = process.cpuUsage();
   for (const piece of long) {
     const bad = piece.repeat(50_000);
     expect(contactExtractor(bad, { email: "a@b.com", senderName: bad.slice(0, 200) })).toBeTruthy();
     one({ from: `${bad}<x@y.com>`, subject: bad, text: bad });
   }
-  expect(performance.now() - started).toBeLessThan(2500);
+  expect(process.cpuUsage(started).user / 1000).toBeLessThan(2500);
 });
 
 it("decides the same without a text as the first look does", () => {
