@@ -30,6 +30,8 @@ rename the heading to the date.
 - Product requirements version 1.0, and a roadmap that compares them with the code
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
+- A reviewed plan for account security: change password, sign out other devices, delete my account, optional second sign-in step
+  (`docs/architecture/ACCOUNT_SECURITY.md`). Nothing of it is built yet
 - An honest record of data, access, suppliers, risks and SOC 2 security points in `docs/compliance/`. It says what is live and what is not, and
   claims no certification
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
