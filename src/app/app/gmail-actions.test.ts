@@ -617,7 +617,7 @@ describe("loadSuggestions", () => {
   it("keeps the details of an earlier check when this one finds none", async () => {
     db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", processed_at: daysAgo(3) }];
     mailbox = [{ id: "s1", from: ME, to: "omar@acme.invalid", subject: "Hello", at: NOW - DAY }];
-    expect(await loadSuggestions()).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
     expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
   });
 
