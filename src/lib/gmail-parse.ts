@@ -85,7 +85,8 @@ export function parseMailboxes(header: string | undefined): Mailbox[] {
   // Strangers write these headers. A very long one must not hold up the list: this is room for about 200 people.
   const text = readable(header.slice(0, 100_000)).replace(/\s+/g, " ").slice(0, 10_000);
   const out: Mailbox[] = [];
-  const re = /(?:"([^"]*)"|([^,<>"]*?))\s*<([^<>\s]+@[^<>\s]+)>|([^\s,<>"]+@[^\s,<>"]+\.[A-Za-z]{2,})/g;
+  // With lengths, because without them the time grows with the square of a long name.
+  const re = /(?:"([^"]{0,500})"|([^,<>"]{0,500}?)) ?<([^<>\s@]{1,100}@[^<>\s]{1,253})>|([^\s,<>"@]{1,100}@[^\s,<>"]{1,253}\.[A-Za-z]{2,24})/g;
   for (const m of text.matchAll(re)) {
     const email = (m[3] ?? m[4] ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) continue;

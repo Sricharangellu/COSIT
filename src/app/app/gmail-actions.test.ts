@@ -593,6 +593,16 @@ describe("loadSuggestions", () => {
     expect(opened.filter((id) => id.startsWith("o"))).toEqual(["o0"]);
   });
 
+  it("stores nothing when another mailbox is connected during the check", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    gmailFails = (url) => {
+      if (/messages\/./.test(url.pathname)) connection().google_email = "other@test.invalid";
+      return null;
+    };
+    expect(await loadSuggestions()).toEqual({ ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." });
+    expect(db.gmail_suggestions).toEqual([]);
+  });
+
   it("says so when the result cannot be saved", async () => {
     mailbox = mails(1, "Omar <omar@acme.invalid>");
     refuses = (call) => call === "gmail_suggestions upsert";

@@ -242,10 +242,15 @@ export async function contactSuggestions(conn: GmailConnection, contacts: SavedC
   return findRecruiters(senders, texts, contacts, companies);
 }
 
-/** Replaces what the check before found. The subject of the last email is only shown, not stored. */
-export async function storeSuggestions(supabase: SupabaseClient, userId: string, found: Suggestion[]): Promise<void> {
+/**
+ * Replaces what the check before found. The subject of the last email is only shown, not stored. Returns false, and stores nothing, when
+ * another mailbox was connected during the check.
+ */
+export async function storeSuggestions(supabase: SupabaseClient, userId: string, conn: GmailConnection, found: Suggestion[]): Promise<boolean> {
+  if ((await loadConnection(supabase, userId))?.google_email !== conn.google_email) return false;
   const processed_at = new Date().toISOString();
-  for (const batch of chunk(found, IDS_PER_LOOKUP)) {
+  // Always in the same order, so that two checks at once do not block each other.
+  for (const batch of chunk([...found].sort((a, b) => (a.email < b.email ? -1 : 1)), IDS_PER_LOOKUP)) {
     const rows = batch.map((s) => ({
       user_id: userId,
       email: s.email,
@@ -266,4 +271,5 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
   }
   const { error } = await supabase.from("gmail_suggestions").delete().eq("user_id", userId).lt("processed_at", processed_at);
   if (error) throw new SaveError(error);
+  return true;
 }

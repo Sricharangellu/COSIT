@@ -39,6 +39,10 @@ for v in 20261226100000 20261226200000; do
 done > "$body"
 same_as_migrations supabase/release/fixes_apply.sql "$body"
 same_as_migrations supabase/release/fixes_trial.sql "$body"
+f=supabase/migrations/20261226300000_gmail_suggestions.sql
+{ echo "-- ===== $(basename "$f" .sql)"; grep -vxE 'begin;|commit;' "$f"; } > "$body"
+same_as_migrations supabase/release/suggestions_apply.sql "$body"
+same_as_migrations supabase/release/suggestions_trial.sql "$body"
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null

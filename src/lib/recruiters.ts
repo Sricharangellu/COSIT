@@ -128,7 +128,7 @@ export function senderClassifier(s: Sender, found: Found | null): { kind: Sender
   if (VOICE.test(s.email)) return out("google_voice", "google_voice");
   if (KNOWN_AUTOMATED.has(s.email)) return out("automated", "known_sender");
   if (isAutomatedAddress(s.email)) return out("automated", "address");
-  const recruits = Boolean(found?.title && found.titleSource !== "sender_name" && (isRecruiting(found.title) || s.aboutJobs));
+  const recruits = Boolean(found?.title && found.titleSource !== "sender_name" && isRecruiting(found.title));
   if (!s.written && s.received) {
     if (s.auto === s.received) return out("automated", "auto_submitted");
     if (s.transactional === s.received) return out("transactional", "transactional");
@@ -300,7 +300,7 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     }
   });
   const companies = signature.flatMap((line, i) =>
-    CLIENT.test(line) ? [] : [line, ...segments(line)].map((v) => ({ i, name: v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim() })).filter((c) => looksLikeCompany(c.name) && !isSenderName(c.name, s, false)),
+    CLIENT.test(line) ? [] : [...segments(line), line].map((v) => ({ i, name: v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim() })).filter((c) => looksLikeCompany(c.name) && !isSenderName(c.name, s, false)),
   );
   // A name that fits the address counts anywhere in the signature, another one only right below a recognized title.
   const company = companies.find((c) => fitsSite(c.name, s.email)) ?? companies.find((c) => found.title && COMPANY_WORD.test(c.name) && c.i >= nearest && c.i <= nearest + 1);

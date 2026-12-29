@@ -199,7 +199,7 @@ export async function loadSuggestions(): Promise<SuggestionsResult> {
     const contacts = await all<SavedContact>((from, to) => supabase.from("contacts").select("email, full_name, phone").order("id").range(from, to));
     const companies = await all<SavedCompany>((from, to) => supabase.from("companies").select("name, website").not("website", "is", null).order("id").range(from, to));
     const found = await contactSuggestions(conn, contacts, companies);
-    await storeSuggestions(supabase, user.id, found);
+    if (!(await storeSuggestions(supabase, user.id, conn, found))) return { ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." };
     const suggestions = found.filter((s) => !s.exclusion).slice(0, 30);
     const { error } = await supabase
       .from("gmail_connections")

@@ -86,6 +86,8 @@ describe("who is suggested", () => {
   });
 
   it("does not call a stranger a recruiter", () => {
+    const text = "Regards\nEva Long\nAccount Manager\nShop Inc";
+    expect(one({ from: "Eva Long <eva@shop.com>", subject: "Contract renewal", text })).toMatchObject({ kind: "potential", title: "Account Manager" });
     expect(one({ from: "Sam Lee <sam@shop.com>", subject: "Hello" }).kind).toBe("unknown");
     expect(one({ from: "Sam Lee <sam@shop.com>", subject: "Java role" }).kind).toBe("potential");
     expect(one({ from: "Sammie Recruiter <s@shop.com>", subject: "Hello" })).toMatchObject({ kind: "potential", name: "Sammie", title: "Recruiter", titleSource: "sender_name" });
@@ -230,6 +232,11 @@ describe("what is not a detail of the sender", () => {
     expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People, 12 Main Street, Dallas", "sam@ssipeople.com").company).toBe("SSI People");
   });
 
+  it("an address in the same line as the company", () => {
+    expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People | 100 Main St, Edison, NJ 08820", "sam@ssipeople.com").company).toBe("SSI People");
+    expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nBright Staffing LLC | 100 Main St, Edison, NJ 08820").company).toBe("Bright Staffing LLC");
+  });
+
   it("control characters, which the database refuses", () => {
     const s = one({ from: "Sam\u0000 Lee <sam@acme.com>", subject: "Role", text: "Regards\nSam Lee\nRecruiter\nAcme Inc" });
     expect(s).toMatchObject({ senderName: "Sam Lee", name: "Sam Lee", company: "Acme Inc" });
@@ -297,7 +304,7 @@ it("stays fast with hostile senders, subjects and texts", () => {
     expect(contactExtractor(bad, { email: "a@b.com", senderName: bad.slice(0, 200) })).toBeTruthy();
     one({ from: `${bad}<x@y.com>`, subject: bad, text: bad });
   }
-  expect(performance.now() - started).toBeLessThan(5000);
+  expect(performance.now() - started).toBeLessThan(2500);
 });
 
 it("decides the same without a text as the first look does", () => {
