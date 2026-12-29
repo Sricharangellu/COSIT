@@ -9,7 +9,7 @@ live in GitHub issues.
 | On the live site | |
 | --- | --- |
 | Tried, works | Sign up, email confirmation, password reset, saving each kind of record, connecting Gmail |
-| Works, but not well enough | Suggested contacts: the owner finds the list inaccurate |
+| Works, but not well enough | Suggested contacts on live: automated senders, unclean names. Fixed in the code, not released. Titles are mostly empty, because COSIT does not read the text of emails |
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
 

@@ -94,11 +94,11 @@ function SuggestionCard({ s }: { s: ContactSuggestion }) {
           <Field label="Name" htmlFor={`${id}-name`}>
             <Input id={`${id}-name`} name="full_name" defaultValue={s.name} required />
           </Field>
-          <Field label="Company" htmlFor={`${id}-company`} hint={s.company ? "Guessed from the email domain." : undefined}>
+          <Field label="Company" htmlFor={`${id}-company`} hint={s.company ? "Guessed from the email address. Please check." : undefined}>
             <Input id={`${id}-company`} name="company_name" defaultValue={s.company ?? ""} placeholder="Optional" />
           </Field>
           <Field label="Title" htmlFor={`${id}-title`}>
-            <Input id={`${id}-title`} name="title" placeholder="Recruiter, Account Manager…" />
+            <Input id={`${id}-title`} name="title" defaultValue={s.title ?? ""} placeholder="Recruiter, Account Manager…" />
           </Field>
         </div>
         <div className="flex items-center gap-3">

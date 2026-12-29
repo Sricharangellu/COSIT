@@ -540,6 +540,12 @@ describe("loadSuggestions", () => {
     expect(connection()).toMatchObject({ last_scanned_at: new Date(NOW).toISOString(), last_synced_at: null });
   });
 
+  it("fills in the title from the sender's name, and the name of a company that is saved", async () => {
+    db.companies = [{ id: "v9", name: "Acme Staffing, LLC", website: "https://acme-staffing.invalid" }];
+    mailbox = mails(1, "Omar Recruiter <omar@acme-staffing.invalid>");
+    expect(await loadSuggestions()).toMatchObject({ ok: true, suggestions: [{ name: "Omar", title: "Recruiter", company: "Acme Staffing, LLC" }] });
+  });
+
   it("knows every contact when there are more than 1,000", async () => {
     db.contacts = Array.from({ length: 1500 }, (_, i) => contact(`c${i}`, `c${i}@test.invalid`));
     mailbox = mails(1, "c1400@test.invalid");

@@ -11,6 +11,7 @@ import {
   type ContactEmail,
   type ContactSuggestion,
   type EmailActivity,
+  type SavedCompany,
 } from "@/lib/gmail-parse";
 
 /**
@@ -227,10 +228,11 @@ async function markRead(supabase: SupabaseClient, userId: string, conn: GmailCon
 export async function contactSuggestions(
   conn: GmailConnection,
   contacts: { email: string }[],
+  companies: SavedCompany[],
 ): Promise<ContactSuggestion[]> {
   const accessToken = await accessTokenFor(conn);
   const ids = await listMessageIds(accessToken, "newer_than:90d -category:promotions -category:social -category:forums -in:chats", SUGGESTION_SCAN);
   const existing = new Set(contacts.map((c) => c.email.trim().toLowerCase()));
   const metas = await fetchMetas(accessToken, ids);
-  return suggestContacts(metas, conn.google_email, existing);
+  return suggestContacts(metas, conn.google_email, existing, companies);
 }

@@ -99,7 +99,7 @@ const FREE_MAIL = new Set([
 
 const AUTOMATED_ANYWHERE = /(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|bounce)/;
 const AUTOMATED_ROLE =
-  /^(security|account|accounts|verify|verification|billing|receipts?|orders?|shipping|support|help|info|hello|team|admin|service|services|feedback|press|privacy|legal|payments?|statements?|reminders?|community|events?|webinars?)([._+-]|$)/;
+  /^(security|account|accounts|verify|verification|billing|receipts?|orders?|shipping|support|help|info|hello|welcome|copilot|team|admin|service|services|feedback|press|privacy|legal|payments?|statements?|reminders?|community|events?|webinars?)([._+-]|$)/;
 const AUTOMATED_SUBDOMAIN = /^(account|accounts|mail|email|e|em|news|notify|notifications?|alerts?|bounce|mailer|marketing|info|updates?|reply|txn|send)\./;
 
 export function isAutomatedAddress(email: string): boolean {
@@ -109,18 +109,70 @@ export function isAutomatedAddress(email: string): boolean {
   return /(^|\.)(bounce|mailer|email|e|em|mail|news|notifications?)\.[^.]+\.[a-z]+$/.test(domain) && local.length > 20;
 }
 
-/** "acme-staffing.com" -> "Acme Staffing"; free-mail domains give null. */
+/** Services that write to their users under a person's name. Suggested only when the user wrote to them. */
+const SERVICE = /(^|\.)(supabase\.(com|io)|vercel\.com|github\.com)$/;
+/** Texts forwarded by Google Voice: the address stands for a phone number, not for a person at Google. */
+const FORWARDED_TEXT = /@txt\.voice\.google\.com$/;
+
+/** "mail.tek-systems.co.uk" -> "tek-systems.co.uk" */
+function siteOf(domain: string): string {
+  const parts = domain.split(".");
+  return parts.slice(parts.length >= 3 && /^(co|com|net|org|ac|gov)$/.test(parts.at(-2)!) ? -3 : -2).join(".");
+}
+
+const COMPANY_WORD =
+  /^(.{3,}?)(incorporated|inc|llc|corp|infotech|technologies|technology|tech|solutions|systems|consulting|consultants|staffing|recruiting|recruitment|resources|services|software|people|talent|partners|group|global)$/;
+/** Words that only look like a name with one of the words above. */
+const ONE_WORD = new Set(["biotech", "fintech", "edtech", "province"]);
+
+/** "brightstaffinginc" -> ["bright", "staffing", "inc"] */
+function splitWords(word: string): string[] {
+  const m = ONE_WORD.has(word) ? null : COMPANY_WORD.exec(word);
+  return m ? [...splitWords(m[1]!), m[2]!] : [word];
+}
+
+/** "acme-staffing.com" -> "Acme Staffing", "ssipeople.com" -> "SSI People"; free-mail domains give null. A guess the user can correct. */
 export function companyFromDomain(email: string): string | null {
   const domain = email.split("@")[1] ?? "";
   if (!domain || FREE_MAIL.has(domain)) return null;
-  const parts = domain.split(".");
-  const sld = parts.length >= 3 && parts.at(-2)!.length <= 3 ? parts.at(-3) : parts.at(-2);
-  if (!sld) return null;
-  return sld
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+  const words = siteOf(domain).split(".")[0]!.split(/[-_]/).filter(Boolean);
+  return (
+    words
+      .flatMap((word) => {
+        const parts = splitWords(word);
+        // Three letters before such a word are mostly an abbreviation.
+        return parts.map((p, i) => (i === 0 && parts.length > 1 && /^[a-z]{3}$/.test(p) ? p.toUpperCase() : p[0]!.toUpperCase() + p.slice(1)));
+      })
+      .join(" ") || null
+  );
+}
+
+export type SavedCompany = { name: string; website: string | null };
+
+/** The names of saved companies by their website, without free-mail domains. */
+function companiesBySite(companies: SavedCompany[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const { name, website } of companies) {
+    const host = website && URL.canParse(website) ? new URL(website).hostname : "";
+    const site = siteOf(host);
+    if (host && !FREE_MAIL.has(site) && !names.has(site)) names.set(site, name);
+  }
+  return names;
+}
+
+const TITLE =
+  /^(.*?[^\s,|(–-])[\s,|(–-]+((?:(?:senior|sr\.?|lead|technical|tech|it|us|bench)\s+)*(?:recruiter|account manager|talent acquisition(?: specialist| manager)?|hiring manager))\)?$/i;
+const PARTICLES = new Set(["van", "von", "der", "den", "de", "del", "della", "da", "di", "dos", "la", "le", "bin", "al", "el", "y"]);
+
+/** "Sammie Recruiter" -> Sammie, Recruiter. Drops labels such as "_JAN2021" and starts each name with a capital. */
+export function splitName(from: string): { name: string; title: string | null } {
+  const clean = from.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/[_\s]+/g, " ").trim();
+  const [, person = clean, title = null] = TITLE.exec(clean) ?? [];
+  const name = person
+    .split(" ")
+    .map((w, i) => (i > 0 && PARTICLES.has(w) ? w : w.replace(/^\p{Ll}/u, (c) => c.toUpperCase())))
     .join(" ");
+  return { name, title };
 }
 
 /** "jane.doe" -> "Jane Doe", used when an email has no display name. */
@@ -133,6 +185,7 @@ export function nameFromEmail(email: string): string {
 export type ContactSuggestion = {
   email: string;
   name: string;
+  title: string | null;
   company: string | null;
   count: number;
   lastAt: string;
@@ -143,14 +196,17 @@ export type ContactSuggestion = {
 /**
  * Ranks the people the user exchanges email with. Skips the user, saved contacts,
  * automated senders and bulk mail (List-Unsubscribe). People the user wrote to rank higher.
+ * A saved company with the same website gives its name.
  */
 export function suggestContacts(
   messages: { internalDate?: string; payload?: { headers?: GmailHeader[] } }[],
   ownEmail: string,
   existing: Set<string>,
+  companies: SavedCompany[] = [],
   limit = 30,
 ): ContactSuggestion[] {
   const own = ownEmail.toLowerCase();
+  const saved = companiesBySite(companies);
   const byEmail = new Map<string, ContactSuggestion & { score: number }>();
   for (const m of messages) {
     const headers = m.payload?.headers;
@@ -164,14 +220,17 @@ export function suggestContacts(
     const at = new Date(Number.isFinite(ms) && ms > 0 ? ms : 0).toISOString();
     const subject = (headerValue(headers, "Subject") ?? "").trim() || "(no subject)";
     for (const p of people) {
-      if (p.email === own || existing.has(p.email) || isAutomatedAddress(p.email)) continue;
+      if (p.email === own || existing.has(p.email) || isAutomatedAddress(p.email) || FORWARDED_TEXT.test(p.email)) continue;
+      const domain = p.email.split("@")[1]!;
+      if (!outgoing && SERVICE.test(domain) && !byEmail.has(p.email)) continue;
       const cur = byEmail.get(p.email);
-      const name = p.name && !p.name.includes("@") ? p.name : "";
+      const { name, title } = splitName(p.name.includes("@") ? "" : p.name);
       if (!cur) {
         byEmail.set(p.email, {
           email: p.email,
           name: name || nameFromEmail(p.email),
-          company: companyFromDomain(p.email),
+          title,
+          company: saved.get(siteOf(domain)) ?? companyFromDomain(p.email),
           count: 1,
           lastAt: at,
           lastSubject: subject,
@@ -183,6 +242,7 @@ export function suggestContacts(
         cur.score += outgoing ? 3 : 1;
         cur.youReplied ||= outgoing;
         if (name && cur.name === nameFromEmail(p.email)) cur.name = name;
+        cur.title ??= title;
         if (at > cur.lastAt) {
           cur.lastAt = at;
           cur.lastSubject = subject;
@@ -196,6 +256,7 @@ export function suggestContacts(
     .map((s) => ({
       email: s.email,
       name: s.name,
+      title: s.title,
       company: s.company,
       count: s.count,
       lastAt: s.lastAt,

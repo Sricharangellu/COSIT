@@ -58,6 +58,9 @@ rename the heading to the date.
 - Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
   Before, a large mailbox made it fail, or it skipped emails
 - Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`
+- "Suggested from Gmail" leaves out assistants, welcome emails, services such as Supabase that you never wrote to, and texts forwarded by Google
+  Voice. It cleans up names, takes a title such as "Recruiter" from the sender's name, splits company names such as "ssipeople" into words, and
+  uses the name of a company you already saved
 - When the stored Gmail access can no longer be read, COSIT asks you to connect Gmail again instead of trying again later
 - On a phone, the menu shows every page and marks the one you are on
 - On a phone, tapping a field no longer makes the page zoom in, and tasks are easier to tick off

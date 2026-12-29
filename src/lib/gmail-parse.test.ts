@@ -59,7 +59,7 @@ describe("messageToActivity", () => {
   });
 });
 
-import { companyFromDomain, isAutomatedAddress, nameFromEmail, parseMailboxes, suggestContacts } from "./gmail-parse";
+import { companyFromDomain, isAutomatedAddress, nameFromEmail, parseMailboxes, splitName, suggestContacts } from "./gmail-parse";
 
 describe("contact suggestions", () => {
   const h = (headers: Record<string, string>, ms = 1766300000000) => ({
@@ -103,5 +103,65 @@ describe("contact suggestions", () => {
     const s = suggestContacts(msgs, "Me@gmail.com", new Set(["saved@x.com"]));
     expect(s.map((x) => x.email)).toEqual(["jane@acme.com", "bob@vendor.io"]);
     expect(s[0]).toMatchObject({ name: "Jane Doe", company: "Acme", count: 2, youReplied: true, lastSubject: "Re: Java role" });
+  });
+
+  it("leaves out assistants, welcome emails, services nobody wrote to and texts through Google Voice", () => {
+    const msgs = [
+      h({ From: "Copilot <copilot@jobtool.ai>", To: "me@gmail.com", Subject: "Your matches" }),
+      h({ From: "Welcome <welcome@service.com>", To: "me@gmail.com", Subject: "Hello" }),
+      h({ From: "Ant W <ant.w@supabase.com>", To: "me@gmail.com", Subject: "Your project was paused" }),
+      h({ From: '"(555) 010-7150" <1555.1724.abc@txt.voice.google.com>', To: "me@gmail.com", Subject: "New text message" }),
+      h({ From: "me@gmail.com", To: "Sam <sam@supabase.com>", Subject: "Question" }),
+      h({ From: "Rita <rita@clifyx.com>", To: "me@gmail.com", Subject: "Data engineer" }),
+      h({ From: "Omar <omar@genesis10.com>", To: "me@gmail.com", Subject: "BI role" }),
+    ];
+    const s = suggestContacts(msgs, "me@gmail.com", new Set());
+    expect(s.map((x) => x.email).sort()).toEqual(["omar@genesis10.com", "rita@clifyx.com", "sam@supabase.com"]);
+    expect(s.map((x) => x.company).sort()).toEqual(["Clifyx", "Genesis10", "Supabase"]);
+  });
+
+  it.each([
+    ["Harshit Singh_JAN2021", "Harshit Singh", null],
+    ["santoshkumar Singh", "Santoshkumar Singh", null],
+    ["Arvind jaiswal", "Arvind Jaiswal", null],
+    ["Sammie Recruiter", "Sammie", "Recruiter"],
+    ["Priya Nair - Senior Technical Recruiter", "Priya Nair", "Senior Technical Recruiter"],
+    ["Omar Diaz | Account Manager", "Omar Diaz", "Account Manager"],
+    ["Rita (US IT Recruiter)", "Rita", "US IT Recruiter"],
+    ["Ludwig van der Berg", "Ludwig van der Berg", null],
+    ["Jean-Luc O'Neil McDonald", "Jean-Luc O'Neil McDonald", null],
+    ["Recruiter", "Recruiter", null],
+    ["", "", null],
+  ])("splits the sender's name %j into name and title", (from, name, title) => {
+    expect(splitName(from)).toEqual({ name, title });
+  });
+
+  it.each([
+    ["qualis1inc.com", "Qualis1 Inc"],
+    ["ssipeople.com", "SSI People"],
+    ["quantomtech.com", "Quantom Tech"],
+    ["acmeinfotech.com", "Acme Infotech"],
+    ["brightstaffingsolutions.com", "Bright Staffing Solutions"],
+    ["us.ibm.com", "Ibm"],
+    ["clifyx.com", "Clifyx"],
+    ["genesis10.com", "Genesis10"],
+    ["biotech.com", "Biotech"],
+    ["zinc.com", "Zinc"],
+    ["solutions.com", "Solutions"],
+  ])("reads the company name in %s", (domain, company) => {
+    expect(companyFromDomain(`a@${domain}`)).toBe(company);
+  });
+
+  it("uses the name of a saved company with the same website", () => {
+    const msgs = [h({ From: "Rita <rita@hr.ssipeople.com>", To: "me@gmail.com", Subject: "Role" }), h({ From: "Al <al@gmail.com>", To: "me@gmail.com", Subject: "Hi" })];
+    const saved = [
+      { name: "SSi People, LLC", website: "https://www.ssipeople.com/careers" },
+      { name: "Al's page", website: "https://gmail.com" },
+      { name: "No page", website: null },
+      { name: "Not an address", website: "none" },
+    ];
+    const s = suggestContacts(msgs, "me@gmail.com", new Set(), saved);
+    expect(s.find((x) => x.email.startsWith("rita"))?.company).toBe("SSi People, LLC");
+    expect(s.find((x) => x.email.startsWith("al@"))?.company).toBeNull();
   });
 });

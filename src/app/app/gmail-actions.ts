@@ -9,6 +9,7 @@ import { ReadError } from "@/lib/query";
 import { GmailAuthError, GmailLimitError, decryptToken, revokeToken } from "@/lib/gmail";
 import { all } from "./_components/search-data";
 import { SaveError, accessTokenFor, loadConnection, logEmailsFor, type SyncContact } from "@/lib/gmail-sync";
+import type { SavedCompany } from "@/lib/gmail-parse";
 import type { FormState } from "@/lib/validation";
 
 function failure(e: unknown): FormState {
@@ -188,7 +189,8 @@ export async function loadSuggestions(): Promise<SuggestionsResult> {
     const contacts = await all<{ email: string }>((from, to) =>
       supabase.from("contacts").select("email").not("email", "is", null).order("id").range(from, to),
     );
-    const suggestions = await contactSuggestions(conn, contacts);
+    const companies = await all<SavedCompany>((from, to) => supabase.from("companies").select("name, website").not("website", "is", null).order("id").range(from, to));
+    const suggestions = await contactSuggestions(conn, contacts, companies);
     const { error } = await supabase
       .from("gmail_connections")
       .update({ last_scanned_at: new Date().toISOString() })
