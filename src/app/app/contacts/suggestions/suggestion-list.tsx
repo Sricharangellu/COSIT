@@ -55,12 +55,14 @@ export function SuggestionList({ saved, initial, today, timeZone }: { saved: Sav
           }}
         />
       )}
+      {result && !result.ok && result.notConnected ? null : <p className="text-xs text-slate-500">Each Apply reads Gmail again. In a busy mailbox, Google allows about one check per minute.</p>}
       <Result key={attempt} result={result} timeZone={timeZone} />
     </div>
   );
 }
 
 function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZone: string }) {
+  const [saved, setSaved] = useState<Record<string, FormState>>({});
   const [skipped, setSkipped] = useState<string[]>([]);
   const [recruitersFirst, setRecruitersFirst] = useState(false);
   const [shown, setShown] = useState(PAGE);
@@ -80,9 +82,19 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
       </EmptyState>
     );
   }
-  const more = result.more ? (
-    <p className="text-sm text-amber-800">This period has more emails than COSIT reads at once. Only the newest 200 were checked. Choose a shorter period to see older ones.</p>
-  ) : null;
+  const unread = result.suggestions.filter((s) => s.unread).length;
+  const more = (
+    <>
+      {result.more ? (
+        <p className="text-sm text-amber-800">This period has more emails than COSIT reads at once. Only the newest 200 were checked. Choose a shorter period to see older ones.</p>
+      ) : null}
+      {unread ? (
+        <p className="text-sm text-amber-800">
+          COSIT opens at most 60 emails at once. {unread === 1 ? "1 person" : `${unread} people`} below had none opened, so their details may be missing. Choose a shorter period to find them.
+        </p>
+      ) : null}
+    </>
+  );
   const list = result.suggestions
     .filter((s) => !skipped.includes(s.email))
     .sort((a, b) => (recruitersFirst ? ORDER[a.kind] - ORDER[b.kind] : 0) || b.lastAt.localeCompare(a.lastAt));
@@ -113,7 +125,7 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
       <ul className="space-y-3">
         {list.slice(0, shown).map((s) => (
           <li key={s.email}>
-            <SuggestionCard s={s} timeZone={timeZone} onSkip={() => setSkipped((all) => [...all, s.email])} />
+            <SuggestionCard s={s} timeZone={timeZone} saved={saved[s.email]} onSaved={(r) => setSaved((all) => ({ ...all, [s.email]: r }))} onSkip={() => setSkipped((all) => [...all, s.email])} />
           </li>
         ))}
       </ul>
@@ -126,11 +138,10 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
   );
 }
 
-function SuggestionCard({ s, timeZone, onSkip }: { s: Suggestion; timeZone: string; onSkip: () => void }) {
-  const [saved, setSaved] = useState<FormState>();
+function SuggestionCard({ s, timeZone, saved, onSaved, onSkip }: { s: Suggestion; timeZone: string; saved?: FormState; onSaved: (result: FormState) => void; onSkip: () => void }) {
   const save = async (state: FormState, formData: FormData) => {
     const result = await saveSuggestedContact(state, formData);
-    if (result.ok) setSaved(result);
+    if (result.ok) onSaved(result);
     return result;
   };
   const id = s.email.replace(/[^a-z0-9]/gi, "-");
@@ -154,7 +165,7 @@ function SuggestionCard({ s, timeZone, onSkip }: { s: Suggestion; timeZone: stri
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-900">{s.email}</p>
             <p className="mt-0.5 truncate text-xs text-slate-500">
-              {s.count} email{s.count === 1 ? "" : "s"} · last {formatDate(s.lastAt, false, timeZone)} · “{s.lastSubject}”
+              {s.count} email{s.count === 1 ? "" : "s"} · last in this period {formatDate(s.lastAt, false, timeZone)} · “{s.lastSubject}”
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

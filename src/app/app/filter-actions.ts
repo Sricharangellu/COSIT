@@ -8,7 +8,7 @@ import { storePageFilter } from "./_components/page-filter";
 /** Remembers the date filter of the Contacts page and shows the page with it. */
 export async function filterContacts(period: string, field: string): Promise<FormState> {
   const { supabase } = await requireUser();
-  if (!(await storePageFilter(supabase, "contacts", { period, field }))) return { error: "The filter was not applied. Check the dates and try again." };
+  if (!(await storePageFilter(supabase, "contacts", { period, field }))) return { error: "The filter was not applied. Please try again." };
   revalidatePath("/app/contacts");
   return { ok: true };
 }

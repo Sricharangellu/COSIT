@@ -254,8 +254,11 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
   if ((await loadConnection(supabase, userId))?.google_email !== conn.google_email) return false;
   const processed_at = new Date().toISOString();
   // Always in the same order, so that two checks at once do not block each other.
-  for (const batch of chunk([...found].sort((a, b) => (a.email < b.email ? -1 : 1)), IDS_PER_LOOKUP)) {
-    const rows = batch.map((s) => ({
+  const sorted = [...found].sort((a, b) => (a.email < b.email ? -1 : 1));
+  // What an earlier check read in someone's email is better than nothing read now.
+  const batches = [false, true].flatMap((unread) => chunk(sorted.filter((s) => s.unread === unread), IDS_PER_LOOKUP).map((people) => ({ people, unread })));
+  for (const { people, unread } of batches) {
+    const rows = people.map((s) => ({
       user_id: userId,
       email: s.email,
       sender_name: s.senderName || null,
@@ -270,7 +273,7 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
       phone: s.phone,
       processed_at,
     }));
-    const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email" });
+    const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email", ignoreDuplicates: unread });
     if (error) throw new SaveError(error);
   }
   return true;

@@ -31,7 +31,7 @@ export function PeriodFilter({ period, field, fields, initial, today, timeZone, 
   const days = periodDays(p, today);
   const dates = typed ?? (p.type === "custom" ? { from: p.from, to: p.to } : { from: "date" in p ? p.date : "", to: "" });
   const next = typed ? null : p;
-  const changed = draft !== null || typed !== null;
+  const changed = typed !== null || (draft !== null && (periodKey(p) !== period || now.field !== field));
 
   const choose = (change: Partial<Choice>) => {
     setTyped(null);
@@ -48,8 +48,9 @@ export function PeriodFilter({ period, field, fields, initial, today, timeZone, 
     const date = days && days.to < today ? days.to : today;
     choose({ period: value === "custom" ? { type: "custom", from: days?.from ?? date, to: date } : { type: value as CalendarUnit, date } });
   };
+  // The choice stays in the form until the page shows it, and when applying fails.
   const apply = (c: Choice) => {
-    setDraft(null);
+    setDraft(c);
     setTyped(null);
     onApply(periodKey(c.period), c.field);
   };
@@ -119,7 +120,7 @@ export function PeriodFilter({ period, field, fields, initial, today, timeZone, 
           <p className="text-sm text-slate-600" aria-live="polite">
             {next ? describePeriod(next, today) : "Choose a valid date. The end cannot be before the start."}
             {next && next.type !== "all" ? <span className="text-slate-500"> ({timeZone.replaceAll("_", " ")} time)</span> : null}
-            {changed && next ? <span className="text-slate-500"> · not applied yet</span> : null}
+            {changed && next && !pending ? <span className="text-slate-500"> · not applied yet</span> : null}
           </p>
         </div>
       </form>

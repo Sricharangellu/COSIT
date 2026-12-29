@@ -15,7 +15,7 @@ export default async function PrivacyPage() {
       <Link href="/" className="text-sm text-slate-500">← Home</Link>
       <h1 className="mt-4 text-3xl font-semibold text-slate-900">Privacy Policy</h1>
       <div className="mt-6 space-y-4 text-sm leading-6">
-        <p>COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes, plus your account email and profile.</p>
+        <p>COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes, plus your account email, your profile and the date filter you last used on a page.</p>
         {jobSearchEnabled() ? (
           <p>
             <strong>Resumes and skills (optional).</strong> If you upload a resume, we store the file, any text you paste, its versions, and which
