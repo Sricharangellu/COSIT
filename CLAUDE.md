@@ -31,7 +31,7 @@ If you were started as one of the specialists, follow your own role file. Do not
 
 ## 2. Project
 
-A CRM for contract work. `/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job
+A vendor-centric platform to manage job opportunities and submissions: one job, several vendors, each submission with its own history. `/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job
 to the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
 
 Repository: `Sricharangellu/COSIT` (formerly `careeros`). Launch is to job seekers first.
@@ -43,11 +43,22 @@ options for when a need appears. Clerk and MongoDB were rejected (`docs/decision
 
 Inspect the repository before relying on this list. Preserve existing business logic, user data, permissions and working features.
 
+### Source for planning
+
+**`docs/product/PRD.md` (version 1.0, from the owner) is the source for all planning.** `docs/product/ROADMAP.md` compares it with the code and
+holds the order of work and the open decisions.
+
+- Read both before you propose, plan or start a feature. Plan from the next open step of the roadmap unless the user asks for something else.
+- Name the PRD section and the acceptance criteria (AC-01 to AC-28) in the task, the plan and the pull request.
+- If a request, an older document or the code contradicts the PRD, say so and ask. Do not choose silently.
+- Only the owner changes the requirements. Then update the PRD and its version, the roadmap, and `docs/decisions/DECISIONS.md`.
+
 ### Where to look
 
 | Question | File |
 | --- | --- |
 | What should it do, for whom | `docs/product/PRD.md` |
+| What comes next, what is missing, what is undecided | `docs/product/ROADMAP.md` |
 | How is it built, tested and deployed | `docs/architecture/EDD.md` |
 | Tables, roles, rules for a new table | `docs/architecture/DATABASE_SCHEMA.md` |
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |

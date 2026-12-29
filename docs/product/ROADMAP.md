@@ -1,0 +1,123 @@
+# COSIT roadmap
+
+The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 29, 2026. Update this file when a requirement is met, a
+decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+**The order is a proposal** until the owner approves it. Each step still needs its own plan, and each merge and release its own yes.
+
+## In short
+
+- **Strong already:** jobs apart from submissions, several vendors per job, one submission per job and vendor in the database, private data per
+  workspace.
+- **Built, but switched off:** history of statuses, similar jobs, reading skills from a pasted description, resume versions, match scores and
+  follow-up dates (`COSIT_JOB_SEARCH`). Releasing them meets a good part of phases 1, 2, 4 and 5, so it comes first.
+- **Missing:** an override with a reason, a submission page, the ten stages, global search, combined filters, saved views, RTR expiry and
+  vendor analytics.
+
+## Where each acceptance criterion stands
+
+**Yes** = met on live. **Off** = built, switched off. **Part** = some of it exists. **No** = not built.
+
+| ID | State | What exists | What is missing | Phase |
+| --- | --- | --- | --- | --- |
+| AC-01 | Yes | Several submissions per job | | 1 |
+| AC-02 | Yes | A company page lists the submissions through it | | 1 |
+| AC-03 | Part | Own rate, RTR, status and notes. History of statuses: Off | Its own timeline for calls, RTR, interviews and notes | 1 |
+| AC-04 | Part | The database refuses a second one for the same job and vendor | The check before saving | 1 |
+| AC-05 | Part | A message without details | The existing submission, with "Open" and "Cancel" | 1 |
+| AC-06 | Yes | Editing on the job page | | 1 |
+| AC-07 | No | The database always refuses, also after a withdrawn one | Override with a reason, recorded in the history | 1 |
+| AC-08 | Part | Off: reads skills, years and pay from pasted text | Reading a link, and a review before saving | 2 |
+| AC-09 | Yes | Add a job | | 2 |
+| AC-10 | Off | Same link, or same company and similar title, with the reason | Reference ID, description, weights, submissions of the match | 1 |
+| AC-11 | Part | Vendors are companies and recruiters are contacts, both with search and own pages | Archive, relationship status, address, similar vendors | 2 |
+| AC-12 | Part | A menu on each card, usable by keyboard | Drag and drop | 2 |
+| AC-13 | Part | Vendor, rate, next step | Recruiter, submission and follow-up date, alerts | 2 |
+| AC-14 | No | Separate search on contacts and companies | One search in the header over everything | 3 |
+| AC-15 | Part | Status or type on jobs and companies. A date filter for contacts waits for review | The other fields of section 7.2 | 3 |
+| AC-16 | No | | Combining filters, chips, counts | 3 |
+| AC-17 | No | | Saved views | 3 |
+| AC-18 | No | The pipeline is a board only | A submission table that shares its filters with the board | 3 |
+| AC-19 | Part | A job page with all its submissions | A page for one submission, reference ID, skills on live | 2 |
+| AC-20 | Part | Tasks with due dates, in the user's time zone. Follow-up date: Off | RTR expiry date and alerts, rescheduling | 4 |
+| AC-21 | Part | Counts. Rates and weekly trends: Off | Written formulas, results per vendor, response times, export | 4 |
+| AC-22 | Part | Off: rates count from the history | "Not known yet" shown apart, in every figure | 4 |
+| AC-23 | Part | Off: a score with a reason for every part, from skills the user confirmed | Evidence from the resume itself | 5 |
+| AC-24 | Yes | No AI is used. Off: a proposed fact counts only once confirmed | Keep it so when AI comes | 6 |
+| AC-25 | Yes | Row-level security, proven by tests on every pull request | | always |
+| AC-26 | Part | An audit log for organizations. Statuses of jobs and submissions: Off | Rate, RTR, override and deletion in personal workspaces | 1 |
+| AC-27 | Yes | Unit, database and browser tests in CI | Tests for each new requirement | always |
+| AC-28 | Yes | Checks before each merge, trial scripts for the database | A backup, see phase 0 | always |
+
+## Order of work
+
+### Phase 0: release what is ready
+
+1. The fixes and monitoring already on `dev`.
+2. The Gmail suggestions and the date filter, together, after review.
+3. A backup and one tested restore. The PRD asks for recovery (section 14), and live has none.
+4. The job search (`COSIT_JOB_SEARCH`), with its privacy text.
+
+*Done when* these work on live and the switch is on.
+
+### Phase 1: data integrity (P0)
+
+1. **Job and vendor duplicates:** check before saving, show the existing submission with "Open" and "Cancel", and allow an override only with a
+   reason. The database rule changes from "one ever" to "one active", and stays safe when two are saved at once.
+2. **Timeline of a submission:** every event of section 5.4 with its time and who did it. It extends `job_events` instead of adding a second history.
+3. **Similar jobs:** reference ID and description, weights, and the submissions of the job found.
+
+*Done when* AC-03 to AC-07, AC-10 and AC-26 are met.
+
+### Phase 2: core workflows (P0, then P1)
+
+1. **Submission page** with rate, RTR, interviews, follow-up and its timeline.
+2. **Stages:** the ten of section 6.1, drag and drop next to the menu, and fuller cards.
+3. **Quick add and link capture:** read what a public page offers, show it for review, save only after a yes.
+4. **Vendors and recruiters:** archive, relationship status, similar vendors, and a recruiter who changes company keeps the history.
+
+*Done when* AC-08, AC-11 to AC-13 and AC-19 are met.
+
+### Phase 3: search (P1)
+
+1. **Global search** in the header, grouped by kind, for the user's own records only.
+2. **One filter model** for every list and the board: combined fields, chips, counts. The date filter is its first part.
+3. **Submission table** with columns, sorting, pages, bulk actions and export.
+4. **Saved views**, with a default for each page.
+
+*Done when* AC-14 to AC-18 are met. **With this, the core release (P0 and P1) is complete.**
+
+### Phase 4: tracking and analytics (P2)
+
+RTR expiry and its alerts, follow-ups in one place, interviews, results per vendor with written formulas, export. *Done when* AC-20 to AC-22 are met.
+
+### Phase 5: resume intelligence (P3)
+
+Requirements next to the matching lines of the resume, with how strong the evidence is. *Done when* AC-23 is met.
+
+### Phase 6: AI and expansion (P3, P4)
+
+Search in plain language, summaries, drafts, calendar, browser extension, autofill. Needs a provider, a budget and the design in
+[ai-architecture.md](../architecture/ai-architecture.md). *Done when* AC-24 is proven with AI switched on.
+
+## Decisions the owner has to make
+
+| # | Question | Recommendation | Needed before |
+| --- | --- | --- | --- |
+| 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements | Open COSIT to others after P0 and P1. Charge money only when all 28 are met | Phase 1 |
+| 2 | Several vendors for one job are normal in the PRD. Today COSIT asks "Save anyway" when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks | Phase 1 |
+| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving a card to an RTR stage also sets the RTR field, so that the two never differ. Show "Screening" as part of "Interview" | Phase 2 |
+| 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Phase 2 |
+| 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks | Phase 2 |
+| 6 | Reminders by email need an email service and the owner's domain | First inside COSIT, email later | Phase 4 |
+| 7 | AI costs money per use, and so far the rule is: no paid AI | Phases 1 to 5 with fixed rules. Decide on a provider and a budget before phase 6 | Phase 6 |
+
+## How to plan from this
+
+1. Take the next unfinished step of the earliest open phase, unless the owner chooses another.
+2. Name the PRD sections and acceptance criteria in the task, the plan and the pull request.
+3. Reuse what is built or switched off before building something new.
+4. When it is released, update the table above and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+The earlier plan of the job search, with its data model, is in [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md). Where it differs from the PRD, the
+PRD counts.

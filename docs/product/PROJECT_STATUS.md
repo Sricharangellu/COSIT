@@ -42,6 +42,8 @@ live in GitHub issues.
 
 ## Next
 
+The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md).
+
 1. The next release: monitoring and the fixes made since the launch, Gmail sync among them. Its two database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
 2. Improve the contacts suggested from Gmail, which the owner finds inaccurate. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
