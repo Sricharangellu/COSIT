@@ -165,6 +165,9 @@ do $$ begin
   perform pg_temp.refused($q$select public.set_default_view('submissions', gen_random_uuid())$q$, 'no longer exists', 'P0001');
   perform pg_temp.refused($q$select public.set_default_view('submissions', pg_temp.view('jobs', 'Mine'))$q$, 'no longer exists', 'P0001');
   assert pg_temp.defaults() = array['jobs Mine', 'submissions Mine'], 'nothing changed';
+  -- One lock per person, whatever name of a page is sent.
+  perform public.set_default_view('page ' || n, null) from generate_series(1, 50) n;
+  assert (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()) = 1, 'one lock';
   perform public.set_default_view('jobs', null);
   assert pg_temp.defaults() = array['submissions Mine'], 'none for this page';
 end $$;

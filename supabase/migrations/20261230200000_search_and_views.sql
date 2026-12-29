@@ -86,7 +86,7 @@ grant update (name, query, is_default) on public.saved_views to authenticated;
 -- Two steps, because an index checks row by row. Null: the page has no default any more. Returns whether the view exists.
 create function public.set_default_view(p_page text, p_view uuid) returns boolean language plpgsql set search_path = '' as $$
 begin
-  perform pg_advisory_xact_lock(hashtextextended('saved_views:' || auth.uid()::text || ':' || p_page, 0));
+  perform pg_advisory_xact_lock(hashtextextended('saved_views:' || auth.uid()::text, 0));
   update public.saved_views set is_default = false where user_id = auth.uid() and page = p_page and is_default;
   if p_view is null then return true; end if;
   update public.saved_views set is_default = true where user_id = auth.uid() and page = p_page and id = p_view;

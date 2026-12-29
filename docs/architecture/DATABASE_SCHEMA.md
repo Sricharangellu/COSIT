@@ -43,6 +43,8 @@ rules of the tables below them decide.
 | `company_list` | Recruiters who are not archived, submissions through it, open ones (not hired, rejected or withdrawn), last activity |
 | `contact_list` | Company, submissions as the recruiter, last activity |
 
+A role in an organization that sees companies and contacts but no recruiting (Finance, Member) reads 0 submissions there, not an error.
+
 The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).
 
 ## How they connect
