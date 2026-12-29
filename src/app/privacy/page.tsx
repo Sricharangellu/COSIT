@@ -18,7 +18,7 @@ export default async function PrivacyPage() {
       <div className="mt-6 space-y-4 text-sm leading-6">
         <p>
           COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes. It also stores
-          your account email and your profile, with your work authorization if you enter it.
+          your account email, your profile, with your work authorization if you enter it, and the date filter you last used on a page.
         </p>
         <p>
           <strong>Other people.</strong> Your contacts are people such as recruiters and hiring managers. We store what you enter about them: name,
@@ -46,19 +46,29 @@ export default async function PrivacyPage() {
           <li>
             <strong>Logging emails with your saved contacts</strong>, when you press Sync now or save a suggested contact. We send the
             contacts&apos; email addresses to Google as a search in your mailbox. For each email logged, we store whether it was sent or received,
-            the contact&apos;s name, the subject, the time, Gmail&apos;s message number and a link that contains your Google address.
+            the contact&apos;s name, the subject, the time, Gmail&apos;s message number and a link that contains your Google address. We do not open
+            the text of an email for this.
           </li>
           <li>
-            <strong>Suggesting contacts</strong>, when you open Suggested contacts. We read up to 200 emails from the last 90 days, also from
-            people you have not saved, and show who you wrote to and who wrote to you. We do not store suggestions unless you save one.
+            <strong>Suggesting contacts</strong>, when you open Suggested contacts. We look at up to 200 emails from the period you choose there (the
+            last 30 days, unless you change it), also from people you have not saved. We open the text of up to 60 of them and look for a name, job
+            title, company and phone number in it. We open an email from a common provider of private addresses, such as gmail.com or yahoo.com,
+            only if the subject of that email mentions a job. This works with fixed rules, not with AI, and we keep no part of the text or the
+            subject.
           </li>
         </ul>
         <p>
-          For both, we ask Google for the sender, recipients, subject, date and newsletter marker of an email. Google also returns message numbers
-          and labels. We do not ask for the text of your emails or attachments, and do not store any. We do not send, delete or change any email. We
-          do not use your Gmail data for advertising or to train AI models, and we do not transfer it to anyone else, apart from Supabase and Vercel,
-          which process it for us as described below. COSIT&apos;s use of information received from Google APIs adheres to the Google API Services
-          User Data Policy, including the Limited Use requirements.
+          <strong>What we keep from suggestions.</strong> We store the address and name of each person or program that wrote to you or that you
+          wrote to, the details we found, how we found them, and why someone was left out. Your next check adds to this result and updates it.
+          Disconnecting Gmail or connecting another mailbox deletes it. A result that no check updated for 90 days is deleted the next time you
+          sync Gmail.
+        </p>
+        <p>
+          For both, we ask Google for the sender, recipients, subject and date of an email, and for marks that show a newsletter or an automatic
+          message. Google also returns message numbers and labels. We do not store the text of your emails or attachments. We do not send, delete or
+          change any email. We do not use your Gmail data for advertising or to train AI models, and we do not transfer it to anyone else, apart
+          from Supabase and Vercel, which process it for us as described below. COSIT&apos;s use of information received from Google APIs adheres to
+          the Google API Services User Data Policy, including the Limited Use requirements.
         </p>
         <p>
           While Gmail is connected, we store your Google address and an encrypted access token. Disconnecting deletes this connection and asks Google

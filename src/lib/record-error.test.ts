@@ -64,6 +64,26 @@ it("the health check gives up after 5 seconds without an answer", async () => {
   expect(limit).toHaveBeenCalledWith(5000);
 });
 
+it("the health check asks the database and the sign-in service", async () => {
+  const check = async (database: () => Response, signIn: () => Response) => {
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      expect(init.headers).toMatchObject({ apikey: "public" });
+      return url === "https://db.test/auth/v1/health" ? signIn() : database();
+    });
+    vi.stubGlobal("fetch", fetch);
+    const answer = await GET();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    return [answer.status, await answer.json()];
+  };
+  const yes = () => Response.json(true);
+  const down = () => new Response("{}", { status: 503 });
+  expect(await check(yes, yes)).toEqual([200, { ok: true }]);
+  expect(await check(yes, down)).toEqual([503, { ok: false }]);
+  expect(await check(yes, () => { throw new TypeError("fetch failed"); })).toEqual([503, { ok: false }]);
+  expect(await check(down, yes)).toEqual([503, { ok: false }]);
+  expect(await check(() => Response.json(false), yes)).toEqual([503, { ok: false }]);
+});
+
 it("sends the public key and no session", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response());
   vi.stubGlobal("fetch", fetch);

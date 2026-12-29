@@ -60,6 +60,11 @@ describe("submissionSchema", () => {
     expect(parseForm(submissionSchema, fd({ job_id, rate: "-5" })).error).toBeDefined();
     expect(parseForm(submissionSchema, fd({ job_id, rate: "abc" })).error).toBeDefined();
   });
+  it("rejects a rate without digits, and keeps empty and 0", () => {
+    for (const rate of ["$", ",", "$ ,"]) expect(parseForm(submissionSchema, fd({ job_id, rate })).error?.fieldErrors?.rate).toBe("Enter a valid amount");
+    expect(parseForm(submissionSchema, fd({ job_id, rate: " " })).data?.rate).toBeNull();
+    expect(parseForm(submissionSchema, fd({ job_id, rate: "$0" })).data?.rate).toBe(0);
+  });
   it("requires a job", () => {
     expect(parseForm(submissionSchema, fd({ rate: "60" })).error).toBeDefined();
   });

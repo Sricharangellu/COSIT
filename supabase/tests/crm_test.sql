@@ -111,6 +111,41 @@ do $$ begin
   assert (select array_agg(action order by action) from public.audit_logs where action like 'contact%') = array['contact.deleted', 'contact.merged'], 'merging is logged';
 end $$;
 
+-- ---- up to when Gmail was read: forgotten with another address or mailbox, kept otherwise
+insert into t select 'friend', id from public.contacts where full_name = 'Private friend';
+update public.contacts set email = 'pat@x.test' where id = pg_temp.v('friend');
+create function pg_temp.read_again() returns boolean language sql as $$ select gmail_read_at is null from public.contacts where id = pg_temp.v('friend') $$;
+update public.contacts set gmail_read_at = now() where id in (pg_temp.v('friend'), pg_temp.v('rick'));
+update public.contacts set title = 'Friend', email = ' PAT@x.test' where id = pg_temp.v('friend');
+insert into public.activities (user_id, kind, summary, contact_id) values (auth.uid(), 'call', 'Called Pat', pg_temp.v('friend'));
+do $$ begin assert not pg_temp.read_again(), 'a call, a title or capitals change nothing'; end $$;
+update public.contacts set email = 'pat@y.test' where id = pg_temp.v('friend');
+do $$ begin assert pg_temp.read_again(), 'another address is read from the beginning'; end $$;
+update public.contacts set gmail_read_at = now() where id = pg_temp.v('friend');
+update public.contacts set email = null where id = pg_temp.v('friend');
+do $$ begin assert pg_temp.read_again(), 'so is a removed address'; end $$;
+update public.contacts set gmail_read_at = now() where id = pg_temp.v('friend');
+insert into public.gmail_connections (google_email, refresh_token_enc) values ('a@x.test', 'x');
+do $$ begin assert pg_temp.read_again(), 'a new connection starts from the beginning'; end $$;
+update public.contacts set gmail_read_at = now() where id = pg_temp.v('friend');
+update public.gmail_connections set last_synced_at = now(), refresh_token_enc = 'y';
+do $$ begin assert not pg_temp.read_again(), 'a sync or a new token for the same mailbox changes nothing'; end $$;
+update public.gmail_connections set google_email = 'b@x.test';
+do $$ begin assert pg_temp.read_again(), 'another mailbox starts from the beginning'; end $$;
+-- Merging fills in an address, so it is read from the beginning too. The one that is kept keeps its time.
+update public.contacts set gmail_read_at = now() where id in (pg_temp.v('friend'), pg_temp.v('rick'));
+with c as (insert into public.contacts (user_id, full_name, email) values (auth.uid(), 'Pat', 'pat@x.test') returning id) insert into t select 'pat', id from c;
+select public.merge_contacts(pg_temp.v('friend'), pg_temp.v('pat'));
+do $$ begin
+  assert pg_temp.read_again(), 'an address from a merged contact is read from the beginning';
+  assert (select gmail_read_at is not null from public.contacts where id = pg_temp.v('rick')), 'the others keep theirs';
+end $$;
+select pg_temp.refused('select public.forget_gmail_read()', 'permission denied');
+select pg_temp.act_as('omar');
+insert into public.gmail_connections (google_email, refresh_token_enc) values ('o@x.test', 'x');
+select pg_temp.act_as('ann');
+do $$ begin assert (select gmail_read_at is not null from public.contacts where id = pg_temp.v('rick')), 'another person connecting Gmail changes nothing here'; end $$;
+
 -- ---- when a colleague leaves, their work stays
 reset role;
 delete from auth.users where email = 'mia@test.invalid';

@@ -59,14 +59,9 @@ describe("messageToActivity", () => {
   });
 });
 
-import { companyFromDomain, isAutomatedAddress, nameFromEmail, parseMailboxes, suggestContacts } from "./gmail-parse";
+import { isAutomatedAddress, nameFromEmail, parseMailboxes, siteOf, textOf } from "./gmail-parse";
 
-describe("contact suggestions", () => {
-  const h = (headers: Record<string, string>, ms = 1766300000000) => ({
-    internalDate: String(ms),
-    payload: { headers: Object.entries(headers).map(([name, value]) => ({ name, value })) },
-  });
-
+describe("addresses", () => {
   it("parses mailboxes with quoted names containing commas", () => {
     expect(parseMailboxes('"Doe, Jane" <Jane@Acme.com>, bob@x.io, Sam Lee <sam@y.co>')).toEqual([
       { name: "Doe, Jane", email: "jane@acme.com" },
@@ -75,33 +70,40 @@ describe("contact suggestions", () => {
     ]);
   });
 
-  it("guesses companies and names", () => {
-    expect(companyFromDomain("a@acme-staffing.com")).toBe("Acme Staffing");
-    expect(companyFromDomain("a@mail.tek-systems.co.uk")).toBe("Tek Systems");
-    expect(companyFromDomain("a@gmail.com")).toBeNull();
+  it("finds the website and a name", () => {
+    expect(siteOf("mail.tek-systems.co.uk")).toBe("tek-systems.co.uk");
+    expect(siteOf("us.ibm.com")).toBe("ibm.com");
     expect(nameFromEmail("jane.doe22@x.com")).toBe("Jane Doe");
   });
 
   it("flags automated senders", () => {
-    expect(isAutomatedAddress("no-reply@linkedin.com")).toBe(true);
-    expect(isAutomatedAddress("notifications@github.com")).toBe(true);
-    expect(isAutomatedAddress("drive-shares-dm-noreply@google.com")).toBe(true);
-    expect(isAutomatedAddress("security@account.meta.com")).toBe(true);
-    expect(isAutomatedAddress("jane@acme.com")).toBe(false);
-    expect(isAutomatedAddress("raj.k@mail-tek.com")).toBe(false);
+    for (const a of ["no-reply@linkedin.com", "notifications@github.com", "drive-shares-dm-noreply@google.com", "security@account.meta.com", "welcome@service.com", "copilot@jobtool.ai"])
+      expect(isAutomatedAddress(a)).toBe(true);
+    for (const a of ["jane@acme.com", "raj.k@mail-tek.com"]) expect(isAutomatedAddress(a)).toBe(false);
+  });
+});
+
+describe("textOf", () => {
+  const part = (mimeType: string, text: string, filename = "") => ({ mimeType, filename, body: { data: Buffer.from(text).toString("base64url") } });
+
+  it("prefers the plain text, wherever it is, and skips attachments", () => {
+    const payload = { mimeType: "multipart/mixed", parts: [{ mimeType: "multipart/alternative", parts: [part("text/plain", "Hello Zoë"), part("text/html", "<b>no</b>")] }, part("text/plain", "resume", "resume.txt")] };
+    expect(textOf(payload)).toBe("Hello Zoë");
   });
 
-  it("ranks real correspondents, skipping self, saved contacts, bulk and automated mail", () => {
-    const msgs = [
-      h({ From: "Jane Doe <jane@acme.com>", To: "me@gmail.com", Subject: "Java role" }),
-      h({ From: "me@gmail.com", To: "jane@acme.com", Subject: "Re: Java role" }, 1766400000000),
-      h({ From: "Bob <bob@vendor.io>", To: "me@gmail.com", Subject: "Hi" }),
-      h({ From: "Jobs <jobs@board.com>", To: "me@gmail.com", Subject: "50 new jobs", "List-Unsubscribe": "<mailto:x>" }),
-      h({ From: "no-reply@linkedin.com", To: "me@gmail.com", Subject: "x" }),
-      h({ From: "Saved <saved@x.com>", To: "me@gmail.com", Subject: "x" }),
-    ];
-    const s = suggestContacts(msgs, "Me@gmail.com", new Set(["saved@x.com"]));
-    expect(s.map((x) => x.email)).toEqual(["jane@acme.com", "bob@vendor.io"]);
-    expect(s[0]).toMatchObject({ name: "Jane Doe", company: "Acme", count: 2, youReplied: true, lastSubject: "Re: Java role" });
+  it("reads HTML line by line, without styles and tags, and keeps what follows a header", () => {
+    const html = "<head><style>p{}</style></head><body><header>Hi</header><p>Priya&nbsp;Nair<br>Recruiter &amp; Lead</p><style>x</style><table><tr><td>Acme</td><td>(555) 010-7150</td></tr></table></body>";
+    expect(textOf(part("text/html", html)).split("\n").map((l) => l.trim()).filter(Boolean)).toEqual(["HiPriya Nair", "Recruiter & Lead", "Acme", "(555) 010-7150"]);
+  });
+
+  it("answers with nothing for an empty or strange email", () => {
+    expect(textOf(undefined)).toBe("");
+    expect(textOf({ mimeType: "image/png" })).toBe("");
+  });
+
+  it("stays fast with hostile HTML", () => {
+    const started = performance.now();
+    for (const piece of ["<", "<style", "<style>", "&#", "<br ", "</head>"]) textOf(part("text/html", piece.repeat(40_000)));
+    expect(performance.now() - started).toBeLessThan(1500);
   });
 });

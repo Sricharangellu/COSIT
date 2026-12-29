@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <CreatedNotice />
       </Suspense>
       <aside className="border-b border-slate-200 bg-white px-3 py-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
-        <div className="mb-4 flex items-center justify-between px-2 md:mb-6">
+        <div className="mb-2 flex items-center justify-between px-2 md:mb-6">
           <Link href="/app">
             <Logo />
           </Link>

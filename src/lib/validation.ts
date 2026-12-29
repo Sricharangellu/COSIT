@@ -44,7 +44,8 @@ const optUuid = z
 const optMoney = z
   .string()
   .trim()
-  .transform((v) => (v === "" ? null : Number(v.replace(/[$,\s]/g, ""))))
+  // Without digits, "$" would count as 0.
+  .transform((v) => (v === "" ? null : Number(v.replace(/[$,\s]/g, "") || NaN)))
   .nullish()
   .transform((v) => v ?? null)
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 100_000_000), "Enter a valid amount");
@@ -286,6 +287,17 @@ export const resetPasswordSchema = z
     confirm_password: z.string(),
     access_token: z.string().min(1).max(8192),
     refresh_token: z.string().min(1).max(1024),
+  })
+  .refine((v) => v.password === v.confirm_password, {
+    message: "Passwords don't match",
+    path: ["confirm_password"],
+  });
+
+export const changePasswordSchema = z
+  .object({
+    current_password: signInSchema.shape.password,
+    password: signUpSchema.shape.password,
+    confirm_password: z.string(),
   })
   .refine((v) => v.password === v.confirm_password, {
     message: "Passwords don't match",

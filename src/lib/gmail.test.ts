@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { decryptToken, encryptToken, getAccessToken, listMessageIds, revokeToken } = await import("./gmail");
+const { GmailAuthError, decryptToken, encryptToken, getAccessToken, listMessageIds, revokeToken } = await import("./gmail");
 
 describe("token encryption", () => {
   const key = randomBytes(32);
@@ -17,8 +17,13 @@ describe("token encryption", () => {
     const sealed = encryptToken("secret", key);
     const parts = sealed.split(".");
     parts[3] = Buffer.from("tampered").toString("base64url");
-    expect(() => decryptToken(parts.join("."), key)).toThrow();
-    expect(() => decryptToken(sealed, randomBytes(32))).toThrow();
+    expect(() => decryptToken(parts.join("."), key)).toThrow(GmailAuthError);
+    expect(() => decryptToken(sealed, randomBytes(32))).toThrow(GmailAuthError);
+  });
+  it("does not ask for a new connection when the key itself is missing", () => {
+    vi.stubEnv("GMAIL_TOKEN_KEY", "");
+    expect(() => decryptToken(encryptToken("secret", key))).toThrow("GMAIL_TOKEN_KEY must be 32 bytes");
+    vi.unstubAllEnvs();
   });
 });
 

@@ -1,4 +1,4 @@
-import { maybe } from "@/lib/query";
+import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -11,12 +11,15 @@ import { DEFAULT_WEIGHTS, PARTS, PART_LABEL } from "@/lib/job-score";
 import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
+import { changePassword, signOutOtherDevices } from "../account-actions";
 import { savePreferences, updateProfile } from "../actions";
 import { loadPreferences } from "../_components/search-data";
 import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
+/** Seconds. Also for the actions on this page: a Gmail sync can take most of it. */
+export const maxDuration = 60;
 
 const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   connected: { tone: "ok", text: "Gmail connected. Add the people you email from Contacts → Suggested from Gmail." },
@@ -46,6 +49,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const timeZone = await getTimeZone();
   const profile = maybe(profileRes);
   const gmail = maybe(gmailRes);
+  // Contacts from before the last sync that were never read. The person's own address never is.
+  const unread = gmail?.last_synced_at
+    ? must(
+        await supabase
+          .from("contacts")
+          .select("id")
+          .is("gmail_read_at", null)
+          .lt("created_at", gmail.last_synced_at)
+          .not("email", "ilike", gmail.google_email.replace(/[%_\\]/g, (m) => `\\${m}`))
+          .limit(1),
+      )
+    : [];
   const prefs = jobSearchEnabled() ? await loadPreferences(supabase) : null;
   const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
@@ -118,6 +133,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 {gmail.last_scanned_at ? ` Last scanned for suggestions ${formatDate(gmail.last_scanned_at, true, timeZone)}.` : ""}
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
+              {unread.length ? <p>The next sync looks back 90 days, so emails you deleted from COSIT may appear again once.</p> : null}
               <div className="flex flex-wrap items-start gap-3">
                 <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
                   Suggested contacts
@@ -138,9 +154,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <div className="space-y-3 text-sm text-slate-700">
               <p>
                 Connect Gmail to log emails with your saved contacts when you press Sync now or save a suggested contact.
-                To suggest contacts, COSIT also looks at other recent emails. It asks Google for details such as sender,
-                recipients, subject and date, not for the text. It never sends, deletes or changes mail, and you can
-                disconnect at any time. <Link href="/privacy" className="underline">What COSIT reads and stores</Link>
+                To suggest contacts, COSIT also looks at other emails and opens the text of some of them to find a name,
+                title, company and phone number. It does not store the text. It never sends, deletes or changes mail, and
+                you can disconnect at any time. <Link href="/privacy" className="underline">What COSIT reads and stores</Link>
               </p>
               <p className="text-slate-500">
                 Early access with limited places. Google has not reviewed COSIT yet, so it shows a warning before you connect.
@@ -165,6 +181,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </Card>
       ) : null}
+      <Card>
+        <CardTitle>Password</CardTitle>
+        <ActionForm action={changePassword} className="space-y-4">
+          {/* Tells password managers which account the new password belongs to. */}
+          <input type="text" name="username" autoComplete="username" value={user.email ?? ""} readOnly hidden />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Current password" htmlFor="current_password">
+              <Input id="current_password" name="current_password" type="password" autoComplete="current-password" required />
+            </Field>
+            <p className="text-sm text-slate-500 sm:self-center">
+              Don&apos;t know it? Log out, then choose &ldquo;Forgot password?&rdquo;.
+            </p>
+            <Field label="New password" htmlFor="password" hint="At least 8 characters.">
+              <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+            </Field>
+            <Field label="Confirm new password" htmlFor="confirm_password">
+              <Input id="confirm_password" name="confirm_password" type="password" autoComplete="new-password" minLength={8} required />
+            </Field>
+          </div>
+          <p className="text-sm text-slate-600">Your other devices are signed out too. You stay logged in here.</p>
+          <SubmitButton>Change password</SubmitButton>
+        </ActionForm>
+      </Card>
+      <Card>
+        <CardTitle>Other devices</CardTitle>
+        <div className="space-y-3 text-sm text-slate-700">
+          <p>Lost a phone, or logged in on a computer that isn&apos;t yours? Sign out everywhere except here. If someone may know your password, change it instead.</p>
+          <ConfirmButton
+            action={signOutOtherDevices}
+            fields={{}}
+            label="Sign out other devices"
+            pendingText="Signing out…"
+            confirmText="Sign out all your other devices?"
+          />
+        </div>
+      </Card>
       <Card>
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">

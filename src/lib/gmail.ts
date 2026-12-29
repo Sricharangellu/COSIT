@@ -1,5 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { textOf } from "@/lib/gmail-parse";
 
 // Google OAuth + Gmail API calls. Read-only: the app never sends, deletes or changes mail.
 
@@ -34,12 +35,17 @@ export function encryptToken(plain: string, k: Buffer = key()): string {
   return ["v1", iv, cipher.getAuthTag(), ct].map((p) => (typeof p === "string" ? p : p.toString("base64url"))).join(".");
 }
 
+/** A token that cannot be read, for example after a change of the key, needs a new connection: trying again never helps. */
 export function decryptToken(sealed: string, k: Buffer = key()): string {
-  const [version, iv, tag, ct] = sealed.split(".");
-  if (version !== "v1" || !iv || !tag || !ct) throw new Error("Unknown token format");
-  const decipher = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+  try {
+    const [version, iv, tag, ct] = sealed.split(".");
+    if (version !== "v1" || !iv || !tag || !ct) throw new Error("Unknown token format");
+    const decipher = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new GmailAuthError("The stored Google token cannot be read");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -66,6 +72,18 @@ export function buildAuthUrl(state: string, loginHint?: string): string {
 const patience = () => AbortSignal.timeout(10_000);
 
 export class GmailAuthError extends Error {}
+
+/** Google's limit per minute is reached. It passes by waiting, so it is neither a failure nor a lost connection. */
+export class GmailLimitError extends Error {
+  override name = "GmailLimitError";
+}
+
+async function limitReached(res: Response): Promise<boolean> {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  const body = (await res.json().catch(() => null)) as { error?: { errors?: { reason?: string }[] } } | null;
+  return Boolean(body?.error?.errors?.some((e) => e.reason === "rateLimitExceeded" || e.reason === "userRateLimitExceeded"));
+}
 
 async function tokenRequest(body: Record<string, string>) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -139,7 +157,7 @@ export async function revokeToken(token: string): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// Gmail API (metadata only: headers, no message bodies)
+// Gmail API
 // ---------------------------------------------------------------------------
 async function gmail<T>(accessToken: string, path: string, params: URLSearchParams): Promise<T> {
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}?${params}`, {
@@ -148,15 +166,17 @@ async function gmail<T>(accessToken: string, path: string, params: URLSearchPara
     signal: patience(),
   });
   if (res.status === 401) throw new GmailAuthError("Google access expired");
+  if (await limitReached(res)) throw new GmailLimitError("Google's limit per minute is reached");
   if (!res.ok) throw new Error(`Gmail API error (${res.status})`);
   return (await res.json()) as T;
 }
 
+/** Newest first. Gmail gives at most 500 ids per page. */
 export async function listMessageIds(accessToken: string, q: string, max: number): Promise<string[]> {
   const ids: string[] = [];
   let pageToken: string | undefined;
   do {
-    const params = new URLSearchParams({ q, maxResults: String(Math.min(100, max - ids.length)) });
+    const params = new URLSearchParams({ q, maxResults: String(Math.min(500, max - ids.length)) });
     if (pageToken) params.set("pageToken", pageToken);
     const page = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(accessToken, "messages", params);
     ids.push(...(page.messages ?? []).map((m) => m.id));
@@ -174,6 +194,12 @@ export type GmailMessageMeta = {
 
 export async function getMessageMeta(accessToken: string, id: string): Promise<GmailMessageMeta> {
   const params = new URLSearchParams({ format: "metadata" });
-  for (const h of ["From", "To", "Cc", "Subject", "Date", "List-Unsubscribe"]) params.append("metadataHeaders", h);
+  for (const h of ["From", "To", "Cc", "Subject", "Date", "List-Unsubscribe", "Precedence", "Auto-Submitted"]) params.append("metadataHeaders", h);
   return gmail<GmailMessageMeta>(accessToken, `messages/${encodeURIComponent(id)}`, params);
+}
+
+/** The text of one email. Only for finding contact details (recruiters.ts). Never store or log it. */
+export async function getMessageText(accessToken: string, id: string): Promise<string> {
+  const message = await gmail<{ payload?: Parameters<typeof textOf>[0] }>(accessToken, `messages/${encodeURIComponent(id)}`, new URLSearchParams({ format: "full" }));
+  return textOf(message.payload);
 }
