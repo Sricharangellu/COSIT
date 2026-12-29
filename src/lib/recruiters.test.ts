@@ -269,6 +269,45 @@ describe("what is not a detail of the sender", () => {
     ["Technical Recruiter - Rita Verma", "rv@clifyx.com", "Rita Verma"], ["Verma, Rita", "rv@clifyx.com", "Verma, Rita"], ["John Smith", "john@smith.com", "John Smith"], ["Mary Ann Smith", "m@smithtech.com", "Mary Ann Smith"],
   ])("without a signature, %s is %s", (sender, email, name) => expect(one({ from: `"${sender}" <${email}>`, subject: "Role" }).name).toBe(name));
 
+  it.each([
+    ["Raj Patel (Zenith Global)", "raj@zgi.com", "Zenith Global"], ["Raj Patel - Zenith Technologies", "raj@zenithtek.com", "Zenith Technologies"], ["Raj Patel | Acme", "raj@acmecorp.com", "Acme"],
+    ["Raj Patel at Acme Staffing", "raj@acmehr.com", "Acme Staffing"], ["Raj Patel, Zenith Global, Inc.", "raj@zgi.com", "Zenith Global, Inc."], ["Zenith Global - Raj Patel", "raj@zgi.com", "Zenith Global"], ["Raj Patel - Zenith Global", "rp7@zgi.com", "Zenith Global"],
+    ["Raj Patel, Zenith Global", "raj@zgi.com", "Zenith Global"], ["Raj Patel Acmecorp", "raj@acmecorp.com", "Acmecorp"],
+  ])("keeps %s, whose company is not the name of the site", (sender, email, company) => {
+    for (const closing of ["Thanks,\n", "Let me know.\n"]) for (const headers of [{}, { "List-Unsubscribe": "<mailto:x>" }] as Record<string, string>[]) {
+      const s = one({ from: `"${sender}" <${email}>`, subject: "Role", text: `Role for you\n${closing}Raj Patel\nTechnical Recruiter\n${company}\n555-010-7150`, headers });
+      expect(s).toMatchObject({ kind: "recruiter", exclusion: null, name: "Raj Patel", title: "Technical Recruiter", phone: "(555) 010-7150" });
+    }
+  });
+
+  it.each([["Jane Doe (she/her)", "jane@acme.com", "Jane Doe"], ["Rita (Ritu) Verma", "rv@acme.com", "Rita Verma"], ["Verma, Rita (Clifyx)", "rv@clifyx.com", "Verma, Rita"], ["Verma, Rita", "rita@acme.com", "Verma, Rita"]])("%s is %s", (sender, email, name) => {
+    expect(one({ from: `"${sender}" <${email}>`, subject: "Role" }).name).toBe(name);
+  });
+
+  it.each([
+    ["Dan Cole Bright Staffing LLC", "dcole@bright.com", "Dan Cole", "Bright Staffing LLC"], ["De Souza, Maria", "mdesouza@bright.com", "Maria De Souza", "Bright Staffing LLC"], ["Maria", "mdesouza@bright.com", "Maria De Souza", "Bright Staffing LLC"],
+    ["Raj Patel Zenith Global", "raj@zgi.com", "Raj Patel", null], ["Maria De Souza Tata Consultancy Services", "mdesouza@tcs.com", "Maria De Souza", "Tata Consultancy Services"],
+  ])("reads the signature of %s, %s", (sender, email, name, company) => {
+    for (const lines of [`${name}\nTechnical Recruiter\n${company ?? "Zenith Global"}`, `${name}\nTechnical Recruiter, ${company ?? "Zenith Global"}`]) {
+      const s = one({ from: `"${sender}" <${email}>`, subject: "Role", text: `Let me know.\n${lines}\n555-010-7150`, headers: { "List-Unsubscribe": "<mailto:x>" } });
+      expect(s).toMatchObject({ kind: "recruiter", name, title: "Technical Recruiter", company, phone: "(555) 010-7150" });
+    }
+  });
+
+  it("the client in a job below the thanks", () => {
+    expect(read("Raj Patel", "Thanks.\nSenior Technical Consultant\nInfosys Technologies\nDallas, TX\nLet me know.\nRaj", "raj@abcstaff.com")).toMatchObject({ company: null, title: null });
+  });
+
+  it.each(["Raj\nThanks,\nMary Wells\nAccount Manager\nCancer Treatment Services\n555-010-7199", "See below.\nThanks,\nMary Wells\nAccount Manager\nCancer Treatment Services\n555-010-7199", "Raj\n\nMary Wells\nAccount Manager\nCancer Treatment Services\n555-010-7199"])("the signature of someone else: %j", (text) => {
+    expect(read("Raj Patel", text, "raj@abcstaff.com")).toMatchObject({ title: null, company: null, phone: null });
+  });
+
+  it("a long name with many short lines, quickly", () => {
+    const started = performance.now();
+    for (const line of ["a\n", "a b, a | a\n", "Thanks\na\n"]) contactExtractor(line.repeat(25_000), { email: "a@b.com", senderName: "a ".repeat(100).trim() });
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
   it("the client whose requirement it is", () => {
     expect(read("Raj Patel", "Hi, this is Raj with Cognizant Technologies requirement.").company).toBeNull();
   });
