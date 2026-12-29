@@ -33,6 +33,7 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails
