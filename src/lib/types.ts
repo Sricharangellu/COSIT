@@ -43,6 +43,7 @@ export type Contact = {
   linkedin_url: string | null;
   notes: string | null;
   last_contacted_at: string | null;
+  gmail_read_at: string | null;
   created_at: string;
 };
 

@@ -7,3 +7,18 @@
 body {
   font-family: var(--font-sans);
 }
+
+@layer base {
+  ::placeholder {
+    color: var(--color-slate-500);
+  }
+}
+
+/* iPhones zoom in on a field with smaller text, also when held sideways. Outside a layer, so that it wins over text-sm. */
+@media (width < 48rem) or (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}

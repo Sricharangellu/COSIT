@@ -6,6 +6,7 @@ import { toCsv } from "@/lib/csv";
 export const EXPORT_TABLES: { file: string; table: string; select?: string; about: string }[] = [
   { file: "companies", table: "companies", about: "Vendors, clients and employers" },
   { file: "contacts", table: "contacts", select: "*, company:companies(name)", about: "Recruiters and other people. company_id: companies" },
+  { file: "gmail-suggestions", table: "gmail_suggestions", about: "What the checks of your Gmail found: people and programs, and how each detail was found" },
   { file: "jobs", table: "jobs", select: "*, end_client:companies(name)", about: "Jobs. end_client_id: companies" },
   { file: "applications", table: "submissions", select: "*, job:jobs(title), vendor:companies(name), recruiter:contacts(full_name)", about: "Submissions and direct applications. job_id: jobs, vendor_id: companies, recruiter_id: contacts, resume_version_id: resume-versions" },
   { file: "interviews", table: "interviews", about: "Interviews. submission_id: applications" },

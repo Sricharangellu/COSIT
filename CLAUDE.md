@@ -20,8 +20,8 @@ happens.
 
 1. **No coding before understanding.** For substantial features, requirements and architecture are established first, and the owner has
    approved the plan.
-2. **No self-approval.** Whoever built a change is never its only reviewer. Anything beyond a small fix gets a separate `code-reviewer`. A
-   small fix gets green CI and the owner's look at the pull request before it is merged.
+2. **No self-approval.** Whoever built a change is never its only reviewer. Every change to code gets a separate
+   `code-reviewer`. Other small changes get green CI and the owner's look at the pull request before it is merged.
 3. **No unverified completion.** Tests and deployments count only with evidence from actually running them: the command or step, and its
    result. Otherwise the status is "not tested".
 4. **No uncontrolled production changes.** Releases, destructive migrations and anything that cannot be undone need the owner's yes, for that
@@ -31,8 +31,9 @@ If you were started as one of the specialists, follow your own role file. Do not
 
 ## 2. Project
 
-A CRM for contract work. `/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job
-to the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
+A vendor-centric platform to manage job opportunities and submissions: one job, several vendors, each submission with its own history.
+`/app` is one person's job search: companies, contacts, jobs and the **submissions** that connect a job to
+the vendors you were sent through. `/w/<id>` is an organization's workspace: shared CRM, recruiting and finance.
 
 Repository: `Sricharangellu/COSIT` (formerly `careeros`). Launch is to job seekers first.
 
@@ -43,11 +44,22 @@ options for when a need appears. Clerk and MongoDB were rejected (`docs/decision
 
 Inspect the repository before relying on this list. Preserve existing business logic, user data, permissions and working features.
 
+### Source for planning
+
+**`docs/product/PRD.md` (version 1.0, from the owner) is the source for all planning.** `docs/product/ROADMAP.md` compares it with the code and
+holds the order of work and the open decisions.
+
+- Read both before you propose, plan or start a feature. Plan from the next open step of the roadmap unless the user asks for something else.
+- Name the PRD section and the acceptance criteria (AC-01 to AC-28) in the task, the plan and the pull request.
+- If a request, an older document or the code contradicts the PRD, say so and ask. Do not choose silently.
+- Only the owner changes the requirements. Then update the PRD and its version, the roadmap, and `docs/decisions/DECISIONS.md`.
+
 ### Where to look
 
 | Question | File |
 | --- | --- |
 | What should it do, for whom | `docs/product/PRD.md` |
+| What comes next, what is missing, what is undecided | `docs/product/ROADMAP.md` |
 | How is it built, tested and deployed | `docs/architecture/EDD.md` |
 | Tables, roles, rules for a new table | `docs/architecture/DATABASE_SCHEMA.md` |
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |
@@ -89,7 +101,9 @@ npm run build:test && npm run test:e2e   # browser tests (also need Playwright a
 - Env: copy `.env.example` → `.env.local`. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   are required; `src/lib/env.ts` throws a clear error if they are missing.
 
-## 3. Agents
+## 3. Agents and skills
+
+### Agents (`.claude/agents/`)
 
 | Agent | Responsibility |
 | --- | --- |
@@ -104,12 +118,53 @@ npm run build:test && npm run test:e2e   # browser tests (also need Playwright a
 | `devops-release-engineer` | CI, settings and release readiness |
 | `technical-writer` | Documentation |
 
-Call them by these exact names with the Agent tool. **A simple task stays with one agent:** start others only when their separate view or
-parallel work is worth the cost, and say which ones you started and why. If agents are not available or the user declined them, work
-through the role files yourself, say that the review was not independent, and leave the task In Review until someone else has looked at it.
+Call them by these exact names with the Agent tool. If agents are not available or the user declined them, work through the role files
+yourself, say that the review was not independent, and leave the task In Review until someone else has looked at it.
+
+**Use them in every task** (owner, Dec 29, 2026). Pick by what the task touches, not all of them each time. This is a standing yes to start these
+agents; no further question is needed.
+
+| The task | Use |
+| --- | --- |
+| Question, status, wording or another tiny change | No agent. A skill if one fits |
+| New feature or unclear request | `/discover-feature` with `product-manager`, then `solution-architect`; `ux-designer` if there is a screen |
+| Build | `/execute-task` with `frontend-engineer`, `backend-engineer`, or both when the parts are independent |
+| Bug | `/bugfix`, then `code-reviewer` |
+| Any change to code | `code-reviewer`, always, and never the author. `qa-engineer` for more than a small fix |
+| Access, sign-in, database, secrets, packages | Also `security-engineer` and the two Supabase skills |
+| Anything with AI | Also `enterprise-ai-architecture` |
+| Documents after a change | `technical-writer`, when more than a few lines |
+| Release | `/review-release` with `devops-release-engineer` |
+| Live site broken | `/incident-response` |
+
+Say in the report which agents and skills were used, and why an expected one was not. Agents never merge, release or change the live database.
 
 - Give each agent a goal, inputs, expected output, limits and a "done when" check.
 - Agents have the same limits as you. An agent's "done" is not proof: look at the diff and the test results.
+
+### Skills and commands
+
+| In this repository | Use it for |
+| --- | --- |
+| `/discover-feature` | An idea or issue: requirements, design and tasks before any code |
+| `/execute-task` | One agreed task, up to a tested change |
+| `/bugfix` | Cause of a bug, a failing test, the fix |
+| `/review-release` | Go or no-go before a release. Read-only |
+| `/incident-response` | The live site is down, or data is lost, wrong or leaked |
+| `/milestone` | A milestone against its definition of done |
+| `/retrospective` | What to improve after a feature or milestone |
+| `supabase` | Anything with Supabase: database, sign-in, access rules |
+| `supabase-postgres-best-practices` | Tables, queries and indexes, before writing SQL |
+| `enterprise-ai-architecture` | Anything that calls an AI model or prepares for it |
+
+| Only if installed on the computer | Use it for |
+| --- | --- |
+| `karpathy-coding-guidelines` | Any code change |
+| `ui-ux-pro-max` | Page, layout, color or type |
+| `docx`, `xlsx`, `pdf`, `pptx` | Word, Excel, PDF or slides |
+
+If a skill is missing, follow the rules in section 7. Do not install skills or plugins without the user's yes: they can run code and
+change how agents behave.
 
 ## 4. Tasks and the board
 
@@ -181,16 +236,6 @@ tools must read them. What matters most:
 - **Interface:** reuse the existing look. Check phone width, keyboard, contrast, and the empty and error states. No decorative gradients,
   cards inside cards or filler text.
 - **Checks:** never weaken a test, skip a check or hide a failing one.
-
-| Task | Skill |
-| --- | --- |
-| Database, sign-in or access rules | `supabase`, `supabase-postgres-best-practices` (in this repository) |
-| Any code change | `karpathy-coding-guidelines` (if installed) |
-| Page, layout, color or type | `ui-ux-pro-max` (if installed) |
-| Word, Excel, PDF or slides | `docx`, `xlsx`, `pdf`, `pptx` (if installed) |
-
-If a skill is missing, follow the rules above. Do not install skills or plugins without the user's yes: they can run code and
-change how agents behave.
 
 ## 8. Git
 

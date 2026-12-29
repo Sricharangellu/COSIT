@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
-await runInBrowser("Finance test", async ({ api, base, create, invite, person, shot, signUp, step }) => {
+await runInBrowser("Finance test", async ({ api, base, supabaseUrl, create, invite, person, shot, signUp, step }) => {
   const button = (page, name) => page.getByRole("button", { name, exact: true });
   const heading = (page, name) => page.getByRole("heading", { name, exact: true }).waitFor();
   const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
@@ -171,9 +171,9 @@ await runInBrowser("Finance test", async ({ api, base, create, invite, person, s
       await heading(page, "Page not found");
       assert(!/3,292\.58|80\.15|454\.17/.test(await page.content()), "nothing leaks into the page");
     }
-    const { access_token } = await (await fetch("http://localhost:54999/auth/v1/token", { method: "POST", body: JSON.stringify({ email: `${name}@test.invalid`, password: "correct horse 1" }) })).json();
+    const { access_token } = await (await fetch(`${supabaseUrl}/auth/v1/token`, { method: "POST", body: JSON.stringify({ email: `${name}@test.invalid`, password: "correct horse 1" }) })).json();
     const call = (path, body) =>
-      fetch(`http://localhost:54999/rest/v1/${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" } });
+      fetch(`${supabaseUrl}/rest/v1/${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" } });
     for (const t of tables) assert.deepEqual(await (await call(t)).json(), [], `${name} reads no ${t}`);
     for (const [fn, body] of [["finance_summary", { ws, p_from: day(-60), p_to: day(0) }], ["finance_placements", { ws }], ["record_payment", { p_invoice: invoice.split("/").at(-1), p_amount: -100, p_received: day(0), p_note: "x", p_key: crypto.randomUUID() }]]) {
       const res = await call(`rpc/${fn}`, body);
