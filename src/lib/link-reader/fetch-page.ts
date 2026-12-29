@@ -20,6 +20,12 @@ const ROBOTS_MS = 3_000;
 const PAGE_BYTES = 1_500_000;
 const ROBOTS_BYTES = 100_000;
 const MAX_REDIRECTS = 3;
+/** A real page comes in pieces of a thousand bytes or more. Each piece costs time, however small it is. */
+const MAX_PIECES = 20_000;
+const MAX_EARLY_HINTS = 10;
+/** Looking up a name cannot be stopped and holds one of the few threads of the server, which everyone shares. */
+const MAX_READS = 2;
+let reads = 0;
 
 const real: PageDeps = {
   resolve: async (host) => (await dnsLookup(host, { all: true })) as { address: string; family: 4 | 6 }[],
@@ -88,6 +94,10 @@ function ask(url: URL, accept: string, signal: AbortSignal, deps: PageDeps, limi
       if (socket.connecting) socket.prependOnceListener("connect", check);
       else check();
     });
+    let hints = 0;
+    req.on("information", () => {
+      if ((hints += 1) > MAX_EARLY_HINTS) lost();
+    });
     req.on("response", (res) => {
       const status = res.statusCode ?? 0;
       let limit = 0;
@@ -98,14 +108,19 @@ function ask(url: URL, accept: string, signal: AbortSignal, deps: PageDeps, limi
       }
       res.on("error", lost);
       if (!limit) return finish({ status, headers: res.headers, body: Buffer.alloc(0) });
-      const chunks: Buffer[] = [];
+      const body = Buffer.allocUnsafe(limit);
       let size = 0;
+      let pieces = 0;
       res.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > limit) finish("too_large");
-        else chunks.push(chunk);
+        pieces += 1;
+        if (size + chunk.length > limit || pieces > MAX_PIECES) {
+          // finish() stops the rest, except what has arrived already.
+          res.removeAllListeners("data");
+          return finish("too_large");
+        }
+        size += chunk.copy(body, size);
       });
-      res.on("end", () => finish(res.complete ? { status, headers: res.headers, body: Buffer.concat(chunks) } : "unreachable"));
+      res.on("end", () => finish(res.complete ? { status, headers: res.headers, body: body.subarray(0, size) } : "unreachable"));
     });
     req.end();
   });
@@ -180,6 +195,27 @@ function pageLimit(status: number, headers: Answer["headers"]): number {
 export async function fetchPage(url: URL, deps: PageDeps = real): Promise<{ html: string; url: URL } | { failed: PageFailure }> {
   const first = checkAddress(url.href);
   if ("refused" in first) return { failed: "blocked" };
+  if (reads >= MAX_READS) return { failed: "too_slow" };
+  // This read holds its place until its last lookup has ended, also when it gave up before that.
+  let open = 0;
+  const hold = () => {
+    if ((open += 1) === 1) reads += 1;
+  };
+  const release = () => {
+    if ((open -= 1) === 0) reads -= 1;
+  };
+  const counted: PageDeps = {
+    request: deps.request,
+    resolve: async (host) => {
+      hold();
+      try {
+        return await deps.resolve(host);
+      } finally {
+        release();
+      }
+    },
+  };
+  hold();
   const all = new AbortController();
   const timer = setTimeout(() => all.abort(), ALL_MS);
   const rules = new Map<string, string>();
@@ -187,9 +223,9 @@ export async function fetchPage(url: URL, deps: PageDeps = real): Promise<{ html
     let at = first.url;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
       let robots = rules.get(at.host);
-      if (robots === undefined) rules.set(at.host, (robots = await rulesOf(at, all.signal, deps)));
+      if (robots === undefined) rules.set(at.host, (robots = await rulesOf(at, all.signal, counted)));
       if (!mayRead(robots, `${at.pathname}${at.search}`, AGENT)) return { failed: "robots" };
-      const answer = await ask(at, "text/html,application/xhtml+xml", all.signal, deps, pageLimit);
+      const answer = await ask(at, "text/html,application/xhtml+xml", all.signal, counted, pageLimit);
       if (!isRedirect(answer.status)) return { html: textOf(answer), url: at };
       at = nextAddress(answer, at);
       if (asksForLogin(at)) return { failed: "login" };
@@ -199,5 +235,6 @@ export async function fetchPage(url: URL, deps: PageDeps = real): Promise<{ html
     return { failed: e instanceof Stop ? e.failed : "unreachable" };
   } finally {
     clearTimeout(timer);
+    release();
   }
 }

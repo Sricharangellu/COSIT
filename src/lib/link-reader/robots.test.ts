@@ -43,10 +43,24 @@ describe("mayRead", () => {
     expect(may("User-agent: *\nDisallow: /Jobs", "/jobs")).toBe(true);
   });
 
-  it("stays fast with hostile rules", () => {
-    const rule = `Disallow: /${"*a".repeat(200)}*b$\n`;
+  it("does not read a site with more rules than anyone writes", () => {
+    const rules = (n: number) => "Allow: /jobs\n".repeat(n);
+    expect(may(`User-agent: *\n${rules(5000)}`, "/jobs")).toBe(true);
+    expect(may(`User-agent: *\n${rules(5001)}`, "/jobs")).toBe(false);
+    // Only the rules that count for COSIT.
+    expect(may(`User-agent: Other\n${rules(6000)}`, "/jobs")).toBe(true);
+  });
+
+  it.each([
+    ["wildcards", `User-agent: *\n${`Disallow: /${"*a".repeat(200)}*b$\n`.repeat(240)}`],
+    ["pieces that nearly fit", `User-agent: *\n${`Disallow: /*${"a".repeat(900)}b\n`.repeat(108)}`],
+    ["the same name again and again", "user-agent:*\n".repeat(3000) + "allow:/\n".repeat(7600)],
+    ["our name again and again", "user-agent:cosit-linkreader\n".repeat(1500) + "allow:/\n".repeat(7200)],
+    ["a group for every rule", "user-agent:*\nallow:/\n".repeat(4700)],
+    ["one long rule", `User-agent: *\nDisallow: /${"%zz%41ü".repeat(12_000)}`],
+  ])("stays fast with %s", (_, robots) => {
     const start = performance.now();
-    expect(may(`User-agent: *\n${rule.repeat(240)}`, `/${"a".repeat(2000)}`)).toBe(true);
-    expect(performance.now() - start).toBeLessThan(1000);
+    may(robots, `/${"a".repeat(1990)}`);
+    expect(performance.now() - start).toBeLessThan(300);
   });
 });

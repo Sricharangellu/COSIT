@@ -153,6 +153,7 @@ function parse(text: string): unknown {
   return null;
 }
 
+const MAX_BLOCKS = 50;
 const META = new Set(["og:title", "og:site_name", "og:description", "description"]);
 function partsOf(html: string): { linked: unknown[]; meta: Map<string, string>; title: string } {
   const linked: unknown[] = [];
@@ -179,7 +180,7 @@ function partsOf(html: string): { linked: unknown[]; meta: Map<string, string>; 
     if (end < 0) break;
     open.lastIndex = end;
     if (name === "title") title ||= html.slice(tag.end, end);
-    else if (name === "script" && /^\s*application\/ld\+json/i.test(attributes(tag.text).get("type") ?? "")) linked.push(parse(html.slice(tag.end, end)));
+    else if (name === "script" && linked.length < MAX_BLOCKS && /^\s*application\/ld\+json/i.test(attributes(tag.text).get("type") ?? "")) linked.push(parse(html.slice(tag.end, end)));
   }
   return { linked, meta, title };
 }

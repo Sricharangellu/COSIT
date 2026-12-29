@@ -26,6 +26,9 @@ function matches(rule: string, path: string): boolean {
   return path.length - last.length >= at && path.endsWith(last);
 }
 
+/** Real files stay far below this. With more, not every rule can be followed, so the answer is no. */
+const MAX_RULES = 5000;
+
 const nameOf = (agent: string) => /^[a-z_-]+/i.exec(agent.trim())?.[0].toLowerCase() ?? "";
 
 /** Whether robots.txt lets this program read a path (with its "?" part). The longest rule wins, and "Allow" wins a tie. */
@@ -34,7 +37,8 @@ export function mayRead(robots: string, path: string, agent: string): boolean {
   const mine: [boolean, string][] = [];
   const everyone: [boolean, string][] = [];
   let named = false;
-  let into: [boolean, string][][] = [];
+  // A set, because a name may be repeated: each rule counts once.
+  let into = new Set<[boolean, string][]>();
   let inRules = true;
   for (const raw of robots.replace(/^\ufeff/, "").split(/[\r\n]+/)) {
     const line = raw.split("#", 1)[0];
@@ -43,22 +47,26 @@ export function mayRead(robots: string, path: string, agent: string): boolean {
     const key = line.slice(0, colon).trim().toLowerCase();
     const value = line.slice(colon + 1).trim();
     if (key === "user-agent") {
-      if (inRules) into = [];
+      if (inRules) into = new Set();
       inRules = false;
-      if (value === "*") into.push(everyone);
+      if (value === "*") into.add(everyone);
       else if (me && nameOf(value) === me) {
         named = true;
-        into.push(mine);
+        into.add(mine);
       }
     } else if (key === "allow" || key === "disallow") {
       inRules = true;
-      if (value) for (const rules of into) rules.push([key === "allow", spelling(value)]);
+      if (!value || !into.size) continue;
+      const rule: [boolean, string] = [key === "allow", spelling(value)];
+      for (const rules of into) if (rules.length <= MAX_RULES) rules.push(rule);
     }
   }
+  const rules = named ? mine : everyone;
+  if (rules.length > MAX_RULES) return false;
   const wanted = spelling(path);
   let best = -1;
   let allowed = true;
-  for (const [allow, rule] of named ? mine : everyone) {
+  for (const [allow, rule] of rules) {
     if (rule.length < best || (rule.length === best && !allow) || !matches(rule, wanted)) continue;
     best = rule.length;
     allowed = allow;

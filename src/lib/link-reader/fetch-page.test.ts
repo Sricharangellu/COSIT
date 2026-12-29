@@ -271,6 +271,39 @@ describe("answers that are not a page", () => {
     expect(await open(JOB)).toEqual({ failed: "too_large" });
   });
 
+  it("does not wait through endless notices before the answer", async () => {
+    page = (req) => {
+      const more = () => {
+        while (!req.socket.destroyed) if (!req.socket.write("HTTP/1.1 103 Early Hints\r\nLink: <a>\r\n\r\n".repeat(100))) return void req.socket.once("drain", more);
+      };
+      more();
+    };
+    expect(await open(JOB)).toEqual({ failed: "unreachable" });
+  }, 2000);
+
+  it("stops a page that comes in absurdly small pieces, long before its end", async () => {
+    let sent = 0;
+    page = (req) => {
+      req.socket.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked\r\n\r\n");
+      const more = () => {
+        while (sent < 1_490_000 && !req.socket.destroyed) {
+          sent += 1000;
+          if (!req.socket.write("1\r\nx\r\n".repeat(1000))) return void req.socket.once("drain", more);
+        }
+        if (!req.socket.destroyed) req.socket.end("0\r\n\r\n");
+      };
+      more();
+    };
+    expect(await open(JOB)).toEqual({ failed: "too_large" });
+    expect(sent).toBeLessThan(1_000_000);
+    page = (_, res) => {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      for (let i = 0; i < 15_000; i += 1) res.write("abcdefghij".repeat(9));
+      res.end("end");
+    };
+    expect(await open(JOB)).toEqual({ html: `${"abcdefghij".repeat(135_000)}end`, url: new URL(JOB) });
+  });
+
   it("does not take half a page for a page", async () => {
     page = (_, res) => {
       res.writeHead(200, { "Content-Type": "text/html", "Content-Length": 1000 }).write("<title>Half");
@@ -328,9 +361,11 @@ describe("answers that are not a page", () => {
     });
 
     it("counts the lookup of the name, also one that never ends", async () => {
-      resolve.mockImplementation(async () => (seen.length ? new Promise(() => {}) : answers(PUBLIC)));
+      let end = () => {};
+      resolve.mockImplementation(async () => (seen.length ? new Promise((done) => (end = () => done([]))) : answers(PUBLIC)));
       expect(await after(8000, () => resolve.mock.calls.length === 2)).toEqual(SLOW);
       expect(connections).toBe(1);
+      end();
     });
 
     it("gives robots.txt 3 seconds, and does not read the page then", async () => {
@@ -348,6 +383,39 @@ describe("answers that are not a page", () => {
       await new Promise((next) => setTimeout(next, 30));
       expect(connections).toBe(0);
     });
+  });
+});
+
+describe("many reads at once", () => {
+  it("reads two pages at a time, and turns the third away without looking up its name", async () => {
+    const waiting: (() => void)[] = [];
+    page = (req, res) => void waiting.push(() => html()(req, res));
+    const two = [open(JOB), open("https://other.example.org/2")];
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    const lookups = resolve.mock.calls.length;
+    expect(await open("https://third.example.org/")).toEqual({ failed: "too_slow" });
+    expect(resolve).toHaveBeenCalledTimes(lookups);
+    waiting.forEach((answer) => answer());
+    for (const result of await Promise.all(two)) expect(result).toHaveProperty("html");
+    page = html();
+    expect(await open(JOB)).toHaveProperty("html");
+  });
+
+  it("counts a lookup that is still running after its reader gave up", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const answer: (() => void)[] = [];
+    resolve.mockImplementation(() => new Promise((done) => answer.push(() => done(answers(PUBLIC)))));
+    const two = [open(JOB), open(JOB)];
+    for (let i = 0; answer.length < 2 && i < 100_000; i += 1) await new Promise((next) => setImmediate(next));
+    vi.advanceTimersByTime(3000);
+    expect(await Promise.all(two)).toEqual([{ failed: "too_slow" }, { failed: "too_slow" }]);
+    expect(await open(JOB)).toEqual({ failed: "too_slow" });
+    expect(resolve).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+    answer.forEach((late) => late());
+    await new Promise((next) => setImmediate(next));
+    resolve.mockImplementation(async () => answers(PUBLIC));
+    expect(await open(JOB)).toHaveProperty("html");
   });
 });
 

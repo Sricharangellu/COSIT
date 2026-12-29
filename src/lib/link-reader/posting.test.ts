@@ -156,6 +156,12 @@ describe("readPosting with hostile pages", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it("reads the first 50 blocks of data, and still the title behind them", () => {
+    const empty = script("{}");
+    expect(readPosting(empty.repeat(49) + script(job()), url).found).toBe("posting");
+    expect(readPosting(`${empty.repeat(50)}${script(job())}<title>Behind</title>`, url)).toMatchObject({ found: "page", fields: { title: "Behind" } });
+  });
+
   it("survives broken data and values of the wrong type", () => {
     expect(readPosting(`${script("{ broken")}${script(job())}`, url).fields.title).toBe("Data Engineer");
     expect(readPosting(script(`{"@type":"JobPosting","title":"Line\nbreak"}`), url).fields.title).toBe("Line break");
@@ -191,6 +197,7 @@ describe("readPosting with hostile pages", () => {
     ["scripts that never end", fill("<script type=application/ld+json>")],
     ["short scripts", fill("<script></script>")],
     ["empty data", fill(script("{}"))],
+    ["broken data", fill(script("{"))],
     ["comments", fill("<!--")],
     ["short comments", fill("<!---->")],
     ["titles", fill("<title>")],
