@@ -25,6 +25,8 @@ rename the heading to the date.
   person recorded, with the resume files, as one ZIP
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
+- CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
+  Dependabot's security updates can reach `main` as hotfixes
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
