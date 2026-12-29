@@ -45,6 +45,11 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
     ["2027-01-15", "2027-02-15", ["RTR expiry changed from ", { day: "2027-01-15" }, " to ", { day: "2027-02-15" }]],
     ["2027-01-15", null, ["RTR expiry removed: ", { day: "2027-01-15" }]],
   ],
+  sent_on: [
+    [null, "2026-12-30T02:30:00Z", ["Date sent set to ", { dayOf: "2026-12-30T02:30:00Z" }]],
+    ["2026-12-30T02:30:00Z", "2026-12-28T17:00:00Z", ["Date sent changed from ", { dayOf: "2026-12-30T02:30:00Z" }, " to ", { dayOf: "2026-12-28T17:00:00Z" }]],
+    ["2026-12-30T02:30:00Z", null, ["Date sent removed"]],
+  ],
   contacted: [
     [null, "yes", ["Vendor contacted"]],
     ["yes", null, ["Vendor set back to not contacted"]],
@@ -76,15 +81,20 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   ],
 };
 
+/** Kinds that the database allows only from the second migration on. */
+const WITH_WORKFLOW = { file: "20261230100000_submission_workflow.sql", kinds: ["sent_on"] };
+
 describe("describeEvent", () => {
   it.each(Object.entries(SENTENCES).flatMap(([kind, cases]) => cases.map(([from, to, text]) => [kind, from, to, text] as const)))("%s: %s to %s", (kind, from, to, text) =>
     expect(describeEvent(event(kind, from, to))).toEqual(text),
   );
   it("has a sentence for every kind the database allows", () => {
     const folder = new URL("../../supabase/migrations/", import.meta.url);
-    const lists = readdirSync(folder).sort().flatMap((f) => [...readFileSync(new URL(f, folder), "utf8").matchAll(/job_events_kind_check check \(kind in\s*\(([^)]*)\)/g)]);
+    const files = readdirSync(folder).sort();
+    const later = files.includes(WITH_WORKFLOW.file) ? [] : WITH_WORKFLOW.kinds;
+    const lists = files.flatMap((f) => [...readFileSync(new URL(f, folder), "utf8").matchAll(/job_events_kind_check check \(kind in\s*\(([^)]*)\)/g)]);
     const allowed = [...lists.at(-1)![1]!.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-    expect(allowed.sort()).toEqual(Object.keys(SENTENCES).sort());
+    expect([...allowed, ...later].sort()).toEqual(Object.keys(SENTENCES).sort());
   });
   it("does not fail on a kind from a newer database", () => expect(describeEvent(event("later", null, "x"))).toEqual(["Something changed"]));
 });

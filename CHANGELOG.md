@@ -42,8 +42,9 @@ rename the heading to the date.
 - A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
   Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
   (`20261226400000_page_filters.sql` before the app)
-- The history of a job also shows changes of rate, right to represent, vendor, recruiter, follow-up date and notes, submissions added as an
-  exception or deleted, and who did it (`20261230000000_submission_integrity.sql` before the app). Behind `COSIT_JOB_SEARCH` until the
+- The history of a job also shows changes of rate, right to represent, vendor, recruiter, date sent, follow-up date and notes, submissions added as an
+  exception or deleted, and who did it (`20261230000000_submission_integrity.sql` before the app;
+  the date sent from `20261230100000_submission_workflow.sql` on). Behind `COSIT_JOB_SEARCH` until the
   submission page exists
 
 **Fixed**

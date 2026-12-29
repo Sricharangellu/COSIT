@@ -5,8 +5,8 @@ import type { Activity } from "@/lib/types";
 
 // What happened to a job or a submission, in words. No I/O here. The database writes the events (public.job_events) and nobody can change them.
 
-/** A piece of a sentence: words, a resume version to link, a moment or a day to show in the person's way. */
-export type Part = string | { version: string } | { at: string } | { day: string };
+/** A piece of a sentence: words, a resume version to link, a moment, the day of a moment, or a day to show in the person's way. */
+export type Part = string | { version: string } | { at: string } | { dayOf: string } | { day: string };
 /** "gmail": saved by the Gmail connection. "other": another account. "unknown": from before COSIT recorded who. */
 export type Actor = "you" | "other" | "gmail" | "unknown";
 export const ACTOR_LABEL: Record<Actor, string> = { you: "you", other: "someone else", gmail: "Gmail sync", unknown: "person not recorded" };
@@ -85,6 +85,9 @@ export function describeEvent(e: JobEvent): Part[] {
       return rtr(e.old_value, e.new_value);
     case "rtr_expiry":
       return change("RTR expiry", day(e.old_value), day(e.new_value));
+    case "sent_on":
+      if (!e.new_value) return ["Date sent removed"];
+      return change("Date sent", e.old_value ? { dayOf: e.old_value } : null, { dayOf: e.new_value });
     case "contacted":
       return [e.new_value ? "Vendor contacted" : "Vendor set back to not contacted"];
     case "vendor":

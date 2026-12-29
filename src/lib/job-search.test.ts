@@ -14,6 +14,7 @@ const others = (submission_id: string, created_at = "2026-12-22T15:00:00Z") =>
     ["rate", "60.00 hourly", "65.00 hourly"],
     ["rtr", "pending", "signed"],
     ["rtr_expiry", "2026-12-30", "2027-01-30"],
+    ["sent_on", "2026-12-20T15:00:00Z", "2026-12-21T15:00:00Z"],
     ["contacted", "yes", null],
     ["vendor", "Vendor A", "Vendor B"],
     ["recruiter", "Rita", null],

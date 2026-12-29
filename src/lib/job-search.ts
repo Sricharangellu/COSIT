@@ -107,6 +107,7 @@ export type JobEvent = { id: number; job_id: string; submission_id: string | nul
   | { kind: "rate"; old_value: string | null; new_value: string | null } // "65.00 hourly"
   | { kind: "rtr"; old_value: RtrStatus | null; new_value: RtrStatus }
   | { kind: "rtr_expiry" | "follow_up"; old_value: string | null; new_value: string | null } // days
+  | { kind: "sent_on"; old_value: string | null; new_value: string | null } // submitted_at: "2026-12-30T15:00:00Z"
   | { kind: "contacted"; old_value: "yes" | null; new_value: "yes" | null }
   | { kind: "vendor" | "recruiter"; old_value: string | null; new_value: string | null } // names, as they were then
   | { kind: "notes"; old_value: null; new_value: null } // that they changed, never the text

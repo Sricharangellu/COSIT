@@ -9,6 +9,7 @@ export function EventText({ parts, versions, timeZone }: { parts: Part[]; versio
   const show = (part: Part) => {
     if (typeof part === "string") return part;
     if ("at" in part) return formatDate(part.at, true, timeZone);
+    if ("dayOf" in part) return formatDate(part.dayOf, false, timeZone);
     if ("day" in part) return formatDate(part.day, false, "UTC");
     const v = versions.find((x) => x.id === part.version);
     return v ? <Link href={`/app/resumes/${v.resumeId}`} className="text-indigo-600 hover:underline">{v.label}</Link> : "a deleted version";
