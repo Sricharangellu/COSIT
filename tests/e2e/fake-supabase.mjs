@@ -68,13 +68,14 @@ export async function startFakeSupabase(port, database) {
   }
 
   const passwords = new Map();
-  const ended = new Set(); // sessions that were logged out everywhere
+  const ended = new Set(); // sessions that were logged out
   const sessionsOf = new Map();
   const resetLinks = new Map();
   const emails = []; // password reset links, oldest first
   const renewed = []; // whose session was renewed, oldest first
   const sign = (data) => createHmac("sha256", secret).update(data).digest("base64url");
   const userOf = (u) => ({ id: u.id, email: u.email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+  const fromLink = new Set(); // sessions opened by an emailed link: these may set a password without the current one
   const renewals = new Map(); // refresh token -> who it is for, and when it was used
   const now = () => Math.floor(Date.now() / 1000);
   const session = (u, { seconds = 3600, session_id = randomUUID() } = {}) => {
@@ -102,6 +103,7 @@ export async function startFakeSupabase(port, database) {
     else if (link.pkce) target.searchParams.set("code", randomUUID());
     else {
       const { access_token, refresh_token } = session(link.user);
+      fromLink.add(sessionsOf.get(link.user.id).at(-1));
       target.hash = String(new URLSearchParams({ access_token, refresh_token, token_type: "bearer", type: "recovery" }));
     }
     return target.href;
@@ -111,11 +113,17 @@ export async function startFakeSupabase(port, database) {
     if (path === "health") return [200, { name: "GoTrue" }];
     if (path === "user") {
       const { rows } = await pool.query("select id, email from auth.users where id = $1", [who?.sub]);
-      if (rows[0] && method === "PUT") passwords.set(rows[0].email, body.password);
+      if (rows[0] && method === "PUT") {
+        // As with "Require current password" on. Other sessions stay, so that the app has to end them itself.
+        if (!fromLink.has(who.session_id) && passwords.get(rows[0].email) !== body.current_password) return [400, { code: "current_password_invalid", msg: "refused" }];
+        if (passwords.get(rows[0].email) === body.password) return [422, { code: "same_password", msg: "same" }];
+        passwords.set(rows[0].email, body.password);
+      }
       return rows[0] ? [200, userOf(rows[0])] : [401, { code: "no_session", msg: "no session" }];
     }
     if (path === "logout") {
-      if (who && query.get("scope") === "global") for (const id of sessionsOf.get(who.sub) ?? []) ended.add(id);
+      const scope = query.get("scope");
+      for (const id of (who && sessionsOf.get(who.sub)) ?? []) if (scope === "global" || (scope === "others") !== (id === who.session_id)) ended.add(id);
       return [204];
     }
     if (path === "token" && query.get("grant_type") === "refresh_token") {

@@ -11,6 +11,7 @@ import { DEFAULT_WEIGHTS, PARTS, PART_LABEL } from "@/lib/job-score";
 import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
+import { changePassword, signOutOtherDevices } from "../account-actions";
 import { savePreferences, updateProfile } from "../actions";
 import { loadPreferences } from "../_components/search-data";
 import { saveLookingFor } from "../search-actions";
@@ -179,6 +180,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </Card>
       ) : null}
+      <Card>
+        <CardTitle>Password</CardTitle>
+        <ActionForm action={changePassword} className="space-y-4">
+          {/* Tells password managers which account the new password belongs to. */}
+          <input type="text" name="username" autoComplete="username" value={user.email ?? ""} readOnly hidden />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Current password" htmlFor="current_password">
+              <Input id="current_password" name="current_password" type="password" autoComplete="current-password" required />
+            </Field>
+            <p className="text-sm text-slate-500 sm:self-center">
+              Don&apos;t know it? Log out, then choose &ldquo;Forgot password?&rdquo;.
+            </p>
+            <Field label="New password" htmlFor="password" hint="At least 8 characters.">
+              <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+            </Field>
+            <Field label="Confirm new password" htmlFor="confirm_password">
+              <Input id="confirm_password" name="confirm_password" type="password" autoComplete="new-password" minLength={8} required />
+            </Field>
+          </div>
+          <p className="text-sm text-slate-600">Your other devices are signed out too. You stay logged in here.</p>
+          <SubmitButton>Change password</SubmitButton>
+        </ActionForm>
+      </Card>
+      <Card>
+        <CardTitle>Other devices</CardTitle>
+        <div className="space-y-3 text-sm text-slate-700">
+          <p>Lost a phone, or logged in on a computer that isn&apos;t yours? Sign out everywhere except here. If someone may know your password, change it instead.</p>
+          <ConfirmButton
+            action={signOutOtherDevices}
+            fields={{}}
+            label="Sign out other devices"
+            pendingText="Signing out…"
+            confirmText="Sign out all your other devices?"
+          />
+        </div>
+      </Card>
       <Card>
         <CardTitle>Plan</CardTitle>
         <p className="text-sm text-slate-700">

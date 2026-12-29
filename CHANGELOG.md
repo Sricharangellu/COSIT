@@ -25,6 +25,7 @@ rename the heading to the date.
   person recorded, with the resume files, as one ZIP
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
+- Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use
 - CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
   Dependabot's security updates can reach `main` as hotfixes
 - Product requirements version 1.0, and a roadmap that compares them with the code
