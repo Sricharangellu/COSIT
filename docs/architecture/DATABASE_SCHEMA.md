@@ -54,7 +54,10 @@ For personal workspaces, since `20261230000000_submission_integrity.sql`:
 
 - **Active** is every status except `rejected` and `withdrawn`. A direct application, without a vendor, is a route of its own.
 - A second active submission gets `23505`. The trigger `submissions_one_active` decides, one save at a time per job, and unique indexes stand
-  behind it. The rule also holds when a closed one is reopened, the vendor or job changes, or a vendor is deleted.
+  behind it. The rule also holds when a closed one is reopened, the vendor changes, or a vendor is deleted.
+- The job of a submission never changes (`P0001`). Its history belongs to the job too.
+- A submission with a date sent cannot be deleted. Setting it back to a stage before Submitted removes that date, and then it can: that is how a
+  mistake is corrected. The history keeps the change, and one line stays on the job after the deletion.
 - **Exception:** `duplicate_of` names the active submission on the same route and `duplicate_reason` says why (3 to 500 characters). Neither can
   change later. Another vendor ends the exception. If the original is deleted, the reason stays. One submission has at most one active exception.
 - `P0001` means that the message is written for the person, for example when the original was closed meanwhile.

@@ -42,7 +42,9 @@ begin
     return new;
   end if;
   if tg_op = 'UPDATE' then
-    moved := (new.job_id, new.vendor_id) is distinct from (old.job_id, old.vendor_id);
+    -- Its history belongs to the job as well and would go with it. guard_submission() says the same for organizations.
+    if new.job_id <> old.job_id then raise exception 'The job of a submission cannot change. Add a new submission to the other job.'; end if;
+    moved := new.vendor_id is distinct from old.vendor_id;
     if moved then
       new.duplicate_of := null;                                         -- another vendor: no longer an exception
       new.duplicate_reason := null;
@@ -51,8 +53,9 @@ begin
     end if;
     if new.status = any (closed) or not (moved or old.status = any (closed)) then return new; end if;
   end if;
-  -- One at a time per job. Each statement after this sees what the one before saved.
-  perform pg_advisory_xact_lock(hashtextextended('submissions:' || new.job_id::text, 0));
+  -- One at a time per job. Each statement after this sees what the one before saved. Locks the job itself, as far as the person may change it:
+  -- someone else's job stays free, and many jobs at once do not fill the lock table of the server. Foreign keys to the job do not wait for it.
+  perform 1 from public.jobs where id = new.job_id for no key update;
   if new.duplicate_reason is not null then
     if tg_op = 'INSERT' and not exists (
       select 1 from public.submissions s where s.id = new.duplicate_of and s.job_id = new.job_id

@@ -47,6 +47,8 @@ select pg_temp.job('job', 'Data Engineer', pg_temp.v('client')), pg_temp.job('ot
 
 -- ---------- one active submission ----------
 select pg_temp.sub('first', 'job', 'a');
+-- Locks by name fill a table that the whole server shares, one per job, and would work on the job of someone else.
+do $$ begin assert not exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()), 'saving locks the job itself, nothing else'; end $$;
 select pg_temp.refused($q$select pg_temp.sub('x', 'job', 'a')$q$, 'active submission', '23505');
 select pg_temp.refused($q$select pg_temp.sub('x', 'job', 'a', 'prospect')$q$, 'active submission', '23505');
 select pg_temp.sub('other vendor', 'job', 'b'), pg_temp.sub('other job', 'other', 'a'), pg_temp.sub('direct', 'job', null);
@@ -65,10 +67,13 @@ do $$ declare s public.submission_status; begin
   end loop;
 end $$;
 update public.submissions set status = 'submitted' where id = pg_temp.v('first');            -- reopened, nothing else is active
--- Changing the vendor or the job, or emptying the vendor, follows the same rule.
+-- Changing or emptying the vendor follows the same rule.
 select pg_temp.refused($q$update public.submissions set vendor_id = pg_temp.v('a') where id = pg_temp.v('other vendor')$q$, 'active submission', '23505');
 select pg_temp.refused($q$update public.submissions set vendor_id = null where id = pg_temp.v('other vendor')$q$, 'active submission', '23505');
-select pg_temp.refused($q$update public.submissions set job_id = pg_temp.v('job') where id = pg_temp.v('other job')$q$, 'active submission', '23505');
+-- The job never changes: deleting the first job would take the history of a sent submission with it.
+select pg_temp.refused($q$update public.submissions set job_id = pg_temp.v('job') where id = pg_temp.v('other job')$q$, 'job of a submission cannot change', 'P0001');
+select pg_temp.refused($q$update public.submissions set job_id = pg_temp.v('job'), status = 'withdrawn' where id = pg_temp.v('other job')$q$, 'job of a submission cannot change', 'P0001');
+update public.submissions set job_id = job_id where id = pg_temp.v('other job');                -- a form that sends the same job is fine
 select pg_temp.refused($q$delete from public.companies where id = pg_temp.v('b')$q$, 'active submission', '23505');
 
 -- ---------- exceptions ----------
@@ -280,6 +285,7 @@ do $$ declare c uuid; p uuid; begin
   end loop;
 end $$;
 select pg_temp.refused($q$insert into public.submissions (workspace_id, user_id, job_id, candidate_id) values (pg_temp.v('org'), auth.uid(), pg_temp.v('orgjob'), pg_temp.v('cand1'))$q$, 'submissions_job_candidate_uniq', '23505');
+select pg_temp.refused($q$update public.submissions set job_id = gen_random_uuid() where candidate_id = pg_temp.v('cand1')$q$, 'cannot change', 'P0001');
 select pg_temp.refused($q$update public.submissions set duplicate_reason = 'Not in an organization' where candidate_id = pg_temp.v('cand1')$q$, 'has no exceptions', 'P0001');
 do $$ begin
   assert not exists (select 1 from public.job_events), 'organizations use the audit log';
