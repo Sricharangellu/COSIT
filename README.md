@@ -24,7 +24,7 @@ Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT
 | Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
-| Dashboard | Active submissions, conversion rates, tasks due this week, contacts to check in with |
+| Dashboard | Submission counts, tasks due this week, contacts to check in with |
 | Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted) |
 
 Not yet built (by design, see the roadmap below): Outlook sync, calendar, AI features, billing.

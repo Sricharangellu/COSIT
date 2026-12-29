@@ -433,7 +433,8 @@ describe("saveSuggestedContact", () => {
 
   it("saves the person with a new company and 90 days of emails", async () => {
     mailbox = [...mails(2, "john_doe@test.invalid", 80), ...mails(1, "john_doe@test.invalid", 95, "tooold")];
-    expect(await save({ company_name: "Acme" })).toEqual({ ok: true, message: "John saved with 2 emails logged." });
+    const result = await save({ company_name: "Acme" });
+    expect(result).toEqual({ ok: true, link: `/app/contacts/${db.contacts.at(-1)!.id}`, message: "John saved with 2 emails logged." });
     expect(db.contacts.at(-1)).toMatchObject({ email: "john_doe@test.invalid", company_id: db.companies[0]!.id });
   });
 

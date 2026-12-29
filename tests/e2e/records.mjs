@@ -41,7 +41,7 @@ await runInBrowser(
       await shows("Add the recruiters you talk to");
       await hides(/spoken to every recruiter/);
       await hides(/→ (interview|offer)/);
-      assert.deepEqual(await Promise.all(["Active submissions", "Submitted", "Interviewing", "Offers"].map(stat)), ["3", "1", "1", "1"]);
+      assert.deepEqual(await Promise.all(["Active submissions", "Submitted", "Interviewing", "Open offers"].map(stat)), ["3", "1", "1", "1"]);
       await shot(ann, "records-1-dashboard");
     });
 
@@ -349,6 +349,30 @@ await runInBrowser(
       await insert("submissions", { job_id: rejected, status: "rejected", submitted_at: "2026-01-02T10:00:00Z" });
       assert((await reads("/app/pipeline")).every((r) => r.includes("status=in.")));
       await hides("Closed one");
+    });
+
+    await part("with many duplicates the dashboard names 20 and says how many more there are", async () => {
+      const [a, b] = [await insert("companies", { name: "Many A", kind: "vendor" }), await insert("companies", { name: "Many B", kind: "vendor" })];
+      const before = (await sql("select job_id from public.submissions where status in ('submitted', 'screening', 'interviewing', 'offer', 'accepted') group by job_id having count(*) > 1")).length;
+      for (let i = 0; i < 22; i++) {
+        const job = await insert("jobs", { title: `Many ${i}` });
+        for (const vendor_id of [a, b]) await insert("submissions", { job_id: job, vendor_id, status: "submitted", submitted_at: "2026-01-02T10:00:00Z" });
+      }
+      await open("/app");
+      const box = ann.getByRole("alert").filter({ hasText: "Possible duplicate submissions" });
+      assert.equal(await box.getByRole("listitem").count(), 21);
+      await box.getByText(`And ${before + 2} more jobs.`).waitFor();
+      await sql("delete from public.jobs where title like 'Many %'");
+    });
+
+    await part("the dashboard counts more than 1,000 submissions", async () => {
+      const active = Number(await stat("Active submissions"));
+      await sql("with j as (insert into public.jobs (workspace_id, user_id, title) select $1, $2, 'Bulk ' || n from generate_series(1, 1100) n returning id) insert into public.submissions (workspace_id, user_id, job_id, status) select $1, $2, id, 'prospect' from j", [workspace, annId]);
+      await open("/app");
+      const now = Number(await stat("Active submissions"));
+      await sql("delete from public.jobs where title like 'Bulk %'");
+      await open("/app");
+      assert.equal(now, 1100 + Number(await stat("Active submissions")), `was ${active} before`);
     });
 
     await part("the job list shows the status of the submission that got furthest", async () => {

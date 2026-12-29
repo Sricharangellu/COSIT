@@ -68,6 +68,7 @@ export default async function PipelinePage() {
                         {s.next_step ? <p className="mt-1 text-xs text-slate-800">Next: {s.next_step}</p> : null}
                         <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError className="mt-2">
                           <input type="hidden" name="id" value={s.id} />
+                          <input type="hidden" name="$status_before" value={s.status} />
                           <label htmlFor={`pipe-${s.id}`} className="sr-only">Move to</label>
                           <AutoSubmitSelect key={s.status} id={`pipe-${s.id}`} name="status" defaultValue={s.status} className="py-1 text-xs">
                             {SUBMISSION_STATUSES.map((st) => (

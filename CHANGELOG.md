@@ -33,7 +33,7 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
-- Deleting a company, a contact or a job no longer deletes calls, emails and notes that also belong to another one of them. The question before
+- Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays
 - Editing a submission or a job keeps its vendor or end client after the type of that company was changed
 - The dashboard shows counts instead of two percentages that were wrong once an interview ended in a rejection
@@ -42,7 +42,8 @@ rename the heading to the date.
   longer says you spoke to every recruiter when you have no contacts
 - COSIT asks before you save a second submission for the same job as sent. "Save anyway" still saves it
 - The dashboard, company and contact pages no longer scroll sideways on a phone, and the lists of contacts and companies fit a tablet
-- The dashboard and the pipeline load only what they show
+- The dashboard and the pipeline load only what they show, and the dashboard counts more than 1,000 submissions
+- Changing a status from an old open page no longer overwrites a status that was changed elsewhere meanwhile
 - Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
 - Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
   change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted

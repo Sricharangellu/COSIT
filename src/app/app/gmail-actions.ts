@@ -140,6 +140,7 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
   revalidatePath("/app", "layout");
   return {
     ok: true,
+    link: `/app/contacts/${contact.id}`,
     message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${rest}`,
   };
 }

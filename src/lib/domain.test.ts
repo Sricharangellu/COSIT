@@ -79,6 +79,8 @@ describe("containsText", () => {
     // ilike needs a backslash before _ % and backslash. Inside the quotes, every backslash and " needs one more.
     expect(containsText(["email"], "john_doe@x.com")).toBe(String.raw`email.ilike."%john\\_doe@x.com%"`);
     expect(containsText(["title"], "Doe, John (IT)")).toBe('title.ilike."%Doe, John (IT)%"');
+    // PostgREST reads * as "any text" and has no way to escape it, so it stands for exactly one character.
+    expect(containsText(["title"], "C*")).toBe('title.ilike."%C_%"');
     expect(containsText(["title"], '5" 100% \\')).toBe(String.raw`title.ilike."%5\" 100\\% \\\\%"`);
   });
 });

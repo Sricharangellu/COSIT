@@ -10,7 +10,7 @@ export function SaveAnyway() {
   if (!duplicate) return null;
   return (
     <div role="alert" className="mt-3 text-sm text-red-700">
-      <p>{duplicate}</p>
+      <p data-field-error>{duplicate}</p>
       {/* Carries the chosen status: a list that saves at once already shows the old one again. */}
       <button type="submit" name="$allowDuplicate" value={duplicateStatus} className={`mt-2 ${buttonClass.secondary}`}>
         Save anyway

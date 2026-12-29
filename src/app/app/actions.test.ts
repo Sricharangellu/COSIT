@@ -23,6 +23,7 @@ const SENT_AT = "2026-01-02T10:00:00+00:00";
 let tables: Record<string, Row[]>;
 /** Runs just before a change reaches the database, like a save from another tab. */
 let meanwhile: (() => void) | null;
+let longestList: number;
 let refuse: (table: string, change: string) => string | null;
 
 /** A small stand-in for the database that applies the filters of each query. */
@@ -55,7 +56,7 @@ function from(table: string) {
     eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), query),
     is: (k: string, v: null) => (filters.push((r) => r[k] === v), query),
     not: (k: string, _: "is", v: null) => (filters.push((r) => r[k] !== v), query),
-    in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), query),
+    in: (k: string, v: unknown[]) => ((longestList = Math.max(longestList, v.length)), filters.push((r) => v.includes(r[k])), query),
     // Understands only "a.not.is.null,b.not.is.null".
     or: (any: string) => (filters.push((r) => any.split(",").some((x) => r[x.replace(/\.not\.is\.null$/, "")] != null)), query),
     single: () => one({ code: "PGRST116", message: "no rows" }),
@@ -76,6 +77,7 @@ beforeEach(() => {
   vi.mocked(requireUser).mockResolvedValue({ supabase: { from }, user: { id: "u1" } } as never);
   vi.mocked(jobSearchEnabled).mockReturnValue(false);
   meanwhile = null;
+  longestList = 0;
   refuse = () => null;
   tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [] };
 });
@@ -120,7 +122,8 @@ describe.each([false, true])("updateSubmission, job search %s", (search) => {
 
 describe("a job that was already sent through another vendor", () => {
   const OTHER = "6f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
-  const move = (status: string, more: Record<string, string> = {}) => setSubmissionStatus({}, form({ id: ID, status, ...more }));
+  const move = (status: string, more: Record<string, string> = {}) =>
+    setSubmissionStatus({}, form({ id: ID, status, $status_before: String(submission().status), ...more }));
   const asks = { fieldErrors: { duplicate: expect.stringMatching(/^Already sent by Apex\./), duplicateStatus: "submitted" } };
   beforeEach(() => {
     tables.submissions!.push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "interviewing", submitted_at: SENT_AT });
@@ -133,6 +136,15 @@ describe("a job that was already sent through another vendor", () => {
   it("saves as usual once confirmed, although the list shows the old status again", async () => {
     expect(await move("prospect", { $allowDuplicate: "submitted" })).toEqual({ ok: true });
     expect(submission()).toMatchObject({ status: "submitted", submitted_at: expect.any(String) });
+  });
+  it("refuses when the status changed elsewhere meanwhile, also after Save anyway", async () => {
+    const changed = { error: expect.stringMatching(/^Nothing was saved: the status changed to Rejected/) };
+    submission().status = "rejected";
+    expect(await move("prospect", { $status_before: "prospect", $allowDuplicate: "submitted" })).toEqual(changed);
+    submission().status = "prospect";
+    meanwhile = () => (submission().status = "rejected");
+    expect(await move("withdrawn")).toEqual(changed);
+    expect(submission().status).toBe("rejected");
   });
   it("asks in the edit form too", async () => {
     const values = { id: ID, job_id: JOB, vendor_id: VENDOR, $status_before: "prospect", status: "submitted" };
@@ -221,6 +233,12 @@ describe("deleteCompany", () => {
   it("explains the clash of an unsent submission with a direct application", async () => {
     refuse = (table, change) => (table === "companies" && change === "delete" ? "23505" : null);
     expect((await remove()).error).toMatch(/^Nothing was deleted\. .*direct application.*Remove/);
+  });
+  it("finds the clash among many submissions, asking for at most 100 jobs at a time", async () => {
+    tables.submissions = Array.from({ length: 250 }, (_, i) => ({ id: `s${i}`, job_id: `j${i}`, vendor_id: VENDOR, submitted_at: null }));
+    tables.submissions.push({ id: "direct", job_id: "j249", vendor_id: null, submitted_at: null });
+    expect((await remove()).error).toMatch(/direct application/);
+    expect(longestList).toBe(100);
   });
   it("still deletes a company with only unsent submissions, or none", async () => {
     await expect(remove()).rejects.toThrow("redirect /app/companies");

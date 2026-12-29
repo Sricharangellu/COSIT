@@ -151,9 +151,12 @@ export function furthestSubmission<T extends { status: SubmissionStatus }>(submi
   return submissions.toSorted((a, b) => order.indexOf(b.status) - order.indexOf(a.status))[0];
 }
 
-/** A PostgREST `or` filter for rows with this text in any of the columns. Every character counts as typed. */
+/**
+ * A PostgREST `or` filter for rows with this text in any of the columns. Every character counts as typed, except `*`:
+ * PostgREST reads it as "any text" and cannot escape it, so here it matches any one character.
+ */
 export function containsText(columns: string[], text: string): string {
-  const pattern = `%${text.replace(/[%_\\]/g, "\\$&")}%`;
+  const pattern = `%${text.replace(/[%_\\]/g, "\\$&").replaceAll("*", "_")}%`;
   const quoted = `"${pattern.replace(/[\\"]/g, "\\$&")}"`;
   return columns.map((c) => `${c}.ilike.${quoted}`).join(",");
 }

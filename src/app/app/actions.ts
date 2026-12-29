@@ -7,6 +7,7 @@ import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { SENT_TO_CLIENT, SUBMISSION_STATUS_LABEL, wouldDuplicate, type SubmissionStatus } from "@/lib/domain";
+import { chunk } from "@/lib/gmail-parse";
 import { RULES_VERSION, scoreJob } from "@/lib/job-score";
 import type { Job } from "@/lib/types";
 import { loadMe } from "./_components/search-data";
@@ -146,8 +147,9 @@ export async function deleteCompany(_: FormState, formData: FormData): Promise<F
   const clash: FormState = { error: "Nothing was deleted. A job has a direct application and also an unsent submission through this company. Remove that submission or choose another vendor for it, then delete the company." };
   const unsent = await supabase.from("submissions").select("job_id").eq("vendor_id", id);
   if (unsent.error) return finish(unsent, "Nothing was deleted.");
-  if (unsent.data.length) {
-    const direct = await supabase.from("submissions").select("id").is("vendor_id", null).in("job_id", unsent.data.map((s) => s.job_id)).limit(1);
+  // In groups, because the ids are part of the address of the request.
+  for (const jobs of chunk(unsent.data.map((s) => s.job_id as string), 100)) {
+    const direct = await supabase.from("submissions").select("id").is("vendor_id", null).in("job_id", jobs).limit(1);
     if (direct.error) return finish(direct, "Nothing was deleted.");
     if (direct.data.length) return clash;
   }
@@ -327,6 +329,15 @@ const statusChanged = (now: SubmissionStatus): FormState => {
   return { error: `Nothing was saved: the status changed to ${SUBMISSION_STATUS_LABEL[now]} after you opened this form. Check the form, then save again.` };
 };
 
+/** Saves only while the status is still the one the person saw, for another save at the same moment. */
+async function saveIfUnchanged(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], id: string, before: SubmissionStatus, values: object) {
+  const saved = await supabase.from("submissions").update(values).eq("id", id).eq("status", before).select("id");
+  if (saved.error || saved.data.length) return { saved };
+  const now = await supabase.from("submissions").select("status").eq("id", id).maybeSingle<{ status: SubmissionStatus }>();
+  if (now.error) return { saved, refused: dbFailure(now.error) };
+  return { saved, refused: now.data ? statusChanged(now.data.status) : undefined };
+}
+
 export async function updateSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
@@ -346,13 +357,8 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (refused) return refused;
   const ask = await askBeforeDuplicate(supabase, formData, { ...parsed.data, id }, current.status);
   if (ask) return ask;
-  // The status is also part of the update, for another save at the same moment.
-  const saved = await supabase.from("submissions").update(row).eq("id", id).eq("status", before).select("id");
-  if (!saved.error && !saved.data.length) {
-    const now = await supabase.from("submissions").select("status").eq("id", id).maybeSingle<{ status: SubmissionStatus }>();
-    if (now.error) return dbFailure(now.error);
-    if (now.data) return statusChanged(now.data.status);
-  }
+  const { saved, refused: changed } = await saveIfUnchanged(supabase, id, current.status, row);
+  if (changed) return changed;
   return edited(saved, "This vendor already has a submission for this job.");
 }
 
@@ -371,10 +377,14 @@ export async function setSubmissionStatus(_: FormState, formData: FormData): Pro
     .eq("id", id)
     .maybeSingle<{ submitted_at: string | null; status: SubmissionStatus; job_id: string; vendor_id: string | null }>();
   if (error) return finish({ data: null, error }, "Nothing was saved.");
-  const ask = current && (await askBeforeDuplicate(supabase, formData, { id, job_id: current.job_id, vendor_id: current.vendor_id, status }, current.status));
+  if (!current) return finish({ data: null, error }, "Nothing was saved.");
+  // The list, or the question that "Save anyway" answers, can be older than a change made elsewhere.
+  if (current.status !== formData.get("$status_before")) return statusChanged(current.status);
+  const ask = await askBeforeDuplicate(supabase, formData, { id, job_id: current.job_id, vendor_id: current.vendor_id, status }, current.status);
   if (ask) return ask;
-  const change = { status, ...submittedAt(status, current?.submitted_at), ...(status === "prospect" && jobSearchEnabled() ? { confirmed_on: null } : {}) };
-  return finish(await supabase.from("submissions").update(change).eq("id", id).select("id"), "Nothing was saved.");
+  const change = { status, ...submittedAt(status, current.submitted_at), ...(status === "prospect" && jobSearchEnabled() ? { confirmed_on: null } : {}) };
+  const { saved, refused } = await saveIfUnchanged(supabase, id, current.status, change);
+  return refused ?? finish(saved, "Nothing was saved.");
 }
 
 /** The person followed up, so ask again after their usual number of days. */

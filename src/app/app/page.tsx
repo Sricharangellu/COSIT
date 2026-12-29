@@ -8,7 +8,7 @@ import { jobSearchEnabled } from "@/lib/env";
 import { findDuplicateSubmissions, needsFollowUp, pipelineStats, PIPELINE_COLUMNS, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import type { Contact, Submission, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
-import { loadSearch } from "./_components/search-data";
+import { all, loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
 import { StatusBadge } from "./_components/status";
 
@@ -19,6 +19,7 @@ type Named = Light & Pick<Submission, "next_step"> & {
   job: { title: string; end_client: { name: string } | null } | null;
   vendor: { name: string } | null;
 };
+const NAMED_DUPLICATES = 20;
 const NAMED = "id, job_id, vendor_id, status, next_step, job:jobs(title, end_client:companies(name)), vendor:companies(name)";
 
 export default async function Dashboard() {
@@ -27,9 +28,9 @@ export default async function Dashboard() {
   const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const timeZone = await getTimeZone();
-  const [subsRes, recentRes, tasksRes, contactsRes, profileRes] = await Promise.all([
+  const [submissions, recentRes, tasksRes, contactsRes, profileRes] = await Promise.all([
     // Every submission for the counts, and names only for the few that are shown.
-    supabase.from("submissions").select("id, job_id, vendor_id, status").order("updated_at", { ascending: false }),
+    all<Light>((from, to) => supabase.from("submissions").select("id, job_id, vendor_id, status").order("created_at", { ascending: false }).order("id").range(from, to)),
     supabase.from("submissions").select(NAMED).order("updated_at", { ascending: false }).limit(6),
     supabase
       .from("tasks")
@@ -42,7 +43,6 @@ export default async function Dashboard() {
     supabase.from("profiles").select("full_name").maybeSingle(),
   ]);
 
-  const submissions = must<Light[]>(subsRes);
   const recent = must<Named[]>(recentRes);
   const tasks = must(tasksRes) as Task[];
   const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at">[];
@@ -51,7 +51,7 @@ export default async function Dashboard() {
 
   const twiceSent = sentTwice(submissions).map((subs) => subs[0].job_id);
   const duplicates = twiceSent.length
-    ? sentTwice(must<Named[]>(await supabase.from("submissions").select(NAMED).in("job_id", twiceSent).order("updated_at", { ascending: false })))
+    ? sentTwice(must<Named[]>(await supabase.from("submissions").select(NAMED).in("job_id", twiceSent.slice(0, NAMED_DUPLICATES)).order("updated_at", { ascending: false })))
     : [];
 
   const firstName = maybe(profileRes)?.full_name?.split(" ")[0];
@@ -87,6 +87,11 @@ export default async function Dashboard() {
                 was sent by {findDuplicateSubmissions(subs).map((s) => s.vendor?.name ?? "you directly").join(" and ")}.
               </li>
             ))}
+            {twiceSent.length > NAMED_DUPLICATES ? (
+              <li>
+                And {twiceSent.length - NAMED_DUPLICATES} more {twiceSent.length === NAMED_DUPLICATES + 1 ? "job" : "jobs"}. <Link className="underline" href="/app/jobs?status=all">The job list</Link> marks them all.
+              </li>
+            ) : null}
           </ul>
         </div>
       ) : null}
@@ -98,7 +103,7 @@ export default async function Dashboard() {
           <Stat label="Active submissions" value={String(stats.active)} />
           <Stat label="Submitted" value={String(stats.byStatus.submitted)} />
           <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
-          <Stat label="Offers" value={String(stats.byStatus.offer)} />
+          <Stat label="Open offers" value={String(stats.byStatus.offer)} />
         </div>
       )}
 

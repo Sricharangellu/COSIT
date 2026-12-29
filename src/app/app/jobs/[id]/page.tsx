@@ -216,6 +216,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     <StatusBadge status={s.status} />
                     <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError>
                       <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="$status_before" value={s.status} />
                       <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
                       <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
                         {SUBMISSION_STATUSES.map((st) => (
