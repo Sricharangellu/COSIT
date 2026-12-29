@@ -97,4 +97,6 @@ The database first, then the app: without `health()` in the database, the check 
 `supabase/release/monitoring_trial.sql`, then `monitoring_apply.sql`, and
 [mark `20261226100000` as applied](../architecture/EDD.md#mark-a-migration-as-applied). `main` does not have this file yet, so use the commit on `test`. On a database that has the job search migrations already, this one comes late: run the same script there.
 
+`20261226200000_gmail_contact_reads.sql` must also be on the database before the app: without it, Gmail sync and the Profile page fail.
+
 A new page, or a new place for `logError()`, needs a migration that replaces `record_error()` with longer lists. A unit test fails until then.

@@ -15,11 +15,12 @@ export function headerValue(headers: GmailHeader[] | undefined, name: string): s
   return headers?.find((h) => h.name.toLowerCase() === lower)?.value;
 }
 
-/** Gmail search query for messages to or from any of these addresses, optionally after a time. */
-export function buildQuery(addresses: string[], afterEpochSeconds?: number): string {
+/** Gmail search query for messages to or from any of these addresses, optionally after and before a time. */
+export function buildQuery(addresses: string[], afterEpochSeconds?: number, beforeEpochSeconds?: number): string {
   const list = addresses.map((a) => a.replace(/[^A-Za-z0-9._%+'@-]/g, "")).filter(Boolean).join(" OR ");
   const parts = [`{from:(${list}) to:(${list}) cc:(${list})}`];
   if (afterEpochSeconds) parts.push(`after:${Math.floor(afterEpochSeconds)}`);
+  if (beforeEpochSeconds) parts.push(`before:${Math.floor(beforeEpochSeconds)}`);
   return parts.join(" ");
 }
 
