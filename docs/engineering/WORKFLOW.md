@@ -53,7 +53,7 @@ Start Claude Code in a folder whose branch has `.claude/agents/`, because agents
 ## Notes
 
 - **Small tasks take the short way.** One agent can do the steps itself, but is never the only reviewer: the owner looks at the
-  pull request before it is merged. Anything beyond a small fix gets a separate `code-reviewer`.
+  pull request before it is merged. Every change to code gets a separate `code-reviewer`.
 - **After a failure, find the cause first.** A fix goes through security, QA and review again. After three failed tries, stop and tell the
   owner.
 - **Owner approval** is needed for the plan of significant work, for each merge, and for anything on live. These are separate decisions.

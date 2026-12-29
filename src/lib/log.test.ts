@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { codeOf, logError } from "./log";
+import { recordError } from "./record-error";
+
+vi.mock("./record-error", () => ({ recordError: vi.fn(), finishLater: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -15,11 +18,12 @@ describe("codeOf", () => {
   });
 });
 
-it("logs a reference but no values", () => {
+it("logs and records a reference but no values", () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const reference = logError("save contact", Object.assign(new Error("Ann Smith, token abc123"), { code: "22001", details: "Failing row contains (ann@example.com)" }));
+  const reference = logError("personal records", Object.assign(new Error("Ann Smith, token abc123"), { code: "22001", details: "Failing row contains (ann@example.com)" }));
   expect(reference).toMatch(/^[0-9a-f]{8}$/);
   const line = String(log.mock.calls[0]);
-  expect(JSON.parse(line)).toEqual({ level: "error", place: "save contact", code: "22001", reference });
+  expect(JSON.parse(line)).toEqual({ level: "error", place: "personal records", code: "22001", reference });
   expect(line).not.toMatch(/Ann|abc123|example/);
+  expect(vi.mocked(recordError).mock.calls).toEqual([["personal records", "22001", reference]]);
 });

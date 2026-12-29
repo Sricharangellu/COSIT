@@ -1,27 +1,27 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
-import { SubmitButton } from "@/components/action-form";
+import { useState, type ReactNode } from "react";
+import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Input, buttonClass } from "@/components/ui";
 import type { FormState } from "@/lib/validation";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
 export function InviteForm({ action, children }: { action: Action; children: ReactNode }) {
-  const [state, formAction] = useActionState(action, {});
+  const [sent, setSent] = useState<FormState>({});
   const [copied, setCopied] = useState<string>();
-  const link = state.link;
+  const link = sent.link;
+  const create: Action = async (state, formData) => {
+    const result = await action(state, formData);
+    if (result.ok) setSent(result); // a link is shown only once, so a failed next one must not remove it
+    return { ...result, message: undefined }; // shown below, with the link
+  };
   return (
-    <form action={formAction} noValidate className="space-y-4">
+    <ActionForm action={create} className="space-y-4">
       {children}
-      {state.error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {state.error}
-        </p>
-      ) : null}
       {link ? (
         <div role="status" className="rounded-md bg-green-50 p-3">
-          <p className="mb-2 text-sm text-green-800">{state.message}</p>
+          <p className="mb-2 text-sm text-green-800">{sent.message}</p>
           <div className="flex gap-2">
             <Input readOnly value={link} aria-label="Invitation link" onFocus={(e) => e.currentTarget.select()} />
             <button
@@ -35,6 +35,6 @@ export function InviteForm({ action, children }: { action: Action; children: Rea
         </div>
       ) : null}
       <SubmitButton pendingText="Creating link…">Create invitation link</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy } from "@/lib/content-security";
 import { companiesEnabled, jobSearchEnabled } from "@/lib/env";
+import { signInDown } from "@/lib/log";
 import { safeNext } from "@/lib/next-path";
 
 const SIGNED_IN = /^\/(app|workspaces|onboarding|w|invite)(\/|$)/;
@@ -23,23 +24,26 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set("Content-Security-Policy", policy);
     const next = NextResponse.next({ request: { headers } });
-    // A resume file has a stricter policy of its own, and one set here would win.
-    if (!path.startsWith("/app/resumes/file/")) next.headers.set("Content-Security-Policy", policy);
+    // A resume file has a stricter policy of its own, and one set here would win. Addresses below it are ordinary "Not found" pages.
+    if (!/^\/app\/resumes\/file\/[^/]+$/.test(path)) next.headers.set("Content-Security-Policy", policy);
     return next;
   };
-  let response = proceed();
+  const unchanged = proceed();
+  let response = unchanged;
   const authPage = path === "/login" || path === "/signup";
   if (!authPage && !SIGNED_IN.test(path)) return response;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response;
 
+  let renewed = false; // the cookies hold a new session
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
+        if (cookiesToSet.some((c) => c.value)) renewed = true;
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = proceed();
         for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
@@ -54,8 +58,11 @@ export async function proxy(request: NextRequest) {
     return redirect;
   };
 
-  const { data } = await supabase.auth.getUser();
-  if (!data.user && !authPage) {
+  const { data, error } = await supabase.auth.getUser();
+  const unknown = signInDown(error);
+  // The page asks again and shows an error if there is still no answer. The library may have deleted the session: undo that, but keep a renewed one.
+  if (unknown && !renewed) response = unchanged;
+  if (!data.user && !unknown && !authPage) {
     const next = safeNext(path);
     return redirectTo(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }

@@ -53,7 +53,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
             {" · "}Last contact {formatDate(contact.last_contacted_at, false, timeZone)}
           </span>
         }
-        action={<ConfirmButton action={deleteContact} fields={{ id }} label="Delete" confirmText={`Delete ${contact.full_name} and their activity log?`} />}
+        action={<ConfirmButton action={deleteContact} fields={{ id }} label="Delete" confirmText={`Delete ${contact.full_name}? Calls, emails, meetings and notes that belong only to them are deleted. Those that also belong to a company or a job stay there. Submissions and follow-ups stay, but no longer name them.`} />}
       />
 
       <div className="flex flex-wrap gap-2 text-sm">
@@ -72,7 +72,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       </div>
       {contact.notes ? <p className="text-sm whitespace-pre-wrap text-slate-700">{contact.notes}</p> : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <ActivityLog activities={must(actsRes) as Activity[]} links={{ contact_id: id, company_id: contact.company_id ?? undefined }} title="Calls, emails and notes" />
         <div className="space-y-6">
           <Card>

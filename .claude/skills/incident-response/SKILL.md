@@ -22,4 +22,5 @@ step. Never print personal data, keys or tokens.
 
 Report after each step: what is known, what is not, and the decision needed now.
 
-There is no automatic alerting yet, and Vercel's free plan keeps logs only briefly. Save what matters early, without personal data.
+`docs/engineering/RUNBOOK.md` explains the hourly check, the list of errors, going back a version and replacing keys. Vercel's free plan keeps logs
+only briefly. Save what matters early, without personal data.

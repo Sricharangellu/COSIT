@@ -16,6 +16,7 @@ let password: string;
 let links: Map<string, { redirectTo: string; pkce: boolean; expired: boolean }>;
 let sessions: Set<string>;
 let recoverStatus: number;
+let outage: number | null;
 let server: Server;
 
 beforeAll(async () => {
@@ -28,6 +29,7 @@ beforeAll(async () => {
       res
         .writeHead(status, { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" })
         .end(data && JSON.stringify(data));
+    if (outage) return reply(outage, { code: outage === 429 ? "over_request_rate_limit" : "unexpected_failure", msg: "down" });
     const token = (req.headers.authorization ?? "").replace("Bearer ", "");
     switch (`${req.method} ${url.pathname.replace("/auth/v1", "")}`) {
       case "POST /recover":
@@ -66,6 +68,7 @@ beforeEach(() => {
   links = new Map();
   sessions = new Set();
   recoverStatus = 200;
+  outage = null;
   vi.restoreAllMocks();
 });
 
@@ -136,6 +139,18 @@ describe("setting the password", () => {
     expect(readRecoveryLink("#access_token=a&refresh_token=b&type=signup")).toBeNull();
     expect(await save({ access_token: "made.up.token", refresh_token: "r" })).toMatchObject({ linkExpired: true });
     expect(password).toBe("old password");
+  });
+  it("does not call the link expired when the sign-in service has a problem", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tokens = await openedLink();
+    for (outage of [503, 429]) {
+      const result = await save(tokens);
+      expect(result.linkExpired).toBeUndefined();
+      expect(result.error).toBe("We couldn't change your password. Please try again.");
+    }
+    expect(log.mock.calls.map((c) => JSON.parse(String(c)).code)).toEqual(["AuthRetryableFetchError", "over_request_rate_limit"]);
+    outage = null;
+    expect(await save(tokens)).toEqual({ ok: true });
   });
   it("cannot be sent twice", async () => {
     const tokens = await openedLink();
