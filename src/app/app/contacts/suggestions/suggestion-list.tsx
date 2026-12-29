@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Card, EmptyState, Field, Input, buttonClass, formatDate } from "@/components/ui";
+import { PeriodFilter } from "@/components/period-filter";
+import { Badge, Card, EmptyState, Field, Input, Select, buttonClass, formatDate } from "@/components/ui";
 import type { Suggestion } from "@/lib/recruiters";
 import type { FormState } from "@/lib/validation";
 import { loadSuggestions, saveSuggestedContact, type SuggestionsResult } from "../../gmail-actions";
@@ -15,21 +16,57 @@ const COMPANY_HINT = {
   saved_company: "From your companies, by website.",
 };
 
-export function SuggestionList() {
+type Saved = { period: string; field: string };
+/** Cards shown at first, and added by "Show more". */
+const PAGE = 30;
+const ORDER = { recruiter: 0, potential: 1, unknown: 2, automated: 3, transactional: 3, google_voice: 3 };
+
+export function SuggestionList({ saved, initial, today, timeZone }: { saved: Saved; initial: Saved; today: string; timeZone: string }) {
+  const [period, setPeriod] = useState(saved.period);
+  // Counts up with every Apply, so that the same period can be tried again.
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<SuggestionsResult | null>(null);
 
   useEffect(() => {
     let live = true;
-    loadSuggestions()
+    loadSuggestions(period)
       .then((r) => live && setResult(r))
-      .catch(() => live && setResult({ ok: false, error: "Couldn't load suggestions. Refresh to try again." }));
+      .catch(() => live && setResult({ ok: false, error: "Couldn't load suggestions. Press Apply to try again." }));
     return () => {
       live = false;
     };
-  }, []);
+  }, [period, attempt]);
+
+  return (
+    <div className="space-y-6">
+      {result && !result.ok && result.notConnected ? null : (
+        <PeriodFilter
+          period={period}
+          field={initial.field}
+          fields={[{ value: initial.field, label: "Last email" }]}
+          initial={initial}
+          today={today}
+          timeZone={timeZone}
+          pending={!result}
+          onApply={(next) => {
+            setResult(null);
+            setPeriod(next);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
+      <Result key={attempt} result={result} timeZone={timeZone} />
+    </div>
+  );
+}
+
+function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZone: string }) {
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [recruitersFirst, setRecruitersFirst] = useState(false);
+  const [shown, setShown] = useState(PAGE);
 
   if (!result) {
-    return <p className="animate-pulse text-sm text-slate-500">Reading the last 90 days of your Gmail… this takes a few seconds.</p>;
+    return <p role="status" className="animate-pulse text-sm text-slate-500">Reading your Gmail… this takes a few seconds.</p>;
   }
   if (!result.ok) {
     return (
@@ -43,36 +80,61 @@ export function SuggestionList() {
       </EmptyState>
     );
   }
-  if (result.suggestions.length === 0) {
+  const more = result.more ? (
+    <p className="text-sm text-amber-800">This period has more emails than COSIT reads at once. Only the newest 200 were checked. Choose a shorter period to see older ones.</p>
+  ) : null;
+  const list = result.suggestions
+    .filter((s) => !skipped.includes(s.email))
+    .sort((a, b) => (recruitersFirst ? ORDER[a.kind] - ORDER[b.kind] : 0) || b.lastAt.localeCompare(a.lastAt));
+  if (list.length === 0) {
     return (
-      <EmptyState title="No one to suggest">
-        No real people found in the last 90 days of this Gmail who aren&apos;t already contacts. Newsletters and
-        automated senders are skipped.
-      </EmptyState>
+      <div className="space-y-3">
+        {more}
+        <EmptyState title="No one to suggest">
+          No real people found in this period of your Gmail who aren&apos;t already contacts. Newsletters and automated senders are
+          skipped. Try a longer or another period.
+        </EmptyState>
+      </div>
     );
   }
   return (
-    <ul className="space-y-3">
-      {result.suggestions.map((s) => (
-        <li key={s.email}>
-          <SuggestionCard s={s} />
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      {more}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-sm font-medium text-slate-900">{list.length === 1 ? "1 suggestion" : `${list.length} suggestions`}</p>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          Sort
+          <Select className="w-auto" value={recruitersFirst ? "recruiters" : "recent"} onChange={(e) => setRecruitersFirst(e.target.value === "recruiters")}>
+            <option value="recent">Most recent first</option>
+            <option value="recruiters">Recruiters first</option>
+          </Select>
+        </label>
+      </div>
+      <ul className="space-y-3">
+        {list.slice(0, shown).map((s) => (
+          <li key={s.email}>
+            <SuggestionCard s={s} timeZone={timeZone} onSkip={() => setSkipped((all) => [...all, s.email])} />
+          </li>
+        ))}
+      </ul>
+      {list.length > shown ? (
+        <button type="button" className={buttonClass.secondary} onClick={() => setShown((n) => n + PAGE)}>
+          Show more
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-function SuggestionCard({ s }: { s: Suggestion }) {
+function SuggestionCard({ s, timeZone, onSkip }: { s: Suggestion; timeZone: string; onSkip: () => void }) {
   const [saved, setSaved] = useState<FormState>();
   const save = async (state: FormState, formData: FormData) => {
     const result = await saveSuggestedContact(state, formData);
     if (result.ok) setSaved(result);
     return result;
   };
-  const [hidden, setHidden] = useState(false);
   const id = s.email.replace(/[^a-z0-9]/gi, "-");
 
-  if (hidden) return null;
   if (saved) {
     return (
       <Card className="flex items-center justify-between gap-3 bg-green-50">
@@ -92,7 +154,7 @@ function SuggestionCard({ s }: { s: Suggestion }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-900">{s.email}</p>
             <p className="mt-0.5 truncate text-xs text-slate-500">
-              {s.count} email{s.count === 1 ? "" : "s"} · last {formatDate(s.lastAt)} · “{s.lastSubject}”
+              {s.count} email{s.count === 1 ? "" : "s"} · last {formatDate(s.lastAt, false, timeZone)} · “{s.lastSubject}”
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -116,7 +178,7 @@ function SuggestionCard({ s }: { s: Suggestion }) {
         </div>
         <div className="flex items-center gap-3">
           <SubmitButton pendingText="Saving…">Save contact</SubmitButton>
-          <button type="button" onClick={() => setHidden(true)} className={buttonClass.secondary}>
+          <button type="button" onClick={onSkip} className={buttonClass.secondary}>
             Skip
           </button>
         </div>

@@ -101,4 +101,7 @@ The database first, then the app: without `health()` in the database, the check 
 Contacts suggested from Gmail need `20261226300000_gmail_suggestions.sql` before their code: run `supabase/release/suggestions_trial.sql`, then
 `suggestions_apply.sql`, and mark `20261226300000` as applied. Without it, "Suggested from Gmail" fails.
 
+The date filter needs `20261226400000_page_filters.sql`: `filters_trial.sql`, `filters_apply.sql`, then mark `20261226400000` as applied. Without
+it, the pages work, but do not remember the filter, and on Contacts it cannot be applied.
+
 A new page, or a new place for `logError()`, needs a migration that replaces `record_error()` with longer lists. A unit test fails until then.

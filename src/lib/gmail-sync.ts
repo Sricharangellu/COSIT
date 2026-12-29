@@ -226,24 +226,28 @@ async function markRead(supabase: SupabaseClient, userId: string, conn: GmailCon
 }
 
 /**
- * Checks the last 90 days of mail for people who are not contacts yet. Opens the text only of emails from company addresses or about jobs,
+ * Checks the mail of a period (null: all time) for people who are not contacts yet. `more`: the period has emails older than those checked. Opens the text only of emails from company addresses or about jobs,
  * and keeps none of it.
  */
-export async function contactSuggestions(conn: GmailConnection, contacts: SavedContact[], companies: SavedCompany[]): Promise<Suggestion[]> {
+export async function contactSuggestions(conn: GmailConnection, contacts: SavedContact[], companies: SavedCompany[], period: { start: number; end: number } | null): Promise<{ found: Suggestion[]; more: boolean }> {
   const accessToken = await accessTokenFor(conn);
-  const ids = await listMessageIds(accessToken, "newer_than:90d -category:promotions -category:social -category:forums -in:chats", SUGGESTION_SCAN);
+  // Whole seconds, a little wider than the period. The exact time of each email decides below.
+  const dates = period ? `after:${Math.floor(period.start / 1000) - 1} before:${Math.ceil(period.end / 1000)} ` : "";
+  const listed = await listMessageIds(accessToken, `${dates}-category:promotions -category:social -category:forums -in:chats`, SUGGESTION_SCAN + 1);
+  const ids = listed.slice(0, SUGGESTION_SCAN);
+  const metas = (await fetchMetas(accessToken, ids)).filter((m) => !period || (Number(m.internalDate) >= period.start && Number(m.internalDate) < period.end));
   const saved = new Set(contacts.map((c) => c.email?.trim().toLowerCase()));
-  const senders = collectSenders(await fetchMetas(accessToken, ids), conn.google_email).filter((s) => !saved.has(s.email));
+  const senders = collectSenders(metas, conn.google_email).filter((s) => !saved.has(s.email));
   // First the newest email of everyone, then the one before. Whoever wrote about jobs goes first.
   const open = senders.filter(mayOpen).sort((a, b) => Number(b.aboutJobs) - Number(a.aboutJobs));
   const read = [...new Set(Array.from({ length: TEXTS_EACH }, (_, n) => open.flatMap((s) => s.readable.slice(n, n + 1))).flat())].slice(0, MAX_TEXTS);
   const texts = new Map<string, string>();
   for (const batch of chunk(read, BATCH)) for (const [id, text] of await Promise.all(batch.map(async (id) => [id, await getMessageText(accessToken, id)] as const))) texts.set(id, text);
-  return findRecruiters(senders, texts, contacts, companies);
+  return { found: findRecruiters(senders, texts, contacts, companies), more: listed.length > ids.length };
 }
 
 /**
- * Replaces what the check before found. The subject of the last email is only shown, not stored. Returns false, and stores nothing, when
+ * Keeps what a check found, one row per person. People of other periods stay until syncGmail() removes what is older than 90 days. The subject of the last email is only shown, not stored. Returns false, and stores nothing, when
  * another mailbox was connected during the check.
  */
 export async function storeSuggestions(supabase: SupabaseClient, userId: string, conn: GmailConnection, found: Suggestion[]): Promise<boolean> {
@@ -269,7 +273,5 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
     const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email" });
     if (error) throw new SaveError(error);
   }
-  const { error } = await supabase.from("gmail_suggestions").delete().eq("user_id", userId).lt("processed_at", processed_at);
-  if (error) throw new SaveError(error);
   return true;
 }

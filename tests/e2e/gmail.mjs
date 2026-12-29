@@ -33,7 +33,7 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   assert.equal(await ann.getByRole("main").getByRole("listitem").count(), 3);
   assert.match(await ann.getByRole("main").getByRole("listitem").first().innerText(), /rita@clifyx\.com[^]*Recruiter/);
   await shot(ann, "gmail-suggestions");
-  step("recruiters come first with their details, what is unknown stays empty, and programs and Google Voice are left out");
+  step("recruiters are shown with their details, what is unknown stays empty, and programs and Google Voice are left out");
 
   const rows = await query("select * from public.gmail_suggestions");
   assert.equal(rows.length, 6);
@@ -52,7 +52,64 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await ann.reload();
   await card("omar@genesis10.com").waitFor();
   assert.equal(await card("rita@clifyx.com").count(), 0);
+  await ann.getByText("2 suggestions").waitFor();
   step("a saved person becomes a contact with their company and emails, and is not suggested again. It fits a phone");
+
+  await ann.setViewportSize({ width: 1280, height: 800 });
+  const old = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+  assert.equal(await ann.getByLabel("Period").inputValue(), "last:30");
+  await ann.getByLabel("Period").selectOption("Month");
+  await ann.getByLabel("Any day in the month").fill(old);
+  await ann.getByText("not applied yet").waitFor();
+  assert.equal(await card("omar@genesis10.com").count(), 1, "nothing changes before Apply");
+  await shot(ann, "gmail-period");
+  await ann.getByRole("button", { name: "Apply" }).click();
+  await card("nora@oldvendor.com").waitFor();
+  await ann.getByText("1 suggestion", { exact: true }).waitFor();
+  await ann.reload();
+  await card("nora@oldvendor.com").waitFor();
+  assert.equal(await ann.getByLabel("Any day in the month").inputValue(), old);
+  assert.equal((await query("select 1 from public.gmail_suggestions where email in ('omar@genesis10.com', 'nora@oldvendor.com')")).length, 2);
+  await ann.getByRole("button", { name: "Next", exact: true }).click();
+  await ann.getByRole("button", { name: "Cancel" }).click();
+  assert.equal(await ann.getByLabel("Any day in the month").inputValue(), old);
+  await ann.getByRole("button", { name: "Clear filter" }).click();
+  await card("omar@genesis10.com").waitFor();
+  assert.equal(await card("nora@oldvendor.com").count(), 0);
+  step("a month from the calendar finds older people, is remembered, and deletes nothing");
+
+  await query("update public.contacts set created_at = now() - interval '40 days', last_contacted_at = now() - interval '1 day'");
+  await query("insert into public.contacts (workspace_id, user_id, full_name, last_contacted_at) select workspace_id, user_id, 'Quiet Quinn', now() - interval '200 days' from public.contacts limit 1");
+  await ann.goto(`${base}/app/contacts`);
+  const shown = async (heading, ...names) => {
+    await ann.getByRole("heading", { name: heading }).waitFor();
+    assert.deepEqual((await ann.locator("tbody tr td:first-child a").allInnerTexts()), names);
+  };
+  const filter = async (date, period) => {
+    await ann.getByLabel("Date", { exact: true }).selectOption(date);
+    await ann.getByLabel("Period").selectOption(period);
+    await ann.getByRole("button", { name: "Apply" }).click();
+  };
+  await shown("Contacts (2)", "Quiet Quinn", "Rita Verma");
+  await filter("Added to COSIT", "Last 30 days");
+  await shown("Contacts (1)", "Quiet Quinn");
+  await filter("Last contact", "Last 30 days");
+  await ann.locator("tbody").getByText("Rita Verma").waitFor();
+  await shown("Contacts (1)", "Rita Verma");
+  await shot(ann, "contacts-period");
+  await filter("No contact since the start", "Last 90 days");
+  await ann.locator("tbody").getByText("Quiet Quinn").waitFor();
+  await shown("Contacts (1)", "Quiet Quinn");
+  await ann.reload();
+  await shown("Contacts (1)", "Quiet Quinn");
+  await ann.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await ann.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling");
+  await ann.getByLabel("Period").selectOption("Custom range");
+  await shot(ann, "contacts-period-phone");
+  await ann.getByRole("button", { name: "Clear filter" }).click();
+  await shown("Contacts (2)", "Quiet Quinn", "Rita Verma");
+  assert.deepEqual(await query("select page, period, date_field from public.page_filters order by page"), [{ page: "contacts", period: "all", date_field: "created" }, { page: "gmail_suggestions", period: "last:30", date_field: "last_email" }]);
+  step("contacts are filtered by the day they were added or by the last contact, and each page remembers its own filter");
 
   await query("delete from public.gmail_connections");
   assert.equal((await query("select 1 from public.gmail_suggestions")).length, 0);
