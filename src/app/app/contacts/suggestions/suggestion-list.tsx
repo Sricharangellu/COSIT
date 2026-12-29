@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
-import { SubmitButton } from "@/components/action-form";
+import { useEffect, useState } from "react";
+import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, Card, EmptyState, Field, Input, buttonClass, formatDate } from "@/components/ui";
 import type { ContactSuggestion } from "@/lib/gmail-parse";
 import type { FormState } from "@/lib/validation";
@@ -26,7 +26,7 @@ export function SuggestionList() {
   }
   if (!result.ok) {
     return (
-      <EmptyState title="No suggestions">
+      <EmptyState title={result.notConnected ? "No suggestions" : "Suggestions could not be loaded"}>
         {result.error}{" "}
         {result.notConnected ? (
           <Link href="/app/settings" className="text-indigo-600 hover:underline">
@@ -56,15 +56,20 @@ export function SuggestionList() {
 }
 
 function SuggestionCard({ s }: { s: ContactSuggestion }) {
-  const [state, action] = useActionState<FormState, FormData>(saveSuggestedContact, {});
+  const [saved, setSaved] = useState<string>();
+  const save = async (state: FormState, formData: FormData) => {
+    const result = await saveSuggestedContact(state, formData);
+    if (result.ok) setSaved(result.message);
+    return result;
+  };
   const [hidden, setHidden] = useState(false);
   const id = s.email.replace(/[^a-z0-9]/gi, "-");
 
   if (hidden) return null;
-  if (state.ok) {
+  if (saved) {
     return (
       <Card className="flex items-center justify-between gap-3 bg-green-50">
-        <p className="text-sm text-green-800">✓ {state.message}</p>
+        <p className="text-sm text-green-800">✓ {saved}</p>
         <Link href={`/app/contacts?q=${encodeURIComponent(s.email)}`} className="text-sm text-indigo-600 hover:underline">
           View contact
         </Link>
@@ -74,7 +79,7 @@ function SuggestionCard({ s }: { s: ContactSuggestion }) {
 
   return (
     <Card>
-      <form action={action} className="space-y-3">
+      <ActionForm action={save} resetOnSuccess={false} className="space-y-3">
         <input type="hidden" name="email" value={s.email} />
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -101,13 +106,8 @@ function SuggestionCard({ s }: { s: ContactSuggestion }) {
           <button type="button" onClick={() => setHidden(true)} className={buttonClass.secondary}>
             Skip
           </button>
-          {state.error ? (
-            <p role="alert" className="text-sm text-red-700">
-              {state.error}
-            </p>
-          ) : null}
         </div>
-      </form>
+      </ActionForm>
     </Card>
   );
 }

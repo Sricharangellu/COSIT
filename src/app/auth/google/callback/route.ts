@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
 import { GMAIL_STATE_COOKIE, encryptToken, exchangeCode, gmailConfigured, revokeToken } from "@/lib/gmail";
 
@@ -51,12 +52,12 @@ export async function GET(request: NextRequest) {
       last_error: null,
     });
     if (error) {
-      console.error("gmail connection save failed", error);
+      logError("gmail connection save", error);
       await revokeToken(result.refreshToken);
       return back(request, "error");
     }
   } catch (e) {
-    console.error("gmail connect failed", e instanceof Error ? e.message : e);
+    logError("gmail connect", e);
     return back(request, "error");
   }
   return back(request, "connected");

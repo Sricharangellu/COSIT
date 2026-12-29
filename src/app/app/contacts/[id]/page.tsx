@@ -1,3 +1,5 @@
+import { maybe, must } from "@/lib/query";
+import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -20,13 +22,14 @@ type SubRow = Submission & { job: Pick<Job, "id" | "title"> & { end_client: { na
 export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const { data: contact } = await supabase
+  const contact = maybe(await supabase
     .from("contacts")
     .select("*, company:companies(id, name)")
     .eq("id", id)
-    .maybeSingle<Row>();
+    .maybeSingle<Row>());
   if (!contact) notFound();
 
+  const timeZone = await getTimeZone();
   const [subsRes, actsRes, tasksRes, companiesRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -37,7 +40,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     supabase.from("tasks").select("*").eq("contact_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
     supabase.from("companies").select("id, name, kind").order("name"),
   ]);
-  const submissions = (subsRes.data ?? []) as SubRow[];
+  const submissions = must(subsRes) as SubRow[];
 
   return (
     <div className="space-y-6">
@@ -47,7 +50,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
         description={
           <span>
             {[contact.title, contact.company?.name].filter(Boolean).join(" at ") || "No title"}
-            {" · "}Last contact {formatDate(contact.last_contacted_at)}
+            {" · "}Last contact {formatDate(contact.last_contacted_at, false, timeZone)}
           </span>
         }
         action={<ConfirmButton action={deleteContact} fields={{ id }} label="Delete" confirmText={`Delete ${contact.full_name} and their activity log?`} />}
@@ -70,7 +73,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       {contact.notes ? <p className="text-sm whitespace-pre-wrap text-slate-700">{contact.notes}</p> : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={(actsRes.data ?? []) as Activity[]} links={{ contact_id: id, company_id: contact.company_id ?? undefined }} title="Calls, emails and notes" />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ contact_id: id, company_id: contact.company_id ?? undefined }} title="Calls, emails and notes" />
         <div className="space-y-6">
           <Card>
             <CardTitle>Submissions handled</CardTitle>
@@ -95,7 +98,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           </Card>
           <Card>
             <CardTitle>Follow-ups</CardTitle>
-            <TaskList tasks={(tasksRes.data ?? []) as Task[]} now={new Date()} />
+            <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
             <div className="mt-4 border-t border-slate-100 pt-4">
               <TaskForm links={{ contact_id: id }} compact />
             </div>
@@ -104,9 +107,9 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       </div>
 
       <Details summary="Edit contact details">
-        <ActionForm action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
+        <ActionForm requireChanges action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
-          <ContactFields value={contact} companies={(companiesRes.data ?? []) as Company[]} />
+          <ContactFields value={contact} companies={must(companiesRes) as Company[]} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
       </Details>

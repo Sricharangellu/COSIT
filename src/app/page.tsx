@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { SupportLink } from "@/components/support-link";
 import { buttonClass } from "@/components/ui";
 
 const features = [
@@ -42,7 +43,7 @@ const plans = [
     name: "Pro",
     price: "$9.99",
     note: "per month, coming soon",
-    items: ["Everything in Free", "Gmail and Outlook sync", "Calendar integration", "Analytics"],
+    items: ["Everything in Free", "Outlook sync", "Calendar integration", "Analytics"],
     cta: null,
     highlight: false,
   },
@@ -161,6 +162,7 @@ export default function Home() {
           <nav className="flex gap-4">
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <SupportLink>Support</SupportLink>
           </nav>
         </div>
       </footer>
