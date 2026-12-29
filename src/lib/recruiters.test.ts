@@ -305,6 +305,7 @@ describe("what is not a detail of the sender", () => {
   it.each(["Mary Wells\nAccount Manager", "Mary Wells, Account Manager", "Mary Wells | Account Manager"])("a second signature below the sender's: %j", (other) => {
     const rest = `${other}\nCancer Treatment Services\n555-010-7199`;
     expect(read("Raj Patel", `Raj\n${rest}`, "raj@abcstaff.com")).toMatchObject({ title: null, company: null, phone: null });
+    expect(read("Raj Patel", `See below.\nThanks,\n${rest}`, "raj@abcstaff.com")).toMatchObject({ title: null, company: null, phone: null });
     expect(read("Raj Patel", `Raj Patel\nTechnical Recruiter\nABC Staff\n${rest}`, "raj@abcstaff.com")).toMatchObject({ title: "Technical Recruiter", company: "ABC Staff", phone: null });
   });
 

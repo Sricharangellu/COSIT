@@ -607,6 +607,13 @@ describe("loadSuggestions", () => {
     expect(result.ok && result.suggestions.filter((s) => s.kind === "recruiter")).toHaveLength(30);
   });
 
+  it("keeps the details of an earlier check when this one finds none", async () => {
+    db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", processed_at: daysAgo(3) }];
+    mailbox = [{ id: "s1", from: ME, to: "omar@acme.invalid", subject: "Hello", at: NOW - DAY }];
+    expect(await loadSuggestions()).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
+    expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
+  });
+
   it("stores nothing when another mailbox is connected during the check", async () => {
     mailbox = mails(1, "Omar <omar@acme.invalid>");
     gmailFails = (url) => {

@@ -351,7 +351,7 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     const closing = lines.findLastIndex(isClosing);
     const next = lines[closing + 1] ?? "";
     const titled = lines.slice(closing + 1, closing + 5).some((l) => segments(l).some(isTitle));
-    start = closing >= 0 && titled && (!who.name || segments(next).some(isTitle)) ? closing + 1 : lines.length;
+    start = closing >= 0 && titled && (!who.name || isTitle(segments(next)[0] ?? "")) ? closing + 1 : lines.length;
   }
   const below = lines.slice(start, start + 10);
   // Directly below a full name, a name can also be the company: "Raj Patel, Zenith Global, Technical Recruiter".
