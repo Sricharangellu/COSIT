@@ -3,7 +3,7 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-for
 import { Badge, Card, CardTitle, Field, Input, Select, Textarea, formatDate } from "@/components/ui";
 import { ACTIVITY_KINDS, ACTIVITY_KIND_LABEL } from "@/lib/domain";
 import type { Activity, Contact } from "@/lib/types";
-import { createActivity, deleteActivity } from "../actions";
+import { createActivity, deleteActivity } from "../task-actions";
 import { ContactOptions } from "./options";
 import { WithSelect } from "./with-select";
 

@@ -8,12 +8,13 @@ import {
   RTR_STATUSES,
   SUBMISSION_STATUSES,
   WORK_MODES,
+  type SubmissionStatus,
 } from "@/lib/domain";
 import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
 import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
 
 /** Optional text: trims, turns "" into null, caps length. */
-const optText = (max: number) =>
+export const optText = (max: number) =>
   z
     .string()
     .trim()
@@ -22,18 +23,18 @@ const optText = (max: number) =>
     .nullish()
     .transform((v) => v ?? null);
 
-const reqText = (max: number, label: string) =>
+export const reqText = (max: number, label: string) =>
   z.string().trim().min(1, `${label} is required`).max(max, `Must be ${max} characters or fewer`);
 
-const optUrl = (max: number) =>
+export const optUrl = (max: number) =>
   optText(max).refine((v) => v === null || /^https?:\/\/\S+$/i.test(v), "Enter a full link starting with https://");
 
-const optEmail = optText(254).refine(
+export const optEmail = optText(254).refine(
   (v) => v === null || z.email().safeParse(v).success,
   "Enter a valid email address",
 );
 
-const optUuid = z
+export const optUuid = z
   .string()
   .trim()
   .transform((v) => (v === "" ? null : v))
@@ -41,7 +42,7 @@ const optUuid = z
   .transform((v) => v ?? null)
   .refine((v) => v === null || z.uuid().safeParse(v).success, "Invalid selection");
 
-const optMoney = z
+export const optMoney = z
   .string()
   .trim()
   // Without digits, "$" would count as 0.
@@ -51,7 +52,7 @@ const optMoney = z
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 100_000_000), "Enter a valid amount");
 
 /** HTML datetime-local / date input -> ISO string or null. */
-const optDateTime = z
+export const optDateTime = z
   .string()
   .trim()
   .nullish()
@@ -66,9 +67,9 @@ const optDateTime = z
   });
 
 /** HTML date input: a calendar day without a time zone. */
-const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
+export const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
 
-const wholeNumber = (min: number, max: number) =>
+export const wholeNumber = (min: number, max: number) =>
   z
     .string()
     .trim()
@@ -77,7 +78,7 @@ const wholeNumber = (min: number, max: number) =>
     .refine((n) => n >= min && n <= max, `Enter a number from ${min} to ${max}`);
 
 /** One entry per line, or separated by commas. Keeps the first spelling of a repeated entry. */
-const textList = (count: number, length: number) =>
+export const textList = (count: number, length: number) =>
   z
     .string()
     .transform((v) => {
@@ -88,10 +89,10 @@ const textList = (count: number, length: number) =>
     .refine((v) => v.every((x) => x.length <= length), `Each entry must be ${length} characters or fewer`);
 
 /** Ticked boxes, joined with commas by the action. */
-const choices = <T extends string>(allowed: readonly T[]) =>
+export const choices = <T extends string>(allowed: readonly T[]) =>
   z.string().transform((v) => v.split(",").filter(Boolean)).pipe(z.array(z.enum(allowed)));
 
-const optNumber = (min: number, max: number) =>
+export const optNumber = (min: number, max: number) =>
   z
     .string()
     .trim()
@@ -316,7 +317,42 @@ export const inviteSchema = z.object({
   role: z.string().min(1, "Choose a role"),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; duplicateId?: string; linkExpired?: boolean; link?: string; similar?: { id: string; label: string; canAddLink?: boolean }[]; skipped?: string[] };
+/** The person already has a submission for this job through the same vendor. */
+export type SubmissionConflict = {
+  /** update: no exception possible, only "open the other one". */
+  mode: "create" | "update";
+  kind: "active" | "closed";
+  /** The existing submission. */
+  id: string;
+  /** Job title. */
+  title: string;
+  /** null: direct application. */
+  vendor: string | null;
+  /** Ready to show: Stage, Rate, RTR, Recruiter, Submitted, Added. Dates in the person's zone. */
+  facts: { label: string; value: string }[];
+  /** The second warning: another vendor already sent it. */
+  alsoSent?: string;
+  /** Value for $allowDuplicate. */
+  submitAs: SubmissionStatus;
+};
+
+/** A record that may be the same as the one being added. `addLinkTo` is the job that can take the new link. */
+export type SimilarRecord = { href: string; label: string; reasons: string[]; lines: string[]; strong: boolean; addLinkTo?: string };
+
+export type FormState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  ok?: boolean;
+  message?: string;
+  duplicateId?: string;
+  linkExpired?: boolean;
+  link?: string;
+  conflict?: SubmissionConflict;
+  /** A question to answer before saving. */
+  confirm?: string;
+  similar?: SimilarRecord[];
+  skipped?: string[];
+};
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

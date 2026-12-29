@@ -8,8 +8,8 @@ import { Card, CardTitle, Details, PageHeader, formatDate } from "@/components/u
 import { requireUser } from "@/lib/auth";
 import { formatRate } from "@/lib/domain";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
-import { deleteContact, updateContact } from "../../actions";
-import { ContactFields } from "../../_components/fields";
+import { deleteContact, updateContact } from "../../contact-actions";
+import { ContactFields } from "../../_components/contact-fields";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";

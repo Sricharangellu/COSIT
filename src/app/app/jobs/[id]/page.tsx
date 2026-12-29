@@ -22,16 +22,10 @@ import {
   formatRate,
 } from "@/lib/domain";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
-import {
-  createSubmission,
-  deleteJob,
-  deleteSubmission,
-  setJobStage,
-  setSubmissionStatus,
-  updateJob,
-  updateSubmission,
-} from "../../actions";
-import { JobFields, SubmissionFields } from "../../_components/fields";
+import { deleteJob, setJobStage, updateJob } from "../../job-actions";
+import { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } from "../../submission-actions";
+import { JobFields } from "../../_components/job-fields";
+import { SubmissionFields } from "../../_components/submission-fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
 import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";

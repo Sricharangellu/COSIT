@@ -12,7 +12,7 @@ import {
   formatRate,
 } from "@/lib/domain";
 import type { SubmissionWithRefs } from "@/lib/types";
-import { setSubmissionStatus } from "../actions";
+import { setSubmissionStatus } from "../submission-actions";
 import { SaveAnyway } from "../_components/save-anyway";
 
 export const metadata: Metadata = { title: "Pipeline" };

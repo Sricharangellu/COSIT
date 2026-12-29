@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type RefObject } from "react";
+import type { FormState } from "@/lib/validation";
 
 type Errors = Record<string, string>;
 
@@ -10,6 +11,10 @@ export const FormContext = createContext<{
   pending: boolean;
   clean: boolean;
   fieldErrors: Errors;
+  /** Questions of the last submit, for the parts of a form that ask them. Gone once the person edits or submits again. */
+  conflict?: FormState["conflict"];
+  confirm?: FormState["confirm"];
+  similar?: FormState["similar"];
 }>({ id: "", pending: false, clean: false, fieldErrors: {} });
 
 const messageId = (form: string, field: string) => `${form}-${field}-error`;

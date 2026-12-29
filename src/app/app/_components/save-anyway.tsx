@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { FormContext } from "@/components/form-context";
 import { buttonClass } from "@/components/ui";
 
-/** Shown inside a submission form when the action asks before saving a duplicate. See askBeforeDuplicate() in actions.ts. */
+/** Shown inside a submission form when the action asks before saving a duplicate. See askBeforeDuplicate() in _lib/action-helpers.ts. */
 export function SaveAnyway() {
   const { duplicate, duplicateStatus } = useContext(FormContext).fieldErrors;
   if (!duplicate) return null;

@@ -50,7 +50,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | File | Covers | Access check |
 | --- | --- | --- |
 | `src/app/(auth)/actions.ts` | Sign up, log in and reset a password | none: signed out. A new password needs the session from the emailed link |
-| `src/app/app/actions.ts` | Personal companies, contacts, jobs, submissions, tasks, activities, profile | `requireUser()` |
+| `src/app/app/{company,contact,job,submission,task,profile}-actions.ts` | Personal companies, contacts, jobs, submissions, tasks with activities, profile. What they share is in `_lib/action-helpers.ts`, which is not reachable from the browser | `requireUser()` |
 | `src/app/app/account-actions.ts` | Change the password, sign out other devices | `requireUser()`, and the current password for a new one |
 | `src/app/app/gmail-actions.ts` | Gmail sync, suggestions (rules in `src/lib/recruiters.ts`), disconnect | `requireUser()` |
 | `src/app/workspace-actions.ts` | Workspaces, invitations, members | `requireUser()`, then database functions |
