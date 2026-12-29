@@ -28,8 +28,13 @@ rename the heading to the date.
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use
 - CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
   Dependabot's security updates can reach `main` as hotfixes
+- Product requirements version 1.0, and a roadmap that compares them with the code
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
+- A reviewed plan for account security: change password, sign out other devices, delete my account, optional second sign-in step
+  (`docs/architecture/ACCOUNT_SECURITY.md`). Nothing of it is built yet
+- An honest record of data, access, suppliers, risks and SOC 2 security points in `docs/compliance/`. It says what is live and what is not, and
+  claims no certification
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 

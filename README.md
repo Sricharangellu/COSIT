@@ -154,7 +154,4 @@ npm run build:test && npm run test:e2e           # in a browser; needs the same 
 
 ## Roadmap
 
-- **V1.1**: Outlook sync (explicit consent), calendar integration, AI email summaries, smarter duplicate detection
-  (same client and title across separately entered jobs), Stripe billing for Pro.
-- **V2**: AI follow-up drafting, Chrome extension, job matching.
-- **V3**: Mobile app.
+What COSIT must do is in [docs/product/PRD.md](docs/product/PRD.md), and the order of work in [docs/product/ROADMAP.md](docs/product/ROADMAP.md).
