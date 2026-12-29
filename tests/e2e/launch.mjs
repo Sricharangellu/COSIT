@@ -74,6 +74,10 @@ for (const migrations of ["live", "all"]) await runInBrowser(
     const holdSession = async (session) => ann.context().addCookies([{ ...(await cookie()), value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` }]);
     const expire = async () => holdSession(await api.expiredSession("ann@test.invalid"));
     const renewals = (count) => assert.equal(api.renewed.length, count, "times the session was renewed");
+    // Next.js loads linked pages in the background, four at a time. One that starts just after the session is over renews it too,
+    // so on a slow computer the count would differ. Only what the person does counts here.
+    const noBackground = (route) => (route.request().headers()["next-router-prefetch"] ? route.abort() : route.continue());
+    await ann.route("**/*", noBackground);
     await expire();
     await open(ann, "/app/tasks");
     renewals(1);
@@ -92,6 +96,7 @@ for (const migrations of ["live", "all"]) await runInBrowser(
     await ann.waitForURL(`${base}/login`);
     assert.equal(await cookie(), undefined, "the useless session is gone");
     await ann.context().addCookies([{ name: "sb-localhost-auth-token", url: base, value: `base64-${Buffer.from(JSON.stringify(good)).toString("base64url")}` }]);
+    await ann.unroute("**/*", noBackground);
     step("a session that is over is renewed: opening a page, saving a form and through a redirect. Without a renewal, people log in again");
 
     await open(ann, "/app/jobs");
