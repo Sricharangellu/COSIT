@@ -98,7 +98,7 @@ Send the least that the feature needs. Each feature lists its columns in code. N
 break that. Google's [user data policy](https://developers.google.com/workspace/gmail/api/policy) also limits transfers and
 forbids using the data to train general AI models. Before any AI feature uses Gmail data: check that policy again, change the
 privacy page, ask each connected person for consent, and confirm the provider does not train on it. Cosit also stores only
-email headers, so the "AI email summaries" on the pricing page would need message bodies that it does not read today.
+email headers, so the "AI email summaries" on the pricing page would need message bodies, which it opens only to find a signature, with fixed rules, and never keeps.
 
 **Before the first AI feature is released**, the privacy page must name the AI provider and say what is sent and why.
 The provider's terms must cover no training on our data, how long it keeps data, and a data processing agreement.

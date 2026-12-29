@@ -25,13 +25,56 @@ rename the heading to the date.
   person recorded, with the resume files, as one ZIP
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
+- CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
+  Dependabot's security updates can reach `main` as hotfixes
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - An honest record of data, access, suppliers, risks and SOC 2 security points in `docs/compliance/`. It claims no certification
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
+- A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
+  Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
+  (`20261226400000_page_filters.sql` before the app)
+
 **Fixed**
+- Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
+  deleting says what is deleted and what stays
+- Editing a submission or a job keeps its vendor or end client after the type of that company was changed
+- The dashboard shows counts instead of two percentages that were wrong once an interview ended in a rejection
+- Searching contacts finds text with `_`, commas, parentheses, quotes and `%`
+- The job list shows the status of the submission that got furthest, a rate of only "$" is refused instead of saved as 0, and the dashboard no
+  longer says you spoke to every recruiter when you have no contacts
+- COSIT asks before you save a second submission for the same job as sent. "Save anyway" still saves it
+- The dashboard, company and contact pages no longer scroll sideways on a phone, and the lists of contacts and companies fit a tablet
+- The dashboard and the pipeline load only what they show, and the dashboard counts more than 1,000 submissions
+- Changing a status from an old open page no longer overwrites a status that was changed elsewhere meanwhile
+- A date typed without its time is no longer dropped while COSIT says "Task added.": the form asks for the time and keeps what was typed
+- After a refused save, the first field with a problem gets the focus and its message is read out. "Try again" on an error page loads the page again,
+  and the keyboard stays at a delete button when it asks for confirmation
+- Losing the connection while saving no longer replaces the page: the form and its text stay, with a message
+- When sign-in is not working, COSIT says so instead of "Email or password is incorrect" or "link expired", keeps people logged in, and logs it.
+  The hourly check notices it too. Logging out then still works on the device in use
+- A sign-up link works only in the browser that signed up, so nobody can be logged in to someone else's account by a link
+- Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
+- Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
+  change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted
+- When you delete a contact and save the same person again, the emails that stayed with the company belong to the contact again
+- Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
+  Before, a large mailbox made it fail, or it skipped emails
+- Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`
+- "Suggested from Gmail" now looks for recruiters: it reads the signature of emails from company addresses or about jobs, and fills in name, title,
+  company and phone. What it does not find stays empty. Recruiters come first, people it is not sure about are marked, and programs, account
+  messages and texts forwarded by Google Voice are left out. Recruiters who write through a mailing tool are no longer missing
+- Saving a suggested person at gmail.com no longer saves gmail.com as the website of their company
+- When the stored Gmail access can no longer be read, COSIT asks you to connect Gmail again instead of trying again later
+- On a phone, the menu shows every page and marks the one you are on
+- On a phone, tapping a field no longer makes the page zoom in, and tasks are easier to tick off
+- Example text, finished tasks and empty tick boxes are easier to see
+- A call logged on a job or company page can name the person, and shows them. COSIT then stops telling you to call someone you just called
+- An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
+- The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
+  and Gmail is no longer blamed when COSIT itself could not save the emails
 - When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
 - A failure while changing a status no longer replaces the submission date with today's
 - Gmail actions stop after 10 seconds without an answer from Google
@@ -52,6 +95,9 @@ rename the heading to the date.
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
+- Then `supabase/release/fixes_apply.sql`, also before its code goes live: `20261226100000_monitoring.sql`, and `20261226200000_gmail_contact_reads.sql`,
+  up to when Gmail was read for each contact
+- `20261226300000_gmail_suggestions.sql`, before its code goes live: the result of the last check for contacts in Gmail
 - After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026

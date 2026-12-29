@@ -10,6 +10,7 @@ import {
   JOB_STATUSES,
   JOB_STATUS_LABEL,
   findDuplicateSubmissions,
+  furthestSubmission,
   type JobStatus,
   type SubmissionStatus,
 } from "@/lib/domain";
@@ -96,7 +97,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <ul className="grid gap-3">
           {jobs.map((j) => {
             const dupes = findDuplicateSubmissions(j.submissions);
-            const lead = j.submissions[0];
+            const lead = furthestSubmission(j.submissions);
             return (
               <li key={j.id}>
                 <Link

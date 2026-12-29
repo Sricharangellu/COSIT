@@ -1,11 +1,14 @@
 import type { Company, Contact, Job } from "@/lib/types";
-import { COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
+import { COMPANY_KINDS, COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
 
-/** <option>s for a company picker, grouped by kind. */
-export function CompanyOptions({ companies, kinds }: { companies: Pick<Company, "id" | "name" | "kind">[]; kinds?: CompanyKind[] }) {
-  const groups = (kinds ?? (["vendor", "client", "employer"] as CompanyKind[])).map((kind) => ({
+/**
+ * <option>s for a company picker, grouped by kind. `current` is the company saved now: it is listed whatever its kind.
+ * Without it the browser would choose the first option, and the next save would drop the company.
+ */
+export function CompanyOptions({ companies, kinds, current }: { companies: Pick<Company, "id" | "name" | "kind">[]; kinds?: CompanyKind[]; current?: string | null }) {
+  const groups = COMPANY_KINDS.map((kind) => ({
     kind,
-    items: companies.filter((c) => c.kind === kind),
+    items: companies.filter((c) => c.kind === kind && (!kinds || kinds.includes(kind) || c.id === current)),
   }));
   return (
     <>

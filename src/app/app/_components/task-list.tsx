@@ -79,16 +79,21 @@ export async function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Tas
               <button
                 type="submit"
                 aria-label={t.completed_at ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`}
-                className={cn(
-                  "grid h-5 w-5 place-items-center rounded border text-xs",
-                  t.completed_at ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 hover:border-indigo-500",
-                )}
+                // 44 px to tap. The negative margin keeps the space of the 20 px box.
+                className="group -m-3 grid size-11 place-items-center"
               >
-                {t.completed_at ? "✓" : ""}
+                <span
+                  className={cn(
+                    "grid h-5 w-5 place-items-center rounded border text-xs",
+                    t.completed_at ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-500 group-hover:border-indigo-500",
+                  )}
+                >
+                  {t.completed_at ? "✓" : ""}
+                </span>
               </button>
             </ActionForm>
             <div className="min-w-0 flex-1">
-              <p className={cn("text-sm", t.completed_at ? "text-slate-400 line-through" : "text-slate-800")}>{t.title}</p>
+              <p className={cn("text-sm", t.completed_at ? "text-slate-500 line-through" : "text-slate-800")}>{t.title}</p>
               {t.due_at ? <p className="text-xs text-slate-500">Due {formatDate(t.due_at, true, timeZone)}</p> : null}
             </div>
             {stateBadge[state]}

@@ -75,15 +75,15 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
           {q || kind ? "Try a different filter." : "Add the staffing vendors you work with to get started."}
         </EmptyState>
       ) : (
-        <div className="overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
+        <div className="overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 uppercase">
               <tr>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Type</th>
-                <th className="hidden px-4 py-3 sm:table-cell">Location</th>
+                <th className="hidden px-4 py-3 lg:table-cell">Location</th>
                 <th className="px-4 py-3 text-right">Contacts</th>
-                <th className="hidden px-4 py-3 text-right sm:table-cell">Submissions</th>
+                <th className="hidden px-4 py-3 text-right lg:table-cell">Submissions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -99,9 +99,9 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                       {COMPANY_KIND_LABEL[c.kind]}
                     </Badge>
                   </td>
-                  <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">{c.location ?? "—"}</td>
+                  <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">{c.location ?? "—"}</td>
                   <td className="px-4 py-3 text-right text-slate-600">{c.contacts[0]?.count ?? 0}</td>
-                  <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell">{c.submissions[0]?.count ?? 0}</td>
+                  <td className="hidden px-4 py-3 text-right text-slate-600 lg:table-cell">{c.submissions[0]?.count ?? 0}</td>
                 </tr>
               ))}
             </tbody>
