@@ -133,7 +133,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={must(actsRes) as Activity[]} links={{ company_id: id }} />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ company_id: id }} contacts={contacts} likely={contacts.map((c) => c.id)} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
           <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
