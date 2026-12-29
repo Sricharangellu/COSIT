@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
 // Switch on when the branch fix/records is merged: only then do the dashboard, company and contact page fit a phone.
-const RECORDS_MERGED = false;
+const RECORDS_MERGED = true;
 
 const PHONES = [{ width: 390, height: 844 }, { width: 360, height: 740 }];
 const PUBLIC = ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/privacy", "/terms"];

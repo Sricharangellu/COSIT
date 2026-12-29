@@ -56,10 +56,10 @@ export function SuggestionList() {
 }
 
 function SuggestionCard({ s }: { s: ContactSuggestion }) {
-  const [saved, setSaved] = useState<string>();
+  const [saved, setSaved] = useState<FormState>();
   const save = async (state: FormState, formData: FormData) => {
     const result = await saveSuggestedContact(state, formData);
-    if (result.ok) setSaved(result.message);
+    if (result.ok) setSaved(result);
     return result;
   };
   const [hidden, setHidden] = useState(false);
@@ -69,8 +69,8 @@ function SuggestionCard({ s }: { s: ContactSuggestion }) {
   if (saved) {
     return (
       <Card className="flex items-center justify-between gap-3 bg-green-50">
-        <p className="text-sm text-green-800">✓ {saved}</p>
-        <Link href={`/app/contacts?q=${encodeURIComponent(s.email)}`} className="text-sm text-indigo-600 hover:underline">
+        <p className="text-sm text-green-800">✓ {saved.message}</p>
+        <Link href={saved.link ?? "/app/contacts"} className="text-sm text-indigo-600 hover:underline">
           View contact
         </Link>
       </Card>

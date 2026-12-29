@@ -55,11 +55,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             ) : null}
           </span>
         }
-        action={<ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Its contacts are kept but unlinked.${submissions.some((s) => !s.submitted_at) ? " Unsent submissions through it become direct applications." : ""}`} />}
+        action={<ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Calls, emails, meetings and notes logged only on this company are deleted. Its contacts, jobs and follow-ups stay, with everything logged on them, but no longer name the company.${submissions.some((s) => !s.submitted_at) ? " Unsent submissions through it become direct applications." : ""}`} />}
       />
       {company.notes ? <p className="text-sm whitespace-pre-wrap text-slate-700">{company.notes}</p> : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <Card>
           <CardTitle>People</CardTitle>
           {contacts.length === 0 ? (
@@ -132,7 +132,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <ActivityLog activities={must(actsRes) as Activity[]} links={{ company_id: id }} contacts={contacts} likely={contacts.map((c) => c.id)} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
