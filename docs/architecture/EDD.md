@@ -180,5 +180,5 @@ the same command with `--status reverted`.
 
 - Errors in the browser are not recorded, and there are no product analytics. What the hourly check does notice: [RUNBOOK.md](../engineering/RUNBOOK.md).
 - No rate limits of our own; only those of Supabase Auth.
-- No separate staging database is documented, and restoring a backup has not been rehearsed.
+- Backups are made by hand ([RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore)). None run on a schedule.
 - No load test, and no accessibility audit.

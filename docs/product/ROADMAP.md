@@ -47,13 +47,13 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-25 | Yes | Row-level security, proven by tests on every pull request | | always |
 | AC-26 | Part | An audit log for organizations. In personal workspaces only deleted contacts and companies; statuses of jobs and submissions: Off | Rate, RTR, override, and deleted jobs and submissions in personal workspaces | 1 |
 | AC-27 | Yes | Unit, database and browser tests in CI | Tests for each new requirement | always |
-| AC-28 | Yes | Checks before each merge, trial scripts for the database | GitHub does not enforce it on this plan. A backup, see phase 0 | always |
+| AC-28 | Yes | Checks before each merge, trial scripts for the database | GitHub does not enforce it on this plan. Regular backups, see phase 0 | always |
 
 ## Order of work
 
 ### Phase 0: release what is ready
 
-1. **A backup and one tested restore**, before the next database change on live. The PRD asks for recovery (section 14), and live has none.
+1. **A backup and one tested restore**, before the next database change on live. Done on Dec 29, 2026. Regular backups are still missing.
 2. What is on `dev`: fixes, monitoring, the Gmail suggestions and the date filter. Database first, then the code.
 3. The job search (`COSIT_JOB_SEARCH`), with its privacy text. Before the switch goes on: show the skills read from a description for review
    before saving (section 3.1), and leave submissions without an answer out of the rates (AC-22).
