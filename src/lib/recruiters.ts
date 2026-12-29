@@ -337,9 +337,11 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
   // The signature begins with the name, or below "Thanks," with a title.
   const nameIn = (i: number) =>
     segments(lines[i]!).find((v) => isSenderName(v, who, (i > 0 && isClosing(lines[i - 1]!)) || segments(`${lines[i]} | ${lines[i + 1] ?? ""}`).some(isTitle)));
-  /** "Raj", and then "Mary Wells" above a title. Below a full name it can be the company. */
-  const isSomeoneElse = (line: string, next = "") =>
-    words(found.name ?? "").length === 1 && /^\p{Lu}[\p{L}.'’-]*( \p{Lu}[\p{L}.'’-]*){1,2}$/u.test(line) && !isTitle(line) && !COMPANY_WORD.test(line) && !fitsSite(line, s.email) && !isSenderName(line, who, true) && segments(next).some(isTitle);
+  /** "Mary Wells" next to or above a title. */
+  const isSomeoneElse = (line: string, next = "") => {
+    const [name = "", ...rest] = segments(line);
+    return /^\p{Lu}[\p{L}.'’-]*( \p{Lu}[\p{L}.'’-]*){1,2}$/u.test(name) && !isTitle(name) && !COMPANY_WORD.test(name) && !fitsSite(name, s.email) && !isSenderName(name, who, true) && [...rest, ...segments(next)].some(isTitle);
+  };
   // Rather the line with a word of the address: in "Raj Patel Zenith Global" the last words are the company.
   const signed = lines.flatMap((l, i) => (l.length <= 150 && nameIn(i) ? [i] : []));
   let start = signed.findLast((i) => who.inAddress(nameIn(i)!)) ?? signed.at(-1) ?? -1;
@@ -352,7 +354,10 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     start = closing >= 0 && titled && (!who.name || segments(next).some(isTitle)) ? closing + 1 : lines.length;
   }
   const below = lines.slice(start, start + 10);
-  const stop = below.findIndex((l, i) => JOB_BLOCK.test(l) || (i > 0 && isClosing(l)) || (i > 0 && isSomeoneElse(l, below[i + 1])));
+  // Directly below a full name, a name can also be the company: "Raj Patel, Zenith Global, Technical Recruiter".
+  const firstTitle = below.findIndex((l) => segments(l).some(isTitle));
+  const mayBeCompany = (i: number) => words(found.name ?? "").length > 1 && i <= firstTitle;
+  const stop = below.findIndex((l, i) => JOB_BLOCK.test(l) || (i > 0 && (isClosing(l) || (!mayBeCompany(i) && isSomeoneElse(l, below[i + 1])))));
   const signature = stop < 0 ? below : below.slice(0, stop);
 
   let nearest = found.name ? 0 : -1; // the last line with the name or the title
