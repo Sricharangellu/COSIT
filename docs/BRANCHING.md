@@ -15,6 +15,10 @@
 
 For an urgent fix, branch `hotfix/name` from `main`, open a pull request into `main`, then bring it back into `dev`.
 
+GitHub's **Revert** button makes a branch like `revert-46-test`, which may go straight into `main` too. Merge it with a merge commit and bring it back
+into `dev`. Git then counts the reverted change as merged already: to release it again later, first revert the revert. When the live site
+is broken, going back a version in Vercel is faster: [RUNBOOK.md](engineering/RUNBOOK.md#go-back-a-version).
+
 ## Security updates from Dependabot
 
 GitHub always opens these against the default branch, `main`, whatever `target-branch` says
@@ -39,7 +43,8 @@ The setting works only once `dependabot.yml` is on `main`, and "Dependabot secur
 The repository is private on the free GitHub plan, so GitHub cannot block a merge or push. Instead:
 
 - **Production build guard** (`vercel.json`): Vercel skips the production build unless `main` was updated by a
-  merge commit from `test` or `hotfix/*`. It needs "Automatically expose System Environment Variables" on in Vercel.
+  merge commit from `test`, `hotfix/*` or a revert. It needs "Automatically expose System Environment Variables" on in Vercel. If a build
+  was skipped by mistake: [RUNBOOK.md](engineering/RUNBOOK.md#the-live-site-stays-old-after-a-merge).
 - **Branch flow check** (GitHub Actions): turns red on a pull request from the wrong branch, or a direct push.
 - **Local hook**: rejects `git push` to `main` or `test`. It is switched on by `npm install`.
 

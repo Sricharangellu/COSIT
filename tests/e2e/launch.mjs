@@ -1,4 +1,6 @@
 // What job seekers get at launch: the whole job search, and no sign of the company side. How to run: see harness.mjs.
+// Runs twice: with the database as it is on live, and with the job search already in the database but still switched off. The second is a
+// stage of that release, and the state after switching it off again.
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
@@ -10,15 +12,15 @@ const expectSoon = async (check) => {
   assert.fail("did not happen in 5 seconds");
 };
 
-await runInBrowser(
-  "Launch test",
+for (const migrations of ["live", "all"]) await runInBrowser(
+  `Launch test, ${migrations === "all" ? "job search in the database but switched off" : "database as on live"}`,
   async ({ api, base, mayViolate, person, shot, signUp, step }) => {
     // Pages show a placeholder first. Wait for the real content before checking that something is absent.
     const open = async (page, path) => {
       await page.goto(base + path);
       await page.locator("main h1").first().waitFor();
     };
-    const ann = await person();
+    const ann = await person({ timezoneId: "America/Chicago" }); // the app itself runs in UTC
     for (const path of ["/", "/privacy", "/terms"]) {
       await ann.goto(base + path);
       await ann.locator('a[href="mailto:support@test.invalid"]').waitFor();
@@ -52,6 +54,45 @@ await runInBrowser(
     await ann.getByRole("button", { name: "Add", exact: true }).click();
     await ann.getByText("Call Rita").waitFor();
     step("sign up, company, contact, job, submission, pipeline and task work");
+
+    // Evenings, when it is already the next day in UTC. Chicago is 6 hours behind UTC in winter and 5 in summer.
+    await ann.getByLabel("New follow-up").fill("Evening call");
+    await ann.getByLabel("Due", { exact: true }).fill("2020-01-02T21:30");
+    await ann.getByRole("button", { name: "Add", exact: true }).click();
+    await ann.getByText("Due Jan 2, 2020, 9:30 PM").waitFor();
+    assert.equal((await api.pool.query("select due_at from public.tasks where title = 'Evening call'")).rows[0].due_at.toISOString(), "2020-01-03T03:30:00.000Z");
+    await open(ann, "/app/contacts");
+    await ann.getByRole("link", { name: "Rita" }).first().click();
+    await ann.getByLabel("When").fill("2020-07-02T21:30");
+    await ann.getByLabel("What happened").fill("Talked about the rate");
+    await ann.getByRole("button", { name: "Log it" }).click();
+    await ann.getByText("Jul 2, 2020, 9:30 PM").first().waitFor();
+    assert.equal((await api.pool.query("select occurred_at from public.activities where summary = 'Talked about the rate'")).rows[0].occurred_at.toISOString(), "2020-07-03T02:30:00.000Z");
+    step("a task and a call keep the time that was typed, in the visitor's time zone");
+
+    const cookie = async () => (await ann.context().cookies()).find((c) => c.name === "sb-localhost-auth-token");
+    const holdSession = async (session) => ann.context().addCookies([{ ...(await cookie()), value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` }]);
+    const expire = async () => holdSession(await api.expiredSession("ann@test.invalid"));
+    const renewals = (count) => assert.equal(api.renewed.length, count, "times the session was renewed");
+    await expire();
+    await open(ann, "/app/tasks");
+    renewals(1);
+    await expire();
+    await ann.getByLabel("New follow-up").fill("Typed for over an hour");
+    await ann.getByRole("button", { name: "Add", exact: true }).click();
+    await ann.getByText("Typed for over an hour").waitFor();
+    renewals(2);
+    await expire();
+    await open(ann, "/login");
+    assert.equal(ann.url(), `${base}/app`, "still signed in");
+    renewals(3); // the renewed session came along with the redirect
+    const good = JSON.parse(Buffer.from((await cookie()).value.replace("base64-", ""), "base64url").toString());
+    await holdSession({ ...(await api.expiredSession("ann@test.invalid")), refresh_token: "unknown" });
+    await ann.goto(`${base}/app/tasks`);
+    await ann.waitForURL(`${base}/login`);
+    assert.equal(await cookie(), undefined, "the useless session is gone");
+    await ann.context().addCookies([{ name: "sb-localhost-auth-token", url: base, value: `base64-${Buffer.from(JSON.stringify(good)).toString("base64url")}` }]);
+    step("a session that is over is renewed: opening a page, saving a form and through a redirect. Without a renewal, people log in again");
 
     await open(ann, "/app/jobs");
     await ann.getByRole("link", { name: "BI Developer" }).first().click();
@@ -174,5 +215,5 @@ await runInBrowser(
     }
     step("another person sees none of it");
   },
-  { companies: false },
+  { companies: false, migrations },
 );
