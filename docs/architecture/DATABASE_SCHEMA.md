@@ -27,6 +27,7 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `resumes`, `profile_facts`, `search_preferences`, `interview_questions` | Personal job search | that person | that person |
 | `resume_versions`, `job_scores` | Fixed records: added, never changed | that person | that person, add only |
 | `job_events` | History of stages, statuses and resumes used | that person | a trigger |
+| `gmail_suggestions` | Result of the last check for contacts in Gmail, without text or subject | that person | that person |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
 
 The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).

@@ -129,6 +129,20 @@ end $$;
 -- ---- Gmail connection: private to its owner, synced emails de-duplicated
 insert into public.gmail_connections (user_id, google_email, refresh_token_enc)
   values ('00000000-0000-0000-0000-00000000000a', 'alice@gmail.com', 'v1.x.y.z');
+insert into public.gmail_suggestions (email, kind, confidence, full_name) values ('rita@x.test', 'potential', 40, 'Rita');
+insert into public.gmail_suggestions (email, kind, exclusion_reason, confidence) values ('no-reply@x.test', 'automated', 'address', 95);
+do $$ begin
+  begin
+    insert into public.gmail_suggestions (email, kind, confidence) values ('bot@x.test', 'automated', 95);
+    raise exception 'a program without a reason was allowed';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.gmail_suggestions (email, kind, confidence, company) values ('sam@x.test', 'recruiter', 95, 'Acme');
+    raise exception 'a company without its source was allowed';
+  exception when check_violation then null;
+  end;
+end $$;
 insert into public.activities (user_id, kind, summary, external_id)
   values ('00000000-0000-0000-0000-00000000000a', 'email', 'Email from Vendor', 'gmail:abc');
 do $$ begin
@@ -143,6 +157,12 @@ end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 do $$ begin
   assert (select count(*) from public.gmail_connections) = 0, 'bob cannot see alice gmail connection';
+  assert (select count(*) from public.gmail_suggestions) = 0, 'bob cannot see alice gmail suggestions';
+  begin
+    insert into public.gmail_suggestions (user_id, email, kind, confidence) values ('00000000-0000-0000-0000-00000000000a', 'evil@x.test', 'recruiter', 95);
+    raise exception 'a suggestion for another user was allowed';
+  exception when insufficient_privilege then null;
+  end;
   begin
     insert into public.gmail_connections (user_id, google_email, refresh_token_enc)
       values ('00000000-0000-0000-0000-00000000000a', 'evil@gmail.com', 'v1.a.b.c');
@@ -152,6 +172,8 @@ do $$ begin
 end $$;
 update public.gmail_connections set google_email = 'evil@gmail.com';
 delete from public.gmail_connections;
+update public.gmail_suggestions set full_name = 'Evil';
+delete from public.gmail_suggestions;
 -- Bob may use the same Gmail message id; uniqueness is per user.
 insert into public.activities (user_id, kind, summary, external_id)
   values ('00000000-0000-0000-0000-00000000000b', 'email', 'Bob email', 'gmail:abc');
@@ -164,12 +186,25 @@ do $$ begin
     raise exception 'anon could read gmail connections';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform count(*) from public.gmail_suggestions;
+    raise exception 'anon could read gmail suggestions';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 reset role;
 do $$ begin
   assert (select google_email from public.gmail_connections
           where user_id = '00000000-0000-0000-0000-00000000000a') = 'alice@gmail.com', 'alice gmail untouched by bob';
+  assert (select string_agg(coalesce(full_name, '-'), ',' order by email) from public.gmail_suggestions) = '-,Rita', 'alice suggestions untouched by bob';
+  update public.gmail_connections set last_scanned_at = now();
+  assert (select count(*) from public.gmail_suggestions) = 2, 'a check keeps the suggestions';
+  update public.gmail_connections set google_email = 'other@gmail.com';
+  assert (select count(*) from public.gmail_suggestions) = 0, 'another mailbox starts without suggestions';
+  insert into public.gmail_suggestions (user_id, email, kind, confidence) values ('00000000-0000-0000-0000-00000000000a', 'rita@x.test', 'unknown', 10);
+  delete from public.gmail_connections;
+  assert (select count(*) from public.gmail_suggestions) = 0, 'disconnecting deletes the suggestions';
 end $$;
 
 -- ---- Every table, also one that a later migration adds

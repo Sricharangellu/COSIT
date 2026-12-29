@@ -17,9 +17,11 @@ const daysAgo = (n: number) => new Date(NOW - n * DAY).toISOString();
 // ---------------------------------------------------------------------------
 // A small Gmail behind fetch: it searches by from, to, cc and after, lists the newest first, and answers in pages.
 // ---------------------------------------------------------------------------
-type Mail = { id: string; from: string; to: string; cc?: string; subject?: string; at: number };
+type Mail = { id: string; from: string; to: string; cc?: string; subject?: string; at: number; text?: string; bulk?: boolean };
 let mailbox: Mail[];
 let read: string[];
+/** Emails whose text was opened. */
+let opened: string[];
 let searches: string[];
 /** Gmail lists the newest first, but nothing may depend on it. */
 let listOrder: (a: Mail, b: Mail) => number;
@@ -46,10 +48,14 @@ async function google(input: string) {
   if (url.pathname === "/token") return Response.json({ access_token: "access" });
   const id = /messages\/(.+)$/.exec(url.pathname)?.[1];
   if (id) {
-    expect(url.searchParams.get("format")).toBe("metadata"); // never the text of an email
-    read.push(id);
     const m = mailbox.find((x) => x.id === id)!;
-    const headers = [["From", m.from], ["To", m.to], ["Cc", m.cc ?? ""], ["Subject", m.subject ?? "Hello"]].map(([name, value]) => ({ name, value }));
+    if (url.searchParams.get("format") === "full") {
+      opened.push(id);
+      return Response.json({ id, payload: { mimeType: "text/plain", body: { data: Buffer.from(m.text ?? "Hello").toString("base64url") } } });
+    }
+    expect(url.searchParams.get("format")).toBe("metadata");
+    read.push(id);
+    const headers = [["From", m.from], ["To", m.to], ["Cc", m.cc ?? ""], ["Subject", m.subject ?? "Hello"], ...(m.bulk ? [["List-Unsubscribe", "<mailto:x>"]] : [])].map(([name, value]) => ({ name, value }));
     return Response.json({ id, threadId: `t-${id}`, internalDate: String(m.at), payload: { headers } });
   }
   const q = url.searchParams.get("q")!;
@@ -64,7 +70,7 @@ async function google(input: string) {
 // A small database with the calls these actions use.
 // ---------------------------------------------------------------------------
 type Row = Record<string, unknown>;
-let db: Record<"gmail_connections" | "contacts" | "companies" | "activities", Row[]>;
+let db: Record<"gmail_connections" | "contacts" | "companies" | "activities" | "gmail_suggestions", Row[]>;
 /** Names a call that the database refuses, such as "activities upsert". */
 let refuses: (call: string) => boolean;
 let nextId = 0;
@@ -78,10 +84,20 @@ function from(table: keyof typeof db) {
   let values: Row[] = [];
   let range: [number, number] = [0, 999];
   let one = false;
+  let keepOld = false;
   const tests: ((r: Row) => boolean)[] = [];
   const run = () => {
     if (refuses(`${table} ${action}`)) return { data: null, error: { code: "57014", message: "refused by the test" } };
     let rows = db[table].filter((r) => tests.every((t) => t(r)));
+    if (action === "delete") {
+      db[table] = db[table].filter((r) => !rows.includes(r));
+      return { data: rows, error: null };
+    }
+    if (table === "gmail_suggestions" && action === "upsert") {
+      if (keepOld) values = values.filter((v) => !db[table].some((r) => r.email === v.email));
+      db[table] = [...db[table].filter((r) => !values.some((v) => v.email === r.email)), ...values];
+      return { data: null, error: null };
+    }
     if (action === "insert" || action === "upsert") {
       rows = values
         .filter((v) => action === "insert" || !db[table].some((r) => r.external_id === v.external_id))
@@ -99,6 +115,8 @@ function from(table: keyof typeof db) {
     limit: () => query,
     range: (a: number, b: number) => ((range = [a, b]), query),
     eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), query),
+    lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), query),
+    delete: () => ((action = "delete"), query),
     is: (k: string, v: null) => (tests.push((r) => (r[k] ?? null) === v), query),
     // Only "empty or earlier than".
     or: (v: string) => {
@@ -110,7 +128,7 @@ function from(table: keyof typeof db) {
     not: (k: string) => (tests.push((r) => r[k] != null), query),
     ilike: (k: string, v: string) => (tests.push((r) => ilike(v).test(String(r[k]))), query),
     insert: (v: Row) => ((action = "insert"), (values = [v]), query),
-    upsert: (v: Row[]) => ((action = "upsert"), (values = v), query),
+    upsert: (v: Row[], o?: { ignoreDuplicates?: boolean }) => ((action = "upsert"), (values = v), (keepOld = o?.ignoreDuplicates ?? false), query),
     update: (v: Row) => ((action = "update"), (values = [v]), query),
     single: () => ((one = true), query),
     maybeSingle: () => ((one = true), query),
@@ -137,6 +155,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(google));
   mailbox = [];
   read = [];
+  opened = [];
   searches = [];
   listOrder = (a, b) => b.at - a.at;
   gmailFails = () => null;
@@ -146,6 +165,7 @@ beforeEach(() => {
     contacts: [contact("Rita", "rita@test.invalid")],
     companies: [],
     activities: [],
+    gmail_suggestions: [],
   };
   vi.mocked(requireUser).mockResolvedValue({ supabase: { from }, user: { id: "u1" } } as never);
 });
@@ -445,6 +465,15 @@ describe("saveSuggestedContact", () => {
     expect(db.contacts.at(-1)).toMatchObject({ email: "john_doe@test.invalid", company_id: db.companies[0]!.id });
   });
 
+  it("saves the phone number, and no website for an address at gmail.com", async () => {
+    await save({ company_name: "Acme", phone: " (555) 010-7150 " });
+    expect(db.contacts.at(-1)).toMatchObject({ phone: "(555) 010-7150" });
+    expect(db.companies[0]).toMatchObject({ website: "https://test.invalid" });
+    await save({ email: "jo@gmail.com", company_name: "Other" });
+    expect(db.companies[1]).toMatchObject({ name: "Other", website: null });
+    expect(await save({ email: "al@test.invalid", phone: "5".repeat(41) })).toEqual({ error: "The phone number is too long" });
+  });
+
   it("takes _ and % literally", async () => {
     db.contacts.push(contact("Other", "john.doe@test.invalid"));
     db.companies.push({ id: "wrong", name: "A1 100 percent" }, { id: "right", name: "a_ 100%" });
@@ -538,6 +567,73 @@ describe("loadSuggestions", () => {
     expect(result).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme-staffing.invalid", name: "Omar Diaz", count: 2 }] });
     expect(db.activities).toEqual([]);
     expect(connection()).toMatchObject({ last_scanned_at: new Date(NOW).toISOString(), last_synced_at: null });
+  });
+
+  it("stores who was found and how, and why others were left out, but no text and no subject", async () => {
+    const text = "MARKER-7781\nRegards,\nOmar Diaz\nTechnical Recruiter\nAcme Staffing\n555-010-7150";
+    mailbox = [
+      { id: "o1", from: "Omar Diaz <omar@acme-staffing.invalid>", to: ME, subject: "MARKER-7782 role", at: NOW - DAY, text },
+      { id: "n1", from: "no-reply@board.invalid", to: ME, subject: "New role", at: NOW - DAY, text },
+      { id: "p1", from: "Mum <mum@gmail.com>", to: ME, subject: "Dinner", at: NOW - DAY, text },
+    ];
+    db.gmail_suggestions = [{ user_id: "u1", email: "before@test.invalid", processed_at: daysAgo(3) }];
+    const result = await loadSuggestions();
+    expect(result).toMatchObject({ ok: true, suggestions: [{ name: "Omar Diaz", title: "Technical Recruiter", company: "Acme Staffing", phone: "(555) 010-7150", kind: "recruiter" }, { email: "mum@gmail.com", kind: "unknown" }] });
+    expect(opened).toEqual(["o1"]);
+    expect(JSON.stringify(result)).not.toContain("MARKER-7781");
+    expect(JSON.stringify(db)).not.toContain("MARKER");
+    expect(db.gmail_suggestions.map((r) => r.email).sort()).toEqual(["before@test.invalid", "mum@gmail.com", "no-reply@board.invalid", "omar@acme-staffing.invalid"]);
+    expect(db.gmail_suggestions.find((r) => r.email === "no-reply@board.invalid")).toMatchObject({ kind: "automated", exclusion_reason: "address", full_name: null, processed_at: new Date(NOW).toISOString() });
+    expect(db.gmail_suggestions.find((r) => r.email === "omar@acme-staffing.invalid")).toMatchObject({ sender_name: "Omar Diaz", title_source: "signature", company_source: "signature", exclusion_reason: null });
+  });
+
+  it("opens at most 60 emails, and the newest two of a person", async () => {
+    mailbox = [...mails(50, "Omar <omar@acme.invalid>", 1, "o"), ...Array.from({ length: 80 }, (_, i) => mails(1, `Al B <al${i}@acme.invalid>`, 2, `a${i}-`)).flat()];
+    expect((await loadSuggestions()).ok).toBe(true);
+    expect(opened).toHaveLength(60);
+    expect(new Set(opened).size).toBe(60);
+    expect(opened.filter((id) => id.startsWith("o"))).toEqual(["o0"]);
+  });
+
+  it("hides nobody who writes about jobs only because their email was not opened, and keeps what is known about them", async () => {
+    const text = "Regards,\nTechnical Recruiter\n555-010-7150";
+    mailbox = Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, from: `R <r${i}@acme.invalid>`, to: ME, subject: "Java role", at: NOW - (i + 1) * 60_000, text, bulk: true }));
+    db.gmail_suggestions = [{ user_id: "u1", email: "r79@acme.invalid", title: "Senior Recruiter", processed_at: daysAgo(3) }];
+    const result = await loadSuggestions();
+    expect(opened).toHaveLength(60);
+    expect(db.gmail_suggestions).toHaveLength(80);
+    expect(db.gmail_suggestions.filter((r) => r.exclusion_reason)).toEqual([]);
+    expect(db.gmail_suggestions.find((r) => r.email === "r79@acme.invalid")).toMatchObject({ title: "Senior Recruiter" });
+    expect(result.ok && result.suggestions.filter((s) => s.kind === "recruiter")).toHaveLength(30);
+  });
+
+  it("keeps the details of an earlier check when this one finds none", async () => {
+    db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", processed_at: daysAgo(3) }];
+    mailbox = [{ id: "s1", from: ME, to: "omar@acme.invalid", subject: "Hello", at: NOW - DAY }];
+    expect(await loadSuggestions()).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
+    expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
+  });
+
+  it("stores nothing when another mailbox is connected during the check", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    gmailFails = (url) => {
+      if (/messages\/./.test(url.pathname)) connection().google_email = "other@test.invalid";
+      return null;
+    };
+    expect(await loadSuggestions()).toEqual({ ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." });
+    expect(db.gmail_suggestions).toEqual([]);
+  });
+
+  it("says so when the result cannot be saved", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    refuses = (call) => call === "gmail_suggestions upsert";
+    expect(await loadSuggestions()).toMatchObject({ ok: false, error: "We couldn't save the result. Please try again. Reference: abcd1234" });
+  });
+
+  it("fills in the title from the sender's name, and the name of a company that is saved", async () => {
+    db.companies = [{ id: "v9", name: "Acme Staffing, LLC", website: "https://acme-staffing.invalid" }];
+    mailbox = mails(1, "Omar Recruiter <omar@acme-staffing.invalid>");
+    expect(await loadSuggestions()).toMatchObject({ ok: true, suggestions: [{ name: "Omar", title: "Recruiter", company: "Acme Staffing, LLC" }] });
   });
 
   it("knows every contact when there are more than 1,000", async () => {

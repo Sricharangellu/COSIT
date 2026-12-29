@@ -13,7 +13,7 @@ export default async function SuggestionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Suggested from Gmail"
-        description="People you've emailed with in the last 90 days who aren't in your contacts yet. Newsletters and automated senders are left out. Check the details and save the ones you want."
+        description="People you've emailed with in the last 90 days who aren't in your contacts yet. Recruiters come first, newsletters and automated senders are left out. Check the details and save the ones you want."
         back={{ href: "/app/contacts", label: "Contacts" }}
       />
       <SuggestionList />
