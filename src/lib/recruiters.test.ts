@@ -302,6 +302,12 @@ describe("what is not a detail of the sender", () => {
     expect(read("Raj Patel", text, "raj@abcstaff.com")).toMatchObject({ title: null, company: null, phone: null });
   });
 
+  it.each(["Mary Wells\nAccount Manager", "Mary Wells, Account Manager", "Mary Wells | Account Manager"])("a second signature below the sender's: %j", (other) => {
+    const rest = `${other}\nCancer Treatment Services\n555-010-7199`;
+    expect(read("Raj Patel", `Raj\n${rest}`, "raj@abcstaff.com")).toMatchObject({ title: null, company: null, phone: null });
+    expect(read("Raj Patel", `Raj Patel\nTechnical Recruiter\nABC Staff\n${rest}`, "raj@abcstaff.com")).toMatchObject({ title: "Technical Recruiter", company: "ABC Staff", phone: null });
+  });
+
   it("a long name with many short lines, quickly", () => {
     const started = performance.now();
     for (const line of ["a\n", "a b, a | a\n", "Thanks\na\n"]) contactExtractor(line.repeat(25_000), { email: "a@b.com", senderName: "a ".repeat(100).trim() });
