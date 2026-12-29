@@ -1,9 +1,9 @@
 -- APPLY: the table for contacts suggested from Gmail, in one transaction.
 begin;
 -- ===== 20261226300000_gmail_suggestions
--- What the last check of a mailbox found: who wrote, whether a person or a program, and where each detail comes from. Never the text or
+-- What the checks of a mailbox found: who wrote, whether a person or a program, and where each detail comes from. Never the text or
 -- the subject of an email. Adds one table and one trigger; changes no existing record.
--- Every check replaces the rows of the one before. Disconnecting Gmail or connecting another mailbox deletes them.
+-- One row per person. A row that no check updated for 90 days is deleted. Disconnecting Gmail or connecting another mailbox deletes them.
 -- Way back: put the previous version of the app back, then drop the trigger, its function and the table.
 
 create table public.gmail_suggestions (
@@ -29,7 +29,7 @@ create table public.gmail_suggestions (
   -- A program is never suggested.
   constraint gmail_suggestions_programs check (kind in ('recruiter', 'potential', 'unknown') or exclusion_reason is not null)
 );
-comment on table public.gmail_suggestions is 'Result of the last check for contacts in Gmail. No text and no subject of an email.';
+comment on table public.gmail_suggestions is 'Results of the checks for contacts in Gmail. No text and no subject of an email.';
 
 alter table public.gmail_suggestions enable row level security;
 create policy "own suggestions: select" on public.gmail_suggestions for select to authenticated

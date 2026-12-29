@@ -59,6 +59,8 @@ export type Suggestion = {
   lastAt: string;
   lastSubject: string;
   youReplied: boolean;
+  /** None of their emails was opened, although that is allowed: a check opens only some. */
+  unread: boolean;
 };
 
 const letters = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -123,7 +125,8 @@ const VOICE = /@txt\.voice\.google\.com$/;
  * What a sender is. Called with the headers alone, which decides whose emails are opened at all, and again with what their text said.
  * Never judges by the domain alone.
  */
-export function senderClassifier(s: Sender, found: Found | null): { kind: SenderKind; exclusion: ExclusionReason | null } {
+/** `unread`: their emails could be opened, but were not, because a check opens only some. That is no reason to leave someone out. */
+export function senderClassifier(s: Sender, found: Found | null, unread = false): { kind: SenderKind; exclusion: ExclusionReason | null } {
   const out = (kind: SenderKind, exclusion: ExclusionReason | null = null) => ({ kind, exclusion });
   if (VOICE.test(s.email)) return out("google_voice", "google_voice");
   if (KNOWN_AUTOMATED.has(s.email)) return out("automated", "known_sender");
@@ -133,7 +136,7 @@ export function senderClassifier(s: Sender, found: Found | null): { kind: Sender
     if (s.auto === s.received) return out("automated", "auto_submitted");
     if (s.transactional === s.received) return out("transactional", "transactional");
     // Staffing companies send through mailing tools too. Such a sender needs a recruiter's signature.
-    if (s.bulk === s.received && !recruits && (found || !s.aboutJobs)) return out("automated", "bulk");
+    if (s.bulk === s.received && !recruits && ((found && !unread) || !s.aboutJobs)) return out("automated", "bulk");
     if (found?.automated && !recruits) return out("automated", "content");
   }
   if (recruits) return out("recruiter");
@@ -475,7 +478,7 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
   const list = senders
     .filter((s) => !existing.has(s.email))
     .map((s): Suggestion => {
-      const base = { email: s.email, senderName: s.senderName, count: s.count, lastAt: s.lastAt, lastSubject: s.lastSubject, youReplied: s.written > 0 };
+      const base = { email: s.email, senderName: s.senderName, count: s.count, lastAt: s.lastAt, lastSubject: s.lastSubject, youReplied: s.written > 0, unread: false };
       const nothing = { name: null, title: null, titleSource: null, company: null, companySource: null };
       if (VOICE.test(s.email)) {
         // <own number>.<their number>.<code>
@@ -483,6 +486,7 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
         return { ...base, ...nothing, phone, kind: "google_voice", exclusion: "google_voice", confidence: 95 };
       }
       const read = s.readable.flatMap((id) => (texts.has(id) ? [contactExtractor(texts.get(id)!, s)] : []));
+      const unread = read.length === 0 && mayOpen(s);
       const split = splitSenderName(s);
       const titled = read.find((f) => f.titleSource === "signature") ?? read.find((f) => f.title);
       const signed = read.map((f) => f.name).filter((n) => n !== null).sort((a, b) => words(b).length - words(a).length)[0];
@@ -495,11 +499,11 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
         phone: read.find((f) => f.phone)?.phone ?? null,
         automated: read.length > 0 && read.every((f) => f.automated),
       };
-      const { kind, exclusion } = senderClassifier(s, found);
+      const { kind, exclusion } = senderClassifier(s, found, unread);
       if (exclusion) return { ...base, ...nothing, phone: null, kind, exclusion, confidence: ["bulk", "content", "transactional"].includes(exclusion) ? 80 : 95 };
       const confidence =
         { recruiter: 65, potential: 35, unknown: 10 }[kind as "recruiter" | "potential" | "unknown"] + (signed ? 10 : 0) + (found.company ? 10 : 0) + (found.phone ? 5 : 0) + (s.written ? 10 : 0);
-      return { ...base, kind, exclusion, confidence, name: found.name!.slice(0, 120).toWellFormed(), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
+      return { ...base, unread, kind, exclusion, confidence, name: found.name!.slice(0, 120).toWellFormed(), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
     });
   return suggestionRanker(contactDeduplicator(suggestionRanker(list), contacts));
 }
