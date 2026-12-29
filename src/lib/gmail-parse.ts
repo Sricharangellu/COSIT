@@ -74,13 +74,16 @@ export function messageToActivity(
 // ---------------------------------------------------------------------------
 // Addresses and names. src/lib/recruiters.ts decides who is suggested.
 // ---------------------------------------------------------------------------
+/** Without characters that nobody sees and that the database refuses. */
+export const readable = (text: string) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").toWellFormed();
+
 export type Mailbox = { name: string; email: string };
 
 /** Parses `"Doe, Jane" <jane@x.com>, bob@y.com` into name/email pairs. */
 export function parseMailboxes(header: string | undefined): Mailbox[] {
   if (!header) return [];
   // Strangers write these headers. A very long one must not hold up the list: this is room for about 200 people.
-  const text = header.slice(0, 100_000).replace(/\s+/g, " ").slice(0, 10_000);
+  const text = readable(header.slice(0, 100_000)).replace(/\s+/g, " ").slice(0, 10_000);
   const out: Mailbox[] = [];
   const re = /(?:"([^"]*)"|([^,<>"]*?))\s*<([^<>\s]+@[^<>\s]+)>|([^\s,<>"]+@[^\s,<>"]+\.[A-Za-z]{2,})/g;
   for (const m of text.matchAll(re)) {
@@ -94,11 +97,16 @@ export function parseMailboxes(header: string | undefined): Mailbox[] {
 
 const AUTOMATED_LOCAL =
   /^(no-?reply|do-?not-?reply|donotreply|notifications?|notify|mailer-daemon|postmaster|bounces?|alerts?|news(letter)?|digest|marketing|updates?|automated|system|calendar-notification|jobalerts?|jobs-noreply|invitations?)([._+-]|$)/;
-export const FREE_MAIL = new Set([
+const FREE_MAIL = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
   "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "zoho.com", "gmx.com", "yandex.com", "mail.com",
   "comcast.net", "att.net", "verizon.net", "sbcglobal.net", "bellsouth.net", "cox.net", "charter.net", "optonline.net", "earthlink.net",
+  "web.de", "t-online.de", "freenet.de", "free.fr", "orange.fr", "wanadoo.fr", "laposte.net", "libero.it", "qq.com", "163.com", "126.com", "naver.com", "hey.com", "pm.me",
 ]);
+/** The same providers in other countries, such as yahoo.co.in. */
+const FREE_MAIL_ANYWHERE = /^(yahoo|ymail|rocketmail|hotmail|outlook|live|gmx|rediffmail|zohomail|protonmail|proton|tutanota|fastmail|yandex|aol)\.[a-z.]+$/;
+/** Whether anyone can have an address there, so that it says nothing about a company. Expects siteOf(). */
+export const isFreeMail = (site: string) => FREE_MAIL.has(site) || FREE_MAIL_ANYWHERE.test(site);
 
 const AUTOMATED_ANYWHERE = /(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|bounce)/;
 const AUTOMATED_ROLE =
@@ -167,5 +175,5 @@ export function textOf(payload: Part | undefined): string {
   collect(payload, 0);
   const read = (type: string) => all.filter((p) => p.mimeType === type).map((p) => Buffer.from(p.body!.data!.slice(0, 300_000), "base64url").toString("utf8")).join("\n");
   const plain = read("text/plain").slice(0, 200_000);
-  return plain.trim() ? plain : htmlToText(read("text/html"));
+  return readable(plain.trim() ? plain : htmlToText(read("text/html")));
 }

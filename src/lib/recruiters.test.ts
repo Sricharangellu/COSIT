@@ -162,6 +162,16 @@ describe("what a signature says", () => {
     expect(contactExtractor(text, { email, senderName: "Sam Lee" })).toMatchObject({ company, companySource: "signature", title: "Talent Acquisition Specialist" });
   });
 
+  it.each([
+    ["Priya Nair <priya.nair@acme.com>", "Hi Ann,\nPlease share your resume.\n\nWarm Regards,\nPriya Nair | Sr. Technical Recruiter\nAcme Inc\nDesk: 555-010-7150 Ext: 204 | priya.nair@acme.com\n12 Main Street, Dallas, TX 75001", ["Priya Nair", "Sr. Technical Recruiter", "Acme Inc", "(555) 010-7150"]],
+    ["RAVI TEJA <raviteja@bright.com>", "Thanks and Regards,\nRavi Teja\nUS IT Recruiter\nBright Solutions LLC\nM: +1 (555) 010-7150\nJob Description:\nWork with Infosys Technologies", ["Ravi Teja", "US IT Recruiter", "Bright Solutions LLC", "(555) 010-7150"]],
+    ["Dan Cole <dcole@genesis10.com>", "Sounds good.\nDan\n\nDan Cole\nAccount Manager\nGenesis10\n(555) 010-7150\nSent from my iPhone", ["Dan Cole", "Account Manager", "Genesis10", "(555) 010-7150"]],
+    ["Dan Cole <dcole@genesis10.com>", "Sounds good.\nSent from my iPhone", [null, null, null, null]],
+  ])("reads the usual signatures: %s", (from, text, [name, title, company, phone]) => {
+    const [, senderName, email] = /^(.*) <(.*)>$/.exec(from)!;
+    expect(contactExtractor(text!, { email: email!, senderName: senderName! })).toMatchObject({ name, title, company, phone });
+  });
+
   it("reads an introduction, but not the client in it", () => {
     const text = (t: string) => contactExtractor(t, { email: "sam@ssipeople.com", senderName: "Sam" });
     expect(text("Hello, I am Sam, a Technical Recruiter with SSI People. Our client is Acme Inc.")).toMatchObject({ title: "Technical Recruiter", titleSource: "text", company: "SSI People", companySource: "text" });
@@ -182,6 +192,61 @@ describe("what a signature says", () => {
     ["555.010.7150", "(555) 010-7150"], ["+1 (555) 010-7150", "(555) 010-7150"], ["1-555-010-7150", "(555) 010-7150"], ["+91 98765 43210", "+919876543210"],
     ["2026-12-29 10", null], ["12345", null],
   ])("writes the number %s as %s", (raw, phone) => expect(formatPhone(raw)).toBe(phone));
+});
+
+describe("what is not a detail of the sender", () => {
+  const read = (sender: string, text: string, email = "x@acme-group.com") => contactExtractor(text, { email, senderName: sender });
+  const NOTHING = { name: null, title: null, company: null, phone: null };
+
+  it.each([
+    ["Sandeep Kumar", "Diabetes and heart disease"], ["Sandeep Kumar", "Java and Spring Boot"], ["Matthew Reed", "The divorce papers"], ["Matthew Reed", "The Divorce Papers"],
+    ["Raj Patel", "Raj here\nWe need medical services\nMy doctor is 555-010-7150"], ["Raj Patel", "Thanks\nCall my doctor: 555-010-7150\nFamily Medical Services"],
+    ["Raj Patel", "Raj Divorce Papers"],
+  ])("nothing private from %s: %j", (sender, text) => expect(read(sender, text)).toMatchObject(NOTHING));
+
+  it("a company that begins like the name", () => {
+    expect(read("Sai Kumar", "Regards,\nSai Kumar\nTechnical Recruiter\nSai Technologies")).toMatchObject({ name: "Sai Kumar", title: "Technical Recruiter", company: "Sai Technologies" });
+  });
+
+  it.each([
+    "This is a 12 month contract with Cognizant Technologies.\nThanks,\nRaj Patel\nTechnical Recruiter",
+    "I am Raj, a recruiter hiring for a project with Cognizant Technologies.\nThanks,\nRaj Patel\nTechnical Recruiter",
+    "Thanks,\nRaj Patel\nTechnical Recruiter\nEnd customer is Infosys Technologies",
+    "Thanks,\nRaj Patel\nTechnical Recruiter\nClient is Wells Fargo Services",
+    "Thanks,\nRaj Patel\nTechnical Recruiter\nImplementation partner: Infosys Technologies",
+    "Thanks,\nRaj Patel\nTechnical Recruiter\n555-010-7150\nJob Description:\nWork with\nInfosys Technologies",
+    "Thanks,\nRaj Patel\nTechnical Recruiter\n555-010-7150\nRole: Developer\nInfosys Technologies",
+  ])("the client: %j", (text) => expect(read("Raj Patel", text)).toMatchObject({ name: "Raj Patel", title: "Technical Recruiter", company: null }));
+
+  it.each([
+    "Not for me.\n\nFrom: Rita Verma\nSent: Monday, December 28, 2026 9:00 AM\nTo: Bob Stone\nSubject: Role\n\nThanks\nBob Stone\nTechnical Recruiter\n555-010-7150",
+    "From: Rita Verma <rita@clifyx.com>\nThanks\nBob Stone\nTechnical Recruiter\n555-010-7150",
+    "Not for me.\nOn Mon, Dec 28, 2026 at 9:00 AM Rita Verma\n<rita@clifyx.com> wrote:\nThanks\nBob Stone\nTechnical Recruiter\n555-010-7150",
+    "Not for me.\nSent from my iPhone\n> Thanks\n> Bob Stone\n> Technical Recruiter",
+  ])("a quoted email: %j", (text) => expect(read("Bob Stone", text)).toMatchObject(NOTHING));
+
+  it("an address next to the company", () => {
+    expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People 12 Main Street Dallas", "sam@ssipeople.com").company).toBe("SSI People");
+    expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People, 12 Main Street, Dallas", "sam@ssipeople.com").company).toBe("SSI People");
+  });
+
+  it("control characters, which the database refuses", () => {
+    const s = one({ from: "Sam\u0000 Lee <sam@acme.com>", subject: "Role", text: "Regards\nSam Lee\nRecruiter\nAcme Inc" });
+    expect(s).toMatchObject({ senderName: "Sam Lee", name: "Sam Lee", company: "Acme Inc" });
+  });
+});
+
+describe("whose emails are opened", () => {
+  const readable = (mails: Mail[]) => collectSenders(mails.map(message), ME).filter(mayOpen).flatMap((s) => s.readable);
+
+  it("from private addresses only those whose own subject is about a job", () => {
+    expect(readable([{ from: "Mia <mia@gmail.com>", subject: "interview tomorrow?" }, { from: "Mia <mia@gmail.com>", subject: "My test results from the doctor" }])).toEqual(["m0"]);
+    for (const domain of ["rediffmail.com", "yahoo.co.in", "yahoo.co.uk", "hotmail.co.uk", "outlook.fr", "live.in", "gmx.de", "web.de"]) expect(readable([{ from: `Mia <mia@${domain}>`, subject: "Family news" }])).toEqual([]);
+  });
+});
+
+it.each(["Your interview appointment is confirmed", "Interview for the Java project role confirmed"])("keeps a recruiter who writes only %j", (subject) => {
+  expect(one({ from: "Rita Verma <rita@clifyx.com>", subject })).toMatchObject({ kind: "potential", exclusion: null });
 });
 
 describe("companies", () => {
@@ -225,7 +290,7 @@ it("never passes on the text of an email", () => {
 });
 
 it("stays fast with hostile senders, subjects and texts", () => {
-  const long = [" ", "a ", "Senior ", "Aa.", "- ", "Aa Bb, ", "1 ", "555-010-", "your the ", "I am ", "I am a the ", "\n", "Thanks\n", "| ", "_1"];
+  const long = [" ", "a ", "Senior ", "Aa.", "- ", "Aa Bb, ", "1 ", "555-010-", "your the ", "I am ", "I am a the ", "\n", "Thanks\n", "| ", "_1", "thanksaaaa", `thanks ${"a".repeat(280)}\n`, `Thanks${"b".repeat(280)}!\n`, "From: a\n"];
   const started = performance.now();
   for (const piece of long) {
     const bad = piece.repeat(50_000);

@@ -1,6 +1,6 @@
 // Finds the recruiters in a mailbox with fixed rules: no network, no AI, no I/O. The text of an email is only looked at here. It is never
 // part of a result, so it cannot be stored or logged.
-import { FREE_MAIL, headerValue, isAutomatedAddress, nameFromEmail, parseMailboxes, siteOf, type GmailHeader } from "@/lib/gmail-parse";
+import { headerValue, isAutomatedAddress, isFreeMail, nameFromEmail, parseMailboxes, siteOf, type GmailHeader } from "@/lib/gmail-parse";
 
 export type MailMessage = { id: string; internalDate?: string; payload?: { headers?: GmailHeader[] } };
 export type SavedCompany = { name: string; website: string | null };
@@ -28,7 +28,7 @@ export type Sender = {
   aboutJobs: boolean;
   lastAt: string;
   lastSubject: string;
-  /** Emails a person may have written, the newest first. */
+  /** Emails that may be opened, the newest first: from company addresses, and from private ones only if their own subject is about a job. */
   readable: string[];
 };
 
@@ -99,7 +99,8 @@ export function collectSenders(messages: MailMessage[], ownEmail: string): Sende
       }
       if (!s.senderName && !name.includes("@")) s.senderName = name;
       s.count += 1;
-      s.aboutJobs ||= JOB_SUBJECT.test(subject);
+      const aboutJob = JOB_SUBJECT.test(subject);
+      s.aboutJobs ||= aboutJob;
       if (outgoing) {
         s.written += 1;
         continue;
@@ -107,8 +108,8 @@ export function collectSenders(messages: MailMessage[], ownEmail: string): Sende
       s.received += 1;
       if (auto) s.auto += 1;
       if (bulk) s.bulk += 1;
-      if (TRANSACTIONAL_SUBJECT.test(subject)) s.transactional += 1;
-      if (!auto) s.readable.push(m.id);
+      if (!aboutJob && TRANSACTIONAL_SUBJECT.test(subject)) s.transactional += 1;
+      if (!auto && (aboutJob || !isFreeMail(siteOfEmail(email)))) s.readable.push(m.id);
     }
   }
   return [...senders.values()];
@@ -139,9 +140,9 @@ export function senderClassifier(s: Sender, found: Found | null): { kind: Sender
   return out(s.aboutJobs || found?.titleSource === "sender_name" ? "potential" : "unknown");
 }
 
-/** Private people's emails stay closed: only company addresses and emails about jobs are opened. */
+/** Whether to open this sender's emails at all. Which ones: Sender.readable. */
 export function mayOpen(s: Sender): boolean {
-  return s.readable.length > 0 && !senderClassifier(s, null).exclusion && (s.aboutJobs || !FREE_MAIL.has(siteOfEmail(s.email)));
+  return s.readable.length > 0 && !senderClassifier(s, null).exclusion;
 }
 
 // ---------------------------------------------------------------------------
@@ -194,6 +195,10 @@ function splitSenderName(raw: string): { name: string; title: string | null } {
 // ---------------------------------------------------------------------------
 const QUOTE = /^(>|-{2,}\s*(original|forwarded) message|_{10,}$|from:\s.*@)/i;
 const CLOSING = /^((many |kind |best |warm |with )*(thanks|thank you|regards|wishes)|best|cheers|sincerely|respectfully)\b[^a-z]*([a-z]+ ?){0,3}[,.!-]*$/i;
+const isClosing = (line: string) => line.length <= 40 && CLOSING.test(line);
+/** Below this the job is described, not the sender. */
+const JOB_BLOCK = /^((job|role|location|duration|position|rate|visa|skills|experience|requirements?|responsibilities|qualifications)\b[^:]{0,20}:|job (description|title|summary)\b|(requirements|responsibilities|qualifications)$)/i;
+const CLIENT = /\b(clients?|customers?|implementation partner|prime vendor|end[- ]user)\b/i;
 const PROGRAM = /\b(this is an automated|automatically generated|(do not|don't) reply to this|unmonitored (mailbox|inbox|address))\b/i;
 const WEB = /\S*(@|www\.|https?:)\S*/gi;
 const PHONE = /\+?\(?\d[\d\s().-]{8,18}\d/;
@@ -202,12 +207,41 @@ const COMPANY_WORD = /\s(inc|incorporated|llc|l\.l\.c|ltd|corp|corporation|techn
 /** Only what this person wrote, without the emails quoted below it. */
 function ownLines(text: string): string[] {
   const lines = text.slice(0, 50_000).split(/\r?\n/).map((l) => l.slice(0, 300).replace(/[*\s]+/g, " ").trim());
-  const end = lines.findIndex((l, i) => i > 0 && (QUOTE.test(l) || (/^on\b.*\d/i.test(l) && /\bwrote:$/i.test(`${l} ${lines[i + 1] ?? ""}`.trim()))));
-  return (end < 0 ? lines : lines.slice(0, end)).filter(Boolean);
+  const quoted = lines.findIndex((l, i) => {
+    const next = lines.slice(i + 1, i + 4);
+    return QUOTE.test(l) || (/^from:/i.test(l) && next.some((n) => /^(sent|date|to|subject):/i.test(n))) || (/^on\b.*\d/i.test(l) && /\bwrote:$/i.test(`${l} ${next[0] ?? ""}`.trim()));
+  });
+  return (quoted < 0 ? lines : lines.slice(0, quoted)).filter(Boolean);
 }
 
 const segments = (line: string) => line.split(/\s*[|•·,;]\s*|\s+[-–—]\s+/).map((v) => v.trim()).filter(Boolean);
-const looksLikeName = (v: string) => /^[\p{L}][\p{L}.'’-]*( [\p{L}][\p{L}.'’-]*){0,3}$/u.test(v) && v.length <= 60 && !isTitle(v) && !CLOSING.test(v) && !/^(hi|hello|hey|dear|this|i|my|it|please|call|contact|from|to|thanks|thank)\b/i.test(v);
+const isCapital = (w: string) => /^[\p{Lu}\p{N}]/u.test(w);
+/** "SSI People", "Tata Consultancy Services": capitals, and few words. */
+const looksLikeCompany = (v: string) => v.length <= 80 && words(v).length <= 6 && words(v).every((w) => isCapital(w) || /^(of|and|&|the|for)$/.test(w)) && isCapital(v) && !isTitle(v) && !CLIENT.test(v);
+
+/**
+ * Whether these words are the sender's name. Every word must be part of the name or address they write from. `signed`: the place shows that it
+ * is a signature, so one more name may stand there: "Sammie Jones" of sammie@.
+ */
+function isSenderName(v: string, s: Pick<Sender, "email" | "senderName">, signed: boolean): boolean {
+  const all = words(v);
+  if (!all.length || all.length > 4 || v.length > 60 || !all.every((w) => /^\p{L}[\p{L}.'’-]*$/u.test(w))) return false;
+  const local = s.email.split("@")[0]!;
+  const parts = new Set([...splitSenderName(s.senderName).name.split(/[\s,()]+/), ...local.split(/[^\p{L}]+/u)].map(letters).filter((w) => w.length > 1));
+  const own = all.filter((w) => parts.has(letters(w)));
+  if (own.length === all.length) return true;
+  if (letters(v) === letters(local)) return true; // Rita Verma of ritaverma@
+  const others = all.filter((w) => !own.includes(w));
+  if (others.every((w) => letters(w).length === 1)) return own.length > 0; // Rita M. Verma
+  return signed && own.length > 0 && others.length === 1 && all.every(isCapital) && !JOB_SUBJECT.test(v) && !COMPANY_WORD.test(v);
+}
+
+/** The number in "Direct: 555-010-7150 x12", but not in "Call my doctor: 555-010-7150". */
+function phoneIn(part: string): string | null {
+  const phone = PHONE.exec(part);
+  const rest = phone ? letters(part.replace(phone[0], "").replace(/\b(ext|x)[.:]?\s*\d+/i, "")) : "";
+  return phone && /^(direct|desk|office|work|phone|ph|tel|telephone|cell|cellphone|mobile|mob|contact|whatsapp|m|p|o|c|d|t)?(number|no|line)?$/.test(rest) ? formatPhone(phone[0]) : null;
+}
 
 export function formatPhone(raw: string): string | null {
   if (/^\s*(19|20)\d\d-\d\d-\d\d/.test(raw)) return null; // a date
@@ -217,68 +251,85 @@ export function formatPhone(raw: string): string | null {
   return raw.trim().startsWith("+") && digits.length >= 11 && digits.length <= 15 ? `+${digits}` : null;
 }
 
+/** "Genesis10 Consulting Services, Inc." -> "Genesis10" */
+function withoutCompanyWords(company: string): string {
+  let name = company;
+  for (let i = 0; i < 4; i++) name = name.replace(COMPANY_WORD, "").replace(/,$/, "");
+  return name;
+}
+
 /** Whether a company's name belongs to the address: "SSI People" and ssipeople.com, "Tata Consultancy Services" and tcs.com. */
 function fitsSite(company: string, email: string): boolean {
   const site = siteOfEmail(email);
-  if (FREE_MAIL.has(site)) return false;
+  if (isFreeMail(site)) return false;
   const label = letters(site.split(".")[0] ?? "");
   const name = letters(company);
   const initials = letters(words(company).map((w) => w[0]).join(""));
   if (label.length < 2 || name.length < 2) return false;
-  return name === label || letters(company.replace(COMPANY_WORD, "")) === label || (label.length >= 4 && name.startsWith(label)) || (name.length >= 4 && label.startsWith(name)) || (label.length >= 3 && initials === label);
+  return name === label || letters(withoutCompanyWords(company)) === label || (name.length >= 5 && label.startsWith(name)) || (label.length >= 3 && initials === label);
 }
 
-/** Reads name, title, company and phone from one email. A client that the email names is not the sender's company. */
+/**
+ * Reads name, title, company and phone from one email. Only what clearly belongs to the sender counts, because the result is stored: a
+ * client that the email names is not their company, and an ordinary sentence is nothing at all.
+ */
 export function contactExtractor(text: string, s: Pick<Sender, "email" | "senderName">): Found {
   const lines = ownLines(text);
   const found: Found = { name: null, title: null, titleSource: null, company: null, companySource: null, phone: null, automated: lines.some((l) => PROGRAM.test(l)) };
-  const known = letters(`${s.senderName}${s.email.split("@")[0]}`);
-  const isSender = (v: string) => looksLikeName(v) && words(v).some((w) => letters(w).length >= 3 && known.includes(letters(w)));
 
-  let start = lines.findLastIndex((l) => segments(l).some(isSender));
-  if (start >= 0) found.name = nameNormalizer(segments(lines[start]!).find(isSender)!);
-  else {
-    const closing = lines.findLastIndex((l) => CLOSING.test(l));
-    start = closing < 0 ? lines.length : closing + 1;
-  }
-  const signature = lines.slice(start, start + 12);
-  for (const line of signature) {
-    if (/\bclients?\b\s*[:-]/i.test(line)) continue;
+  // The signature begins with the name, or below "Thanks," with a title.
+  const nameIn = (i: number) =>
+    segments(lines[i]!).find((v) => isSenderName(v, s, (i > 0 && isClosing(lines[i - 1]!)) || segments(`${lines[i]} | ${lines[i + 1] ?? ""}`).some(isTitle)));
+  let start = lines.findLastIndex((l, i) => l.length <= 150 && nameIn(i));
+  if (start < 0) {
+    const closing = lines.findLastIndex(isClosing);
+    start = closing >= 0 && lines.slice(closing + 1, closing + 4).some((l) => segments(l).some(isTitle)) ? closing + 1 : lines.length;
+  } else found.name = nameNormalizer(nameIn(start)!);
+  const below = lines.slice(start, start + 10);
+  const stop = below.findIndex((l) => JOB_BLOCK.test(l));
+  const signature = stop < 0 ? below : below.slice(0, stop);
+
+  let nearest = found.name ? 0 : -1; // the last line with the name or the title
+  signature.forEach((line, i) => {
     for (const part of segments(line)) {
-      if (!found.title && part.length <= 120 && isTitle(part)) [found.title, found.titleSource] = [part, "signature"];
-      const phone = PHONE.exec(part);
-      if (!found.phone && phone && !/\bfax\b|^f\s*[:.]/i.test(part)) found.phone = formatPhone(phone[0]);
+      if (!found.title && i <= 3 && isTitle(part)) {
+        [found.title, found.titleSource] = [part, "signature"];
+        nearest = i;
+      }
+      found.phone ??= phoneIn(part);
     }
-    const names = [line, ...segments(line)].map((v) => v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim());
-    const company = names.find((v) => v.length <= 80 && !isTitle(v) && !PHONE.test(v) && letters(v) !== letters(found.name ?? "") && /^[\p{Lu}\p{N}]/u.test(v) && fitsSite(v, s.email));
-    const other = names.slice(1).find((v) => v.length <= 80 && !isTitle(v) && COMPANY_WORD.test(v) && /^[\p{Lu}\p{N}]/u.test(v) && words(v).length <= 6);
-    if (company && found.companySource !== "signature") [found.company, found.companySource] = [company, "signature"];
-    else if (other && !found.company) [found.company, found.companySource] = [other, "text"];
-  }
-  // A company in the signature that does not fit the address counts as well, once no other line fits better.
-  if (found.company) found.companySource = "signature";
+  });
+  const companies = signature.flatMap((line, i) =>
+    CLIENT.test(line) ? [] : [line, ...segments(line)].map((v) => ({ i, name: v.replace(WEB, "").replace(/^(company|employer)\s*:\s*/i, "").trim() })).filter((c) => looksLikeCompany(c.name) && !isSenderName(c.name, s, false)),
+  );
+  // A name that fits the address counts anywhere in the signature, another one only right below a recognized title.
+  const company = companies.find((c) => fitsSite(c.name, s.email)) ?? companies.find((c) => found.title && COMPANY_WORD.test(c.name) && c.i >= nearest && c.i <= nearest + 1);
+  if (company) [found.company, found.companySource] = [company.name, "signature"];
 
   for (const line of lines) {
     if (found.company && found.title) break;
-    const intro = /\b(?:I am|I'm|I’m|this is|my name is|myself)\s+(.{2,160})/i.exec(line)?.[1]?.split(/[.!?]\s+(?=\p{Lu})/u)[0];
-    if (!intro) continue;
-    const role = /\b(?:an?|the)\s+([\w ./&-]{4,60}?)\s+(?:with|at|from|for|of)\b/i.exec(` ${intro}`)?.[1];
-    if (!found.title && role && isTitle(role)) [found.title, found.titleSource] = [role, "text"];
-    const employer = /\b(?:with|at|from|of|representing)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'-]*(?: [\p{Lu}\p{N}&][\p{L}\p{N}&.'-]*){0,4})/u.exec(intro)?.[1]?.replace(/[.']+$/, "");
-    if (!found.company && employer && (fitsSite(employer, s.email) || COMPANY_WORD.test(employer))) [found.company, found.companySource] = [employer, "text"];
+    const intro = /\b(my name is|I am|I'm|I’m|myself|this is)\s+(.{2,160})/i.exec(line);
+    const said = intro?.[2]!.split(/[.!?]\s+(?=\p{Lu})/u)[0] ?? "";
+    const role = /^(?:[\p{L}.'’ -]{2,40},\s*)?(?:an?|the)\s+([\w ./&-]{4,60}?)\s+(?:with|at|from|for|of)\b/iu.exec(said)?.[1];
+    const isRole = Boolean(role && isTitle(role)) && !/this is/i.test(intro![1]!);
+    if (!isRole && !isSenderName(words(said)[0]?.replace(/,$/, "") ?? "", s, false)) continue;
+    if (!found.title && isRole) [found.title, found.titleSource] = [role!, "text"];
+    const employer = /^(.*?)\b(?:with|at|from|of|representing)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'-]*(?: [\p{Lu}\p{N}&][\p{L}\p{N}&.'-]*){0,4})/u.exec(said);
+    const name = employer?.[2]!.replace(/[.']+$/, "") ?? "";
+    const aboutJob = /\b(contract|project|role|position|job|opening|requirement|hiring|looking)\b/i.test(employer?.[1] ?? "") || CLIENT.test(employer?.[1] ?? "");
+    if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && !aboutJob))) [found.company, found.companySource] = [name, "text"];
   }
+  // The company's name anywhere in the text, exactly as in the address.
   if (!found.company) {
     const label = letters(siteOfEmail(s.email).split(".")[0] ?? "");
-    const all = FREE_MAIL.has(siteOfEmail(s.email)) || label.length < 4 ? [] : words(lines.join(" ").slice(0, 20_000).replace(WEB, " "));
+    const all = isFreeMail(siteOfEmail(s.email)) || label.length < 4 ? [] : words(lines.join(" ").slice(0, 20_000).replace(WEB, " "));
     for (let i = 0; i < all.length && !found.company; i++) {
-      if (!/^[\p{Lu}\p{N}]/u.test(all[i]!)) continue;
       for (let n = 1; n <= 4 && i + n <= all.length; n++) {
         const name = all.slice(i, i + n).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-        if (letters(name) === label) [found.company, found.companySource] = [name, "text"];
+        if (isCapital(name) && letters(name) === label) [found.company, found.companySource] = [name, "text"];
       }
     }
   }
-  if (found.company) found.company = found.company.slice(0, 160);
   return found;
 }
 
@@ -291,7 +342,7 @@ const KNOWN_DOMAINS = new Map([["clifyx.com", "Clifyx"], ["genesis10.com", "Gene
 export function siteOfWebsite(website: string | null): string | null {
   if (!website || !URL.canParse(website)) return null;
   const site = siteOf(new URL(website).hostname);
-  return FREE_MAIL.has(site) || SHARED_SITE.has(site) ? null : site;
+  return isFreeMail(site) || SHARED_SITE.has(site) ? null : site;
 }
 
 /** Signature, then text, then checked websites, then saved companies. Otherwise nothing: the address alone does not prove a name. */
@@ -312,7 +363,7 @@ const samePerson = (a: { name: string | null; email: string | null; company?: st
   if (!a.name || !b.name || letters(a.name) !== letters(b.name) || words(a.name).length < 2) return false;
   const [x, y] = [siteOfEmail(a.email ?? ""), siteOfEmail(b.email ?? "")];
   const phones = [a.phone, b.phone].map((p) => p?.replace(/\D/g, "").slice(-10));
-  return (Boolean(x) && x === y && !FREE_MAIL.has(x)) || (Boolean(phones[0]) && phones[0] === phones[1]) || Boolean(a.company && b.company && letters(a.company) === letters(b.company));
+  return (Boolean(x) && x === y && !isFreeMail(x)) || (Boolean(phones[0]) && phones[0] === phones[1]) || Boolean(a.company && b.company && letters(a.company) === letters(b.company));
 };
 
 /** Marks people who are contacts already, and the less used addresses of one person. Expects the best first. */
