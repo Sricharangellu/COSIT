@@ -268,7 +268,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityLog activities={must(actsRes) as Activity[]} links={{ job_id: id }} />
+        <ActivityLog activities={must(actsRes) as Activity[]} links={{ job_id: id }} contacts={contacts} likely={submissions.map((s) => s.recruiter_id)} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
           <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />

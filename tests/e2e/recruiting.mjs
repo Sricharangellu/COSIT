@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
-await runInBrowser("Recruiting test", async ({ api, base, create, invite, person, shot, signUp, step }) => {
+await runInBrowser("Recruiting test", async ({ api, base, supabaseUrl, create, invite, person, shot, signUp, step }) => {
   const button = (page, name) => page.getByRole("button", { name, exact: true });
   const heading = (page, name) => page.getByRole("heading", { name, exact: true }).waitFor();
   const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
@@ -201,9 +201,9 @@ await runInBrowser("Recruiting test", async ({ api, base, create, invite, person
   await omar.waitForURL(/\/w\//);
   await omar.goto(`${omar.url()}/candidates`);
   await heading(omar, "Page not found");
-  const { access_token } = await (await fetch("http://localhost:54999/auth/v1/token", { method: "POST", body: JSON.stringify({ email: "omar@test.invalid", password: "correct horse 1" }) })).json();
+  const { access_token } = await (await fetch(`${supabaseUrl}/auth/v1/token`, { method: "POST", body: JSON.stringify({ email: "omar@test.invalid", password: "correct horse 1" }) })).json();
   const call = (path, init = {}) =>
-    fetch(`http://localhost:54999/rest/v1/${path}`, { ...init, headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json", prefer: "return=representation" } });
+    fetch(`${supabaseUrl}/rest/v1/${path}`, { ...init, headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json", prefer: "return=representation" } });
   for (const t of ["candidates", "candidate_checks", "jobs", "submissions", "interviews", "offers", "placements"]) assert.deepEqual(await (await call(t)).json(), [], `${t} of another company`);
   assert.equal((await call("rpc/approve_candidate", { method: "POST", body: JSON.stringify({ p_candidate: cara.split("/").at(-1), p_approve: false }) })).status, 400);
   step("another company sees nothing, even through the data API");

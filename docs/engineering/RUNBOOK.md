@@ -56,6 +56,30 @@ The older version runs with the settings it was built with. So after replacing a
 
 The database stays as it is, so first check on the release page in `docs/releases/` that this version works with the current database. A database change is not undone but repaired with a new one.
 
+Then:
+
+1. Open the site, log in and open a record. Is the problem gone?
+2. If the older version has no `/api/health`, the hourly check now fails although the site works. Pause it: GitHub → Actions → Monitor → **⋯** →
+   **Disable workflow**. Switch it on again with the repaired version.
+3. Repair it on a `hotfix/` branch from `main` ([BRANCHING.md](../BRANCHING.md)). After the merge, **promote the new version by hand**, as described above.
+   Until then the site stays on the old one.
+
+GitHub's **Revert** button on the merged pull request is the slower way: it opens a pull request that must be merged and built. Use it to
+take a change out of `main` for good, not to stop a problem quickly.
+
+## The live site stays old after a merge
+
+`scripts/vercel-ignore.sh` lets Vercel build the live site only after a merge commit from `test`, `hotfix/...` or a branch of the Revert button. A squash or
+rebase merge is skipped: Vercel shows the deployment as **Canceled**, and nothing else tells you.
+
+1. In Vercel, open **Deployments** and find the one for the newest commit on `main`. If it says **Error**, the build failed: read its log instead.
+2. Check on GitHub that this commit is what should be live, and that its checks are green. A database change it needs must be on live already.
+3. On that deployment choose **⋯** → **Redeploy**, untick **Use project's Ignore Build Step**, and confirm.
+4. Open the site and check that the change is there. If you went back a version before, promote the new one as well.
+
+If every merge is skipped, look at Vercel → Settings → Environment Variables: "Automatically expose System Environment Variables" must be on. The script also names
+the GitHub account, so renaming the account needs a change there.
+
 ## Replace a key
 
 | Key | Where | Effect |
@@ -70,7 +94,9 @@ Put keys directly into the dashboards, never into a chat, a ticket or the reposi
 ## Release a change to monitoring
 
 The database first, then the app: without `health()` in the database, the check reports trouble. For the first release, run
-`supabase/release/monitoring_trial.sql`, then `monitoring_apply.sql`, compare with `supabase/tests/structure.sql`, and mark `20261226100000` as applied
-([EDD.md](../architecture/EDD.md#deployment), step 4). On a database that has the job search migrations already, this one comes late: run the same script there.
+`supabase/release/monitoring_trial.sql`, then `monitoring_apply.sql`, and
+[mark `20261226100000` as applied](../architecture/EDD.md#mark-a-migration-as-applied). `main` does not have this file yet, so use the commit on `test`. On a database that has the job search migrations already, this one comes late: run the same script there.
+
+`20261226200000_gmail_contact_reads.sql` must also be on the database before the app: without it, Gmail sync and the Profile page fail.
 
 A new page, or a new place for `logError()`, needs a migration that replaces `record_error()` with longer lists. A unit test fails until then.

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
-await runInBrowser("CRM test", async ({ api, base, create, invite, person, shot, signUp, step }) => {
+await runInBrowser("CRM test", async ({ api, base, supabaseUrl, create, invite, person, shot, signUp, step }) => {
   const button = (page, name) => page.getByRole("button", { name, exact: true });
   const addContact = async (page, ws, fields) => {
     await page.goto(`${ws}/contacts`);
@@ -17,7 +17,7 @@ await runInBrowser("CRM test", async ({ api, base, create, invite, person, shot,
     return page.getByRole("main").getByRole("listitem").getByRole("link").allTextContents();
   };
 
-  const ann = await person();
+  const ann = await person({ timezoneId: "America/Chicago" }); // the app itself runs in UTC
   await ann.goto(`${base}/signup`);
   await signUp(ann, "Ann");
   await ann.waitForURL(/\/app$/);
@@ -70,6 +70,7 @@ await runInBrowser("CRM test", async ({ api, base, create, invite, person, shot,
   await ann.getByLabel("Due", { exact: true }).fill("2020-01-02T09:30");
   await button(ann, "Add task").click();
   await ann.getByText("Due Jan 2, 2020, 9:30 AM").waitFor();
+  assert.equal((await api.pool.query("select due_at from public.tasks where title = 'Send Rick the contract'")).rows[0].due_at.toISOString(), "2020-01-02T15:30:00.000Z");
   await shot(ann, "crm-3-contact");
   await ann.goto(acme);
   await ann.getByRole("link", { name: "Rick Rivera" }).first().waitFor();
@@ -150,12 +151,12 @@ await runInBrowser("CRM test", async ({ api, base, create, invite, person, shot,
   step("finance can only read; another company sees nothing, even with the exact address");
 
   // The same requests a browser script could send with Omar's own sign-in, straight to the data API.
-  const { access_token } = await (await fetch("http://localhost:54999/auth/v1/token", { method: "POST", body: JSON.stringify({ email: "omar@test.invalid", password: "correct horse 1" }) })).json();
+  const { access_token } = await (await fetch(`${supabaseUrl}/auth/v1/token`, { method: "POST", body: JSON.stringify({ email: "omar@test.invalid", password: "correct horse 1" }) })).json();
   const call = (path, init = {}) =>
-    fetch(`http://localhost:54999/rest/v1/${path}`, { ...init, headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json", "x-workspace": acme.split("/w/")[1], prefer: "return=representation" } });
+    fetch(`${supabaseUrl}/rest/v1/${path}`, { ...init, headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json", "x-workspace": acme.split("/w/")[1], prefer: "return=representation" } });
   for (const t of ["contacts", "companies", "tasks", "activities"]) assert.deepEqual(await (await call(t)).json(), [], `${t} of another company`);
   assert.deepEqual(await (await call("contacts?full_name=not.is.null", { method: "PATCH", body: '{"full_name":"x"}' })).json(), []);
-  assert.equal((await fetch("http://localhost:54999/rest/v1/contacts")).status, 401);
+  assert.equal((await fetch(`${supabaseUrl}/rest/v1/contacts`)).status, 401);
   step("calling the data API directly gives nothing either");
 
   await ann.goto(rick);

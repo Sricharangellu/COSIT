@@ -17,7 +17,7 @@ export const buttonClass = {
 };
 
 const inputBase =
-  "block w-full min-w-0 rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-600 focus:ring-inset";
+  "block w-full min-w-0 rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 ring-inset placeholder:text-slate-500 focus:ring-2 focus:ring-indigo-600 focus:ring-inset";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputBase, props.className)} />;
