@@ -196,6 +196,23 @@ await runInBrowser(
       }
     });
 
+    await part("removing a submission, or its job, keeps entries that also belong to a contact", async () => {
+      const contact = await insert("contacts", { full_name: "Kept Person" });
+      for (const what of ["submission", "job"]) {
+        const job = await insert("jobs", { title: `Job of the ${what}` });
+        const submission = await insert("submissions", { job_id: job, status: "prospect" });
+        const shared = await insert("activities", { kind: "call", summary: `Shared with the ${what}`, submission_id: submission, contact_id: contact });
+        const alone = await insert("activities", { kind: "note", summary: `Only the ${what}`, submission_id: submission });
+        await open(`/app/jobs/${job}`);
+        if (what === "submission") await ann.getByText("Edit submission").click();
+        const name = what === "submission" ? "Remove submission" : "Delete job";
+        await ann.getByRole("button", { name, exact: true }).click();
+        await ann.locator("form").filter({ hasText: /^(Remove|Delete) this/ }).getByRole("button", { name, exact: true }).click();
+        await (what === "submission" ? shows("Submissions (0)") : ann.waitForURL(`${base}/app/jobs`));
+        assert.deepEqual(await sql("select id, contact_id, submission_id from public.activities where id = any($1)", [[shared, alone]]), [{ id: shared, contact_id: contact, submission_id: null }]);
+      }
+    });
+
     await part("a vendor or end client stays linked after its type changed", async () => {
       const turned = await insert("companies", { name: "Turned Client", kind: "client" }); // was a vendor
       const client = await insert("companies", { name: "Turned Vendor", kind: "vendor" }); // was an end client

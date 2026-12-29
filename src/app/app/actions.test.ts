@@ -10,7 +10,7 @@ vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 vi.mock("./_components/search-data", () => ({ loadMe: vi.fn() }));
 const { requireUser } = await import("@/lib/auth");
 const { jobSearchEnabled } = await import("@/lib/env");
-const { deleteCompany, deleteContact, deleteJob, setSubmissionStatus, updateSubmission } = await import("./actions");
+const { deleteCompany, deleteContact, deleteJob, deleteSubmission, setSubmissionStatus, updateSubmission } = await import("./actions");
 
 type Row = Record<string, unknown>;
 type Answer = { data: unknown; error: { code: string; message: string } | null };
@@ -177,6 +177,36 @@ describe.each([
     expect((await remove({}, form({ id }))).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
     expect(tables[table]).toHaveLength(1);
     expect(linked()).toHaveLength(keeps.length + 1);
+  });
+});
+
+describe("entries logged on a submission", () => {
+  const entry = (id: string, links: Row) => ({ company_id: null, contact_id: null, job_id: null, submission_id: ID, id, ...links });
+  const linked = () => tables.activities!.filter((a) => a.submission_id === ID).map((a) => a.id);
+  const remove = () => deleteSubmission({}, form({ id: ID }));
+  beforeEach(() => {
+    tables.activities = [entry("alone", {}), entry("contact", { contact_id: "c1" }), entry("job", { job_id: JOB })];
+    tables.jobs = [{ id: JOB }];
+  });
+
+  it("stay when they also belong elsewhere and the submission is deleted", async () => {
+    expect(await remove()).toEqual({ ok: true });
+    expect(tables.submissions).toHaveLength(0);
+    expect(linked()).toEqual(["alone"]);
+  });
+  it("keep their link when the submission was sent, and it stays", async () => {
+    submission().submitted_at = SENT_AT;
+    expect((await remove()).error).toMatch(/^A submission that was sent cannot be deleted/);
+    expect(linked()).toHaveLength(3);
+  });
+  it("stop the delete when they cannot be detached", async () => {
+    refuse = (table) => (table === "activities" ? "57014" : null);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\./);
+    expect(tables.submissions).toHaveLength(1);
+  });
+  it("stay with their contact when the job is deleted with its submissions", async () => {
+    await expect(deleteJob({}, form({ id: JOB }))).rejects.toThrow("redirect /app/jobs");
+    expect(tables.activities!.find((a) => a.id === "contact")).toMatchObject({ submission_id: null, job_id: null, contact_id: "c1" });
   });
 });
 

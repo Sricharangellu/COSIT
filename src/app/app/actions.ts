@@ -79,15 +79,13 @@ function submittedAt(status: string, existing: string | null | undefined) {
 }
 
 /**
- * The database deletes every activity that is linked to a deleted company, contact or job. Call this before the delete: it
+ * The database deletes every activity that is linked to a deleted company, contact, job or submission. Call this before the delete: it
  * detaches the activities that also belong to something else, so that history stays. If the delete then fails, they have
  * lost only the link. Tasks need nothing: the database only unlinks them.
  */
-function keepSharedActivities(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], column: "company_id" | "contact_id" | "job_id", id: string) {
-  // A job's submissions are deleted with it, so they cannot keep an activity, and a link to one would delete it too.
-  const gone = column === "job_id" ? { job_id: null, submission_id: null } : { [column]: null };
-  const others = ["company_id", "contact_id", "job_id", "submission_id"].filter((c) => !(c in gone));
-  return supabase.from("activities").update(gone).eq(column, id).or(others.map((c) => `${c}.not.is.null`).join(","));
+function keepSharedActivities(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], column: "company_id" | "contact_id" | "job_id" | "submission_id", ids: string[]) {
+  const others = ["company_id", "contact_id", "job_id", "submission_id"].filter((c) => c !== column);
+  return supabase.from("activities").update({ [column]: null }).in(column, ids).or(others.map((c) => `${c}.not.is.null`).join(","));
 }
 
 type SubmissionInput = z.output<typeof submissionSchema>;
@@ -153,7 +151,7 @@ export async function deleteCompany(_: FormState, formData: FormData): Promise<F
     if (direct.error) return finish(direct, "Nothing was deleted.");
     if (direct.data.length) return clash;
   }
-  const detached = await keepSharedActivities(supabase, "company_id", id);
+  const detached = await keepSharedActivities(supabase, "company_id", [id]);
   if (detached.error) return finish(detached, "Nothing was deleted.");
   const deleted = await supabase.from("companies").delete().eq("id", id).select("id");
   if (deleted.error?.code === "23505") return clash;
@@ -203,7 +201,7 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
 export async function deleteContact(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  const detached = await keepSharedActivities(supabase, "contact_id", id);
+  const detached = await keepSharedActivities(supabase, "contact_id", [id]);
   if (detached.error) return finish(detached, "Nothing was deleted.");
   const result = finish(await supabase.from("contacts").delete().eq("id", id).select("id"), "Nothing was deleted.");
   if (result.error) return result;
@@ -243,7 +241,14 @@ export async function deleteJob(_: FormState, formData: FormData): Promise<FormS
   const sent = await supabase.from("submissions").select("id").eq("job_id", id).not("submitted_at", "is", null).limit(1);
   if (sent.error) return finish(sent, "Nothing was deleted.");
   if (sent.data.length) return { error: "This job has a submission that was sent, so it stays on record." };
-  const detached = await keepSharedActivities(supabase, "job_id", id);
+  // First from its submissions, which are deleted too, and then from the job.
+  const own = await supabase.from("submissions").select("id").eq("job_id", id);
+  if (own.error) return finish(own, "Nothing was deleted.");
+  if (own.data.length) {
+    const freed = await keepSharedActivities(supabase, "submission_id", own.data.map((s) => s.id));
+    if (freed.error) return finish(freed, "Nothing was deleted.");
+  }
+  const detached = await keepSharedActivities(supabase, "job_id", [id]);
   if (detached.error) return finish(detached, "Nothing was deleted.");
   const result = finish(await supabase.from("jobs").delete().eq("id", id).select("id"), "Nothing was deleted.");
   if (result.error) return result;
@@ -385,13 +390,20 @@ export async function followedUp(_: FormState, formData: FormData): Promise<Form
 export async function deleteSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  // The condition is part of the delete, so a tab opened before it was sent cannot remove it.
+  // The same words as keep_sent_submission() in the migrations.
+  const stays: FormState = { error: "A submission that was sent cannot be deleted. Withdraw it instead." };
+  const sent = () => supabase.from("submissions").select("id").eq("id", id).not("submitted_at", "is", null);
+  const before = await sent();
+  if (before.error) return finish(before, "Nothing was deleted.");
+  if (before.data.length) return stays;
+  const detached = await keepSharedActivities(supabase, "submission_id", [id]);
+  if (detached.error) return finish(detached, "Nothing was deleted.");
+  // The condition is part of the delete too, for a save at the same moment.
   const result = await supabase.from("submissions").delete().eq("id", id).is("submitted_at", null).select("id");
   if (!result.error && !result.data.length) {
-    const kept = await supabase.from("submissions").select("id").eq("id", id);
-    if (kept.error) return finish(kept, "Nothing was deleted.");
-    // The same words as keep_sent_submission() in the migrations.
-    if (kept.data.length) return { error: "A submission that was sent cannot be deleted. Withdraw it instead." };
+    const now = await sent();
+    if (now.error) return finish(now, "Nothing was deleted.");
+    if (now.data.length) return stays;
   }
   return finish(result, "Nothing was deleted.");
 }
