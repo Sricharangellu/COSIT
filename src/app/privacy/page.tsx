@@ -46,26 +46,29 @@ export default async function PrivacyPage() {
           <li>
             <strong>Logging emails with your saved contacts</strong>, when you press Sync now or save a suggested contact. We send the
             contacts&apos; email addresses to Google as a search in your mailbox. For each email logged, we store whether it was sent or received,
-            the contact&apos;s name, the subject, the time, Gmail&apos;s message number and a link that contains your Google address. We do not open
-            the text of an email for this.
+            the contact&apos;s name, the subject, the time, Gmail&apos;s message number and a link that contains your Google address. The
+            first time for each contact, we look back 90 days. We do not open the text of an email for this.
           </li>
           <li>
             <strong>Suggesting contacts</strong>, when you open Suggested contacts. We look at up to 200 emails from the period you choose there (the
             last 30 days, unless you change it), also from people you have not saved. We open the text of up to 60 of them and look for a name, job
             title, company and phone number in it. We open an email from a common provider of private addresses, such as gmail.com or yahoo.com,
-            only if the subject of that email mentions a job. This works with fixed rules, not with AI, and we keep no part of the text or the
-            subject.
+            only if the subject of that email mentions a job. This works with fixed rules, not with AI. Apart from
+            the details we find, we keep no part of the text, and we do not keep the subject.
           </li>
         </ul>
         <p>
           <strong>What we keep from suggestions.</strong> We store the address and name of each person or program that wrote to you or that you
-          wrote to, the details we found, how we found them, and why someone was left out. Your next check adds to this result and updates it.
-          Disconnecting Gmail or connecting another mailbox deletes it. A result that no check updated for 90 days is deleted the next time you
+          wrote to, the details we found, how we found them, whether we think it is a recruiter, another person or a
+          program, how sure we are, and why someone was left out. Your next check adds to this result and updates it.
+          Disconnecting Gmail or connecting another mailbox deletes it. People you
+          saved as contacts stay, with their details, until you delete them. A result that no check updated for 90 days is deleted the next time you
           sync Gmail.
         </p>
         <p>
           For both, we ask Google for the sender, recipients, subject and date of an email, and for marks that show a newsletter or an automatic
-          message. Google also returns message numbers and labels. We do not store the text of your emails or attachments. We do not send, delete or
+          message. Google also returns message numbers and labels, and can
+          return a short preview of the text, which we do not use. We do not store the text of your emails or attachments. We do not send, delete or
           change any email. We do not use your Gmail data for advertising or to train AI models, and we do not transfer it to anyone else, apart
           from Supabase and Vercel, which process it for us as described below. COSIT&apos;s use of information received from Google APIs adheres to
           the Google API Services User Data Policy, including the Limited Use requirements.

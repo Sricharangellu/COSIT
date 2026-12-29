@@ -155,7 +155,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <p>
                 Connect Gmail to log emails with your saved contacts when you press Sync now or save a suggested contact.
                 To suggest contacts, COSIT also looks at other emails and opens the text of some of them to find a name,
-                title, company and phone number. It does not store the text. It never sends, deletes or changes mail, and
+                title, company and phone number. It stores the details it finds, not the text. It never sends, deletes or changes mail, and
                 you can disconnect at any time. <Link href="/privacy" className="underline">What COSIT reads and stores</Link>
               </p>
               <p className="text-slate-500">
