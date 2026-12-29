@@ -142,3 +142,62 @@ export type SubmissionWithRefs = Submission & {
   vendor: Named;
   recruiter: NamedContact;
 };
+
+/** One row of the view submission_list: a submission with the names it needs in a table, a filter or a file. */
+export type SubmissionListRow = Pick<
+  Submission,
+  | "id" | "job_id" | "vendor_id" | "recruiter_id" | "status" | "pipeline_stage" | "rate" | "rate_unit" | "rtr" | "rtr_expires_on" | "contacted_at"
+  | "submitted_at" | "follow_up_on" | "next_step" | "notes" | "duplicate_of" | "duplicate_reason" | "created_at" | "updated_at"
+> &
+  Pick<Job, "reference_id" | "source_url" | "location" | "work_mode" | "employment_type" | "source" | "end_client_id"> & {
+    workspace_id: string;
+    job_title: string;
+    job_status: JobStatus;
+    platform: string | null; // the site of the link
+    company_name: string | null; // the end client or employer
+    vendor_name: string | null; // null: direct application
+    vendor_relationship: Company["relationship"];
+    recruiter_name: string | null;
+    recruiter_email: string | null;
+    recruiter_phone: string | null;
+    activity_kinds: ActivityKind[] | null;
+    last_activity_at: string;
+    submission_number: number | null; // 1, 2, 3 for the same job and vendor. null: an organization's
+  };
+
+/** One row of the view job_list. `description` is long: name the columns to read when a list does not show it. */
+export type JobListRow = Pick<
+  Job,
+  | "id" | "title" | "reference_id" | "source_url" | "location" | "work_mode" | "employment_type" | "source" | "status" | "stage"
+  | "end_client_id" | "posted_on" | "description" | "created_at"
+> & { workspace_id: string; updated_at: string; platform: string | null; company_name: string | null; submission_count: number; sent_count: number };
+
+/** One row of the view company_list. */
+export type CompanyListRow = Company & {
+  workspace_id: string;
+  updated_at: string;
+  recruiter_count: number; // contacts that are not archived
+  submission_count: number;
+  open_submission_count: number; // neither hired, rejected nor withdrawn
+  last_activity_at: string | null;
+};
+
+/** One row of the view contact_list. */
+export type ContactListRow = Omit<Contact, "gmail_read_at"> & {
+  workspace_id: string;
+  updated_at: string;
+  company_name: string | null;
+  company_kind: CompanyKind | null;
+  submission_count: number; // as the recruiter
+  last_activity_at: string | null;
+};
+
+export type SavedView = {
+  id: string;
+  page: "submissions" | "jobs" | "companies" | "contacts";
+  name: string;
+  query: string; // the part of the address after "?"
+  is_default: boolean; // change it with set_default_view()
+  created_at: string;
+  updated_at: string;
+};

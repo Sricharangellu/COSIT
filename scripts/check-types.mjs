@@ -6,6 +6,7 @@ import ts from "typescript";
 
 const TABLES = {
   Profile: "profiles", Company: "companies", Contact: "contacts", Job: "jobs", Submission: "submissions", Task: "tasks", Activity: "activities",
+  SavedView: "saved_views", SubmissionListRow: "submission_list", JobListRow: "job_list", CompanyListRow: "company_list", ContactListRow: "contact_list",
 };
 // Types that are no table: rows joined from several tables.
 const NOT_TABLES = ["SubmissionWithRefs"];
@@ -21,11 +22,11 @@ const LEFT_OUT = {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const columns = JSON.parse(execFileSync("psql", ["-XAtq", "-v", "ON_ERROR_STOP=1", "-c", `
-  select coalesce(json_agg(json_build_object('table', c.relname, 'name', a.attname, 'nullable', not a.attnotnull, 'type', t.typname,
+  select coalesce(json_agg(json_build_object('table', c.relname, 'view', c.relkind = 'v', 'name', a.attname, 'nullable', not a.attnotnull, 'type', t.typname,
     'words', (select json_agg(enumlabel) from pg_enum where enumtypid = t.oid),
     'checks', (select json_agg(pg_get_constraintdef(k.oid)) from pg_constraint k where k.conrelid = c.oid and k.contype = 'c' and k.conkey = array[a.attnum]))), '[]')
   from pg_class c join pg_attribute a on a.attrelid = c.oid join pg_type t on t.oid = a.atttypid
-  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped`], { encoding: "utf8" }));
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v') and a.attnum > 0 and not a.attisdropped`], { encoding: "utf8" }));
 
 const KINDS = { bool: "boolean", int2: "number", int4: "number", int8: "number", numeric: "number", float4: "number", float8: "number", _text: "string[]" };
 const TEXT = ["text", "uuid", "date", "timestamptz"];
@@ -74,7 +75,8 @@ for (const symbol of exported) {
       continue;
     }
     const nullable = (type.isUnion() ? type.types : [type]).some((t) => t.flags & ts.TypeFlags.Null);
-    if (nullable !== column.nullable) problems.push(`${at}: ${column.nullable ? "can" : "cannot"} be null in the database, types.ts says otherwise`);
+    // PostgreSQL does not know whether a column of a view can be empty.
+    if (!column.view && nullable !== column.nullable) problems.push(`${at}: ${column.nullable ? "can" : "cannot"} be null in the database, types.ts says otherwise`);
 
     const value = checker.getNonNullableType(type);
     const parts = value.isUnion() ? value.types : [value];
@@ -84,6 +86,9 @@ for (const symbol of exported) {
       if (!same(typed, words)) problems.push(`${at}: the database allows ${words.join(", ")}; types.ts allows ${typed.join(", ")}`);
       continue;
     }
+    // Nor does it keep the allowed words of a text column in a view.
+    if (column.view && column.type === "text" && parts.every((t) => t.isStringLiteral())) continue;
+    if (column.view && column.type === "_text" && checker.isArrayType(value)) continue;
     const expected = KINDS[column.type] ?? (TEXT.includes(column.type) ? "string" : null);
     if (!expected) problems.push(`${at}: database type ${column.type} is unknown to scripts/check-types.mjs`);
     else if (checker.typeToString(value) !== expected) problems.push(`${at}: expected ${expected}, types.ts has ${checker.typeToString(value)}`);
@@ -94,4 +99,4 @@ if (problems.length) {
   console.error(`src/lib/types.ts and the migrations differ:\n${problems.map((p) => `  ${p}`).join("\n")}`);
   process.exit(1);
 }
-console.log(`src/lib/types.ts matches ${Object.keys(TABLES).length} tables`);
+console.log(`src/lib/types.ts matches ${Object.keys(TABLES).length} tables and views`);

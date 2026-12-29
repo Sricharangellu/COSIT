@@ -29,8 +29,19 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `job_events` | History of jobs and their submissions, with the person | that person | triggers |
 | `gmail_suggestions` | Results of the last 90 days of checks for contacts in Gmail, without text or subject | that person | that person |
 | `page_filters` | The date filter that each page remembers | that person | that person |
+| `saved_views` | Filters, sorting and columns under a name | that person | that person; the default with `set_default_view()` |
 | `link_reads` | When a person had a link read, for the limit. Never which link | nobody | `take_link_read()` |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
+
+Four views are flat lists for tables, the board and CSV files. They read with the rights of the person (`security_invoker`), so the access
+rules of the tables below them decide.
+
+| View | Adds to its table |
+| --- | --- |
+| `submission_list` | Names of job, company, vendor and recruiter, kinds of activity, last activity, and `submission_number`: 1, 2, 3 for the same job and vendor |
+| `job_list` | Company, site of the link, number of submissions and of sent ones |
+| `company_list` | Recruiters who are not archived, submissions through it, open ones (not hired, rejected or withdrawn), last activity |
+| `contact_list` | Company, submissions as the recruiter, last activity |
 
 The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).
 
@@ -116,6 +127,14 @@ version of the app before it does not know the column.
 the function. Descriptions are read only for the 20 most likely jobs. `similar_jobs()` stays until a later release, because the running
 version calls it.
 
+## Search and saved views
+
+- `search_all(query, stages, limit)` looks through the person's own jobs, companies, contacts and submissions, never through an organization.
+  Every word must appear in the record. `total` counts the whole group, and vendors and other companies are two groups. There is no text index:
+  row-level security keeps PostgreSQL from using one.
+- `saved_views.query` is the part of an address after "?". `user_id` and `is_default` cannot be given when adding one. A page has one default at
+  most, also for two calls at the same moment.
+
 ## Roles
 
 | Role | CRM | Recruiting | Finance | People | Billing |
@@ -132,7 +151,8 @@ version calls it.
 2. Row-level security on, with policies for each operation it needs.
 3. Composite `(id, workspace_id)` foreign keys to its parents.
 4. No access for `anon`. If rules must not be skipped, no direct writes: use a function that checks the permission.
-5. Tests in `supabase/tests/` for another workspace, a role without access, and `anon`.
-6. The row type in `src/lib`, and a line in this file.
+5. A view has `security_invoker = true`. `src/lib/types.ts` and `scripts/check-types.mjs` know its columns.
+6. Tests in `supabase/tests/` for another workspace, a role without access, and `anon`.
+7. The row type in `src/lib`, and a line in this file.
 
 Never edit a migration that is on `main` or applied anywhere. Give a new one a version that no open pull request uses.
