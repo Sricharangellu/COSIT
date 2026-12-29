@@ -131,6 +131,9 @@ describe("contact suggestions", () => {
     ["Ludwig van der Berg", "Ludwig van der Berg", null],
     ["Jean-Luc O'Neil McDonald", "Jean-Luc O'Neil McDonald", null],
     ["Recruiter", "Recruiter", null],
+    ["IT Recruiter", "IT Recruiter", null],
+    ["Senior Technical Recruiter", "Senior Technical Recruiter", null],
+    ["Minh le", "Minh Le", null],
     ["", "", null],
   ])("splits the sender's name %j into name and title", (from, name, title) => {
     expect(splitName(from)).toEqual({ name, title });
@@ -153,15 +156,37 @@ describe("contact suggestions", () => {
   });
 
   it("uses the name of a saved company with the same website", () => {
-    const msgs = [h({ From: "Rita <rita@hr.ssipeople.com>", To: "me@gmail.com", Subject: "Role" }), h({ From: "Al <al@gmail.com>", To: "me@gmail.com", Subject: "Hi" })];
+    const msgs = [h({ From: "Rita <rita@hr.ssipeople.com>", To: "me@gmail.com", Subject: "Role" }), h({ From: "Al <al@gmail.com>", To: "me@gmail.com", Subject: "Hi" }),
+      h({ From: "Bob <bob@comcast.net>", To: "me@gmail.com", Subject: "Hi" }), h({ From: "Lin <lin@linkedin.com>", To: "me@gmail.com", Subject: "Hi" })];
     const saved = [
       { name: "SSi People, LLC", website: "https://www.ssipeople.com/careers" },
       { name: "Al's page", website: "https://gmail.com" },
+      { name: "Bob's shop", website: "https://comcast.net" },
+      { name: "Page elsewhere", website: "https://www.linkedin.com/company/x" },
       { name: "No page", website: null },
       { name: "Not an address", website: "none" },
     ];
     const s = suggestContacts(msgs, "me@gmail.com", new Set(), saved);
     expect(s.find((x) => x.email.startsWith("rita"))?.company).toBe("SSi People, LLC");
-    expect(s.find((x) => x.email.startsWith("al@"))?.company).toBeNull();
+    for (const who of ["al@", "bob@"]) expect(s.find((x) => x.email.startsWith(who))?.company).toBeNull();
+    expect(s.find((x) => x.email.startsWith("lin@"))?.company).toBe("Linkedin");
+  });
+
+  it("keeps a person at GitHub or Vercel who wrote first", () => {
+    const msgs = ["github.com", "vercel.com"].map((d) => h({ From: `Jane <jane@${d}>`, To: "me@gmail.com", Subject: "Role" }));
+    expect(suggestContacts(msgs, "me@gmail.com", new Set())).toHaveLength(2);
+  });
+
+  it("stays fast with very long senders, and still lists the others", () => {
+    const long = [
+      `A${" ".repeat(50_000)}B`,
+      `${"a ".repeat(50_000)}<x`,
+      `${"senior ".repeat(20_000)}<s@long.com>`,
+      `L <a@${"inc".repeat(30_000)}.com>`,
+    ];
+    const started = performance.now();
+    const s = suggestContacts([...long, "Rita <rita@clifyx.com>"].map((From) => h({ From, To: "me@gmail.com" })), "me@gmail.com", new Set());
+    expect(s.map((x) => x.email)).toContain("rita@clifyx.com");
+    expect(performance.now() - started).toBeLessThan(1500);
   });
 });

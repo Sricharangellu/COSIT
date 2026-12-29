@@ -79,12 +79,14 @@ export type Mailbox = { name: string; email: string };
 /** Parses `"Doe, Jane" <jane@x.com>, bob@y.com` into name/email pairs. */
 export function parseMailboxes(header: string | undefined): Mailbox[] {
   if (!header) return [];
+  // Strangers write these headers. A very long one must not hold up the list: this is room for about 200 people.
+  const text = header.slice(0, 100_000).replace(/\s+/g, " ").slice(0, 10_000);
   const out: Mailbox[] = [];
   const re = /(?:"([^"]*)"|([^,<>"]*?))\s*<([^<>\s]+@[^<>\s]+)>|([^\s,<>"]+@[^\s,<>"]+\.[A-Za-z]{2,})/g;
-  for (const m of header.matchAll(re)) {
+  for (const m of text.matchAll(re)) {
     const email = (m[3] ?? m[4] ?? "").trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) continue;
-    const name = (m[1] ?? m[2] ?? "").replace(/\s+/g, " ").trim();
+    if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) continue;
+    const name = (m[1] ?? m[2] ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
     out.push({ email, name });
   }
   return out;
@@ -95,6 +97,7 @@ const AUTOMATED_LOCAL =
 const FREE_MAIL = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
   "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "zoho.com", "gmx.com", "yandex.com", "mail.com",
+  "comcast.net", "att.net", "verizon.net", "sbcglobal.net", "bellsouth.net", "cox.net", "charter.net", "optonline.net", "earthlink.net",
 ]);
 
 const AUTOMATED_ANYWHERE = /(no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|bounce)/;
@@ -109,8 +112,10 @@ export function isAutomatedAddress(email: string): boolean {
   return /(^|\.)(bounce|mailer|email|e|em|mail|news|notifications?)\.[^.]+\.[a-z]+$/.test(domain) && local.length > 20;
 }
 
-/** Services that write to their users under a person's name. Suggested only when the user wrote to them. */
-const SERVICE = /(^|\.)(supabase\.(com|io)|vercel\.com|github\.com)$/;
+/** Pages of many companies, so such a website does not say which company it is. */
+const SHARED_SITE = new Set(["linkedin.com", "facebook.com"]);
+/** Writes to its users under a person's name. Suggested only when the user wrote to them. */
+const SERVICE = /(^|\.)supabase\.(com|io)$/;
 /** Texts forwarded by Google Voice: the address stands for a phone number, not for a person at Google. */
 const FORWARDED_TEXT = /@txt\.voice\.google\.com$/;
 
@@ -123,7 +128,7 @@ function siteOf(domain: string): string {
 const COMPANY_WORD =
   /^(.{3,}?)(incorporated|inc|llc|corp|infotech|technologies|technology|tech|solutions|systems|consulting|consultants|staffing|recruiting|recruitment|resources|services|software|people|talent|partners|group|global)$/;
 /** Words that only look like a name with one of the words above. */
-const ONE_WORD = new Set(["biotech", "fintech", "edtech", "province"]);
+const ONE_WORD = new Set(["biotech", "fintech", "edtech"]);
 
 /** "brightstaffinginc" -> ["bright", "staffing", "inc"] */
 function splitWords(word: string): string[] {
@@ -149,28 +154,31 @@ export function companyFromDomain(email: string): string | null {
 
 export type SavedCompany = { name: string; website: string | null };
 
-/** The names of saved companies by their website, without free-mail domains. */
+/** The names of saved companies by their website, without websites that many share. */
 function companiesBySite(companies: SavedCompany[]): Map<string, string> {
   const names = new Map<string, string>();
   for (const { name, website } of companies) {
     const host = website && URL.canParse(website) ? new URL(website).hostname : "";
     const site = siteOf(host);
-    if (host && !FREE_MAIL.has(site) && !names.has(site)) names.set(site, name);
+    if (host && !FREE_MAIL.has(site) && !SHARED_SITE.has(site) && !names.has(site)) names.set(site, name);
   }
   return names;
 }
 
 const TITLE =
   /^(.*?[^\s,|(–-])[\s,|(–-]+((?:(?:senior|sr\.?|lead|technical|tech|it|us|bench)\s+)*(?:recruiter|account manager|talent acquisition(?: specialist| manager)?|hiring manager))\)?$/i;
+const ONLY_TITLE = /^(senior|sr\.?|lead|technical|tech|it|us|bench)(\s|$)/i;
 const PARTICLES = new Set(["van", "von", "der", "den", "de", "del", "della", "da", "di", "dos", "la", "le", "bin", "al", "el", "y"]);
 
 /** "Sammie Recruiter" -> Sammie, Recruiter. Drops labels such as "_JAN2021" and starts each name with a capital. */
 export function splitName(from: string): { name: string; title: string | null } {
   const clean = from.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/[_\s]+/g, " ").trim();
-  const [, person = clean, title = null] = TITLE.exec(clean) ?? [];
+  const found = TITLE.exec(clean);
+  // "Senior Recruiter" is a title without a name. It stays as it is, for the user to correct.
+  const [, person = clean, title = null] = found && !ONLY_TITLE.test(found[1]!) ? found : [];
   const name = person
     .split(" ")
-    .map((w, i) => (i > 0 && PARTICLES.has(w) ? w : w.replace(/^\p{Ll}/u, (c) => c.toUpperCase())))
+    .map((w, i, all) => (i > 0 && i < all.length - 1 && PARTICLES.has(w) ? w : w.replace(/^\p{Ll}/u, (c) => c.toUpperCase())))
     .join(" ");
   return { name, title };
 }
