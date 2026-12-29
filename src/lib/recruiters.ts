@@ -179,21 +179,36 @@ function isTitle(text: string): boolean {
 }
 const isRecruiting = (title: string) => /\b(recruit\w*|sourcer|talent|staffing|hr|human resources|hiring)\b/i.test(title);
 
-/** "Sammie Recruiter" -> Sammie, Recruiter. A title alone, such as "Senior Recruiter", stays a name for the user to correct. */
-function splitSenderName(raw: string): { name: string; title: string | null } {
-  // "Priya Nair - SSI People", "Raj Patel (ABC Staff)": the rest is a title or a company.
-  const cut = /^([^|(]{2,}?)(?:\s+[-–—@]\s+|\s*[|(]\s*|\s+(?:at|from)\s+)(.+)$/i.exec(raw);
-  if (cut) {
-    const rest = cut[2]!.replace(/\)\s*$/, "").trim();
-    return { name: nameNormalizer(cut[1]!), title: isTitle(rest) ? rest : null };
+/**
+ * Person and title in a sender's name, without the company: "SSI People - Priya Nair", "Raj Patel ABC Staff", "Sammie Recruiter". The name is
+ * empty when only a company or a team writes. A title alone, such as "Senior Recruiter", stays a name for the user to correct.
+ */
+function splitSenderName(s: Pick<Sender, "email" | "senderName">): { name: string; title: string | null } {
+  const raw = s.senderName.replace(/_[^\s_]*\d[^\s_]*/g, " ").trim();
+  const address = words(s.email.split("@")[0]!.replace(/[^\p{L}]+/gu, " ")).map(letters);
+  // The person's own website, such as john@johnsmith.com, is no company.
+  const isCompany = (v: string) => (isSite(v, s.email) && !words(v).some((w) => address.includes(letters(w)))) || (words(v).length > 2 && COMPANY_WORD.test(v));
+  let title: string | null = null;
+  const people: string[] = [];
+  for (const part of raw.split(/\s+[-–—@]\s+|\s*[|(),]\s*|\s+(?:at|from)\s+/i).filter(Boolean)) {
+    if (isCompany(part)) continue;
+    if (isTitle(part)) {
+      title ??= part;
+      continue;
+    }
+    let all = words(part);
+    // "Raj Patel ABC Staff": two names stay, or the company has two words. John Smith of smith.com keeps his name.
+    for (let n = 1; n < all.length; n++) if (isCompany(all.slice(n).join(" ")) && (n >= 2 && all.length - n >= 2 || n === 1 && all.length > 2)) all = all.slice(0, n);
+    // "Clifyx Recruiting" is a team.
+    for (let n = 1; n < all.length; n++) if (isCompany(all.slice(0, n).join(" ")) && all.slice(n).every((w) => TITLE_WORD.has(w.toLowerCase()))) all = [];
+    if (all.every((w) => TITLE_WORD.has(w.toLowerCase()))) continue;
+    // "Ana Lima Talent Acquisition", with the longest title.
+    const at = all.findIndex((_, n) => n > 0 && isTitle(all.slice(n).join(" ")));
+    if (at > 0) title ??= all.slice(at).join(" ");
+    people.push((at > 0 ? all.slice(0, at) : all).join(" "));
   }
-  const all = words(raw.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/\s-\s/g, " ").replace(/[_\s,|()–]+/g, " "));
-  let at = all.length;
-  while (at > 0 && isTitle(all.slice(at - 1).join(" "))) at -= 1;
-  // The loop needs a title at every step, but "Talent Acquisition" is one only as a whole.
-  for (let i = 0; i < at; i++) if (isTitle(all.slice(i).join(" "))) at = i;
-  if (at === all.length || at === 0) return { name: nameNormalizer(raw), title: null };
-  return { name: nameNormalizer(all.slice(0, at).join(" ")), title: all.slice(at).join(" ") };
+  if (!people.length && title && !isCompany(raw)) return { name: nameNormalizer(raw), title: null };
+  return { name: nameNormalizer(people.join(", ")), title };
 }
 
 // ---------------------------------------------------------------------------
@@ -233,7 +248,7 @@ function isSenderName(v: string, s: Pick<Sender, "email" | "senderName">, signed
   const all = words(v);
   if (!all.length || all.length > 4 || v.length > 60 || !all.every((w) => /^\p{L}[\p{L}.'’-]*$/u.test(w))) return false;
   const local = s.email.split("@")[0]!;
-  const parts = new Set([...splitSenderName(s.senderName).name.split(/[\s,()]+/), ...local.split(/[^\p{L}]+/u)].map(letters).filter((w) => w.length > 1));
+  const parts = new Set([...splitSenderName(s).name.split(/[\s,()]+/), ...local.split(/[^\p{L}]+/u)].map(letters).filter((w) => w.length > 1));
   const own = all.filter((w) => parts.has(letters(w)));
   if (own.length === all.length) return true;
   if (letters(v) === letters(local)) return true; // Rita Verma of ritaverma@
@@ -265,6 +280,13 @@ function withoutCompanyWords(company: string): string {
   return name;
 }
 
+/** Whether these words are exactly the name in the address: "SSI People" and ssipeople.com. */
+function isSite(v: string, email: string): boolean {
+  const site = siteOfEmail(email);
+  const label = letters(site.split(".")[0] ?? "");
+  return !isFreeMail(site) && label.length >= 2 && (letters(v) === label || letters(withoutCompanyWords(v)) === label);
+}
+
 /** Whether a company's name belongs to the address: "SSI People" and ssipeople.com, "Tata Consultancy Services" and tcs.com. */
 function fitsSite(company: string, email: string): boolean {
   const site = siteOfEmail(email);
@@ -288,10 +310,13 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
   const nameIn = (i: number) =>
     segments(lines[i]!).find((v) => isSenderName(v, s, (i > 0 && isClosing(lines[i - 1]!)) || segments(`${lines[i]} | ${lines[i + 1] ?? ""}`).some(isTitle)));
   let start = lines.findLastIndex((l, i) => l.length <= 150 && nameIn(i));
-  if (start < 0) {
+  if (start >= 0) found.name = nameNormalizer(nameIn(start)!);
+  const titleBelow = (i: number) => lines.slice(i, i + 4).some((l) => segments(l).some(isTitle));
+  if (start < 0 || !titleBelow(start)) {
     const closing = lines.findLastIndex(isClosing);
-    start = closing >= 0 && lines.slice(closing + 1, closing + 4).some((l) => segments(l).some(isTitle)) ? closing + 1 : lines.length;
-  } else found.name = nameNormalizer(nameIn(start)!);
+    if (closing >= 0 && titleBelow(closing + 1)) start = closing + 1;
+    else if (start < 0) start = lines.length;
+  }
   const below = lines.slice(start, start + 10);
   const stop = below.findIndex((l) => JOB_BLOCK.test(l));
   const signature = stop < 0 ? below : below.slice(0, stop);
@@ -323,9 +348,10 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     if (!found.title && isRole) [found.title, found.titleSource] = [role!, "text"];
     const employer = /^(.*?)\b(?:with|at|from|of|representing)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'-]*(?: [\p{Lu}\p{N}&][\p{L}\p{N}&.'-]*){0,4})/u.exec(said);
     const name = employer?.[2]!.replace(/[.']+$/, "") ?? "";
+    const forJob = /^\s+(requirement|role|position|project|job|opening)/i.test(said.slice(employer?.[0].length ?? 0));
     // Another name than in the address counts only right after the sender's name or title: "Raj from X", not "Raj, hiring for X".
     const direct = (employer?.[1] ?? "").split(/,|\band\b/).map((v) => v.trim().replace(/^(an?|the)\s+/i, "")).filter(Boolean).every((v) => isSenderName(v, s, false) || isTitle(v));
-    if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && direct))) [found.company, found.companySource] = [name, "text"];
+    if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && direct && !forJob))) [found.company, found.companySource] = [name, "text"];
   }
   // The company's name anywhere in the text, exactly as in the address.
   if (!found.company) {
@@ -426,7 +452,7 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
         return { ...base, ...nothing, phone, kind: "google_voice", exclusion: "google_voice", confidence: 95 };
       }
       const read = s.readable.flatMap((id) => (texts.has(id) ? [contactExtractor(texts.get(id)!, s)] : []));
-      const split = splitSenderName(s.senderName);
+      const split = splitSenderName(s);
       const titled = read.find((f) => f.titleSource === "signature") ?? read.find((f) => f.title);
       const signed = read.map((f) => f.name).filter((n) => n !== null).sort((a, b) => words(b).length - words(a).length)[0];
       const found: Found = {

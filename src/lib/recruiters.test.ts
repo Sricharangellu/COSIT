@@ -253,6 +253,26 @@ describe("what is not a detail of the sender", () => {
     expect(one({ from: `"${sender}" <${email}>`, subject: "Role", text })).toMatchObject({ kind: "recruiter", name: "Priya Nair", title: "Technical Recruiter", company });
   });
 
+  it.each([
+    ["SSI People - Priya Nair", "priya@ssipeople.com", "Priya Nair", "SSI People"], ["Raj Patel ABC Staff", "raj@abcstaff.com", "Raj Patel", "ABC Staff"],
+    ["Raj Patel, ABC Staff", "raj@abcstaff.com", "Raj Patel", "ABC Staff"], ["Clifyx Recruiting", "rita@clifyx.com", "Rita Verma", "Clifyx"], ["SSI People", "priya@ssipeople.com", "Priya Nair", "SSI People"],
+    ["Technical Recruiter - Rita Verma", "rv@clifyx.com", "Rita Verma", "Clifyx"], ["John Smith", "john@smith.com", "John Smith", "Smith Inc"], ["John Smith", "john@johnsmith.com", "John Smith", "Bright Staffing LLC"],
+    ["Staffing Team", "team7@clifyx.com", null, "Clifyx"],
+  ])("keeps %s, who writes through a mailing tool", (sender, email, name, company) => {
+    const text = `Role for you\nRegards,\n${name ?? "Rita Verma"}\nTechnical Recruiter\n${company}\n555-010-7150`;
+    const s = one({ from: `"${sender}" <${email}>`, subject: "Role", text, headers: { "List-Unsubscribe": "<mailto:x>" } });
+    expect(s).toMatchObject({ kind: "recruiter", exclusion: null, title: "Technical Recruiter", company, phone: "(555) 010-7150", ...(name ? { name } : {}) });
+  });
+
+  it.each([
+    ["SSI People - Priya Nair", "priya@ssipeople.com", "Priya Nair"], ["Raj Patel, ABC Staff", "raj@abcstaff.com", "Raj Patel"], ["Clifyx Recruiting", "rita@clifyx.com", "Rita"],
+    ["Technical Recruiter - Rita Verma", "rv@clifyx.com", "Rita Verma"], ["Verma, Rita", "rv@clifyx.com", "Verma, Rita"], ["John Smith", "john@smith.com", "John Smith"], ["Mary Ann Smith", "m@smithtech.com", "Mary Ann Smith"],
+  ])("without a signature, %s is %s", (sender, email, name) => expect(one({ from: `"${sender}" <${email}>`, subject: "Role" }).name).toBe(name));
+
+  it("the client whose requirement it is", () => {
+    expect(read("Raj Patel", "Hi, this is Raj with Cognizant Technologies requirement.").company).toBeNull();
+  });
+
   it("half an emoji, which the database refuses", () => {
     const s = one({ from: `${"a".repeat(199)}\u{1F600} <sam@acme.com>`, subject: "Role" });
     expect(s.senderName.isWellFormed() && s.name!.isWellFormed()).toBe(true);
