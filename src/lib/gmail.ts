@@ -1,5 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { textOf } from "@/lib/gmail-parse";
 
 // Google OAuth + Gmail API calls. Read-only: the app never sends, deletes or changes mail.
 
@@ -156,7 +157,7 @@ export async function revokeToken(token: string): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// Gmail API (metadata only: headers, no message bodies)
+// Gmail API
 // ---------------------------------------------------------------------------
 async function gmail<T>(accessToken: string, path: string, params: URLSearchParams): Promise<T> {
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}?${params}`, {
@@ -193,6 +194,12 @@ export type GmailMessageMeta = {
 
 export async function getMessageMeta(accessToken: string, id: string): Promise<GmailMessageMeta> {
   const params = new URLSearchParams({ format: "metadata" });
-  for (const h of ["From", "To", "Cc", "Subject", "Date", "List-Unsubscribe"]) params.append("metadataHeaders", h);
+  for (const h of ["From", "To", "Cc", "Subject", "Date", "List-Unsubscribe", "Precedence", "Auto-Submitted"]) params.append("metadataHeaders", h);
   return gmail<GmailMessageMeta>(accessToken, `messages/${encodeURIComponent(id)}`, params);
+}
+
+/** The text of one email. Only for finding contact details (recruiters.ts). Never store or log it. */
+export async function getMessageText(accessToken: string, id: string): Promise<string> {
+  const message = await gmail<{ payload?: Parameters<typeof textOf>[0] }>(accessToken, `messages/${encodeURIComponent(id)}`, new URLSearchParams({ format: "full" }));
+  return textOf(message.payload);
 }
