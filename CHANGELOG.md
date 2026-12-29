@@ -30,6 +30,8 @@ rename the heading to the date.
 - Product requirements version 1.0, and a roadmap that compares them with the code
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code
 - `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
+- An honest record of data, access, suppliers, risks and SOC 2 security points in `docs/compliance/`. It says what is live and what is not, and
+  claims no certification
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
