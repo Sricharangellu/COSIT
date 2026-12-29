@@ -24,8 +24,8 @@ Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT
 | Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
-| Dashboard | Active submissions, conversion rates, tasks due this week, contacts to check in with |
-| Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted) |
+| Dashboard | Submission counts, tasks due this week, contacts to check in with |
+| Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted), and suggests recruiters from their signatures (no text is kept) |
 
 Not yet built (by design, see the roadmap below): Outlook sync, calendar, AI features, billing.
 The app never claims an email was sent or a call placed; activities are logged by the user.

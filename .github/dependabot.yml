@@ -12,3 +12,11 @@ updates:
     directory: /
     target-branch: dev
     schedule: { interval: weekly }
+  # Security updates always go to main and ignore every entry with a target-branch. This entry is for them alone: the limit of 0 turns
+  # weekly updates off here. The name hotfix/... is the way into main that branch-flow.yml and vercel-ignore.sh already allow. Actions
+  # need no such entry: GitHub sends no security alerts for actions pinned by commit, as ours are. The weekly entry above covers them.
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    pull-request-branch-name: { prefix: hotfix }

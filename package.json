@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:db": "bash scripts/test-db.sh",
-    "build:test": "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54999 NEXT_PUBLIC_SUPABASE_ANON_KEY=test NEXT_PUBLIC_SITE_URL=http://localhost:3111 NEXT_PUBLIC_SUPPORT_EMAIL=support@test.invalid next build",
-    "test:e2e": "node tests/e2e/workspaces.mjs && node tests/e2e/crm.mjs && node tests/e2e/recruiting.mjs && node tests/e2e/finance.mjs && node tests/e2e/dropdowns.mjs && node tests/e2e/password-reset.mjs && node tests/e2e/account.mjs && node tests/e2e/launch.mjs && node tests/e2e/job-search.mjs && node tests/e2e/job-intake.mjs && node tests/e2e/job-resumes.mjs && node tests/e2e/job-applications.mjs && node tests/e2e/export.mjs && node tests/e2e/failures.mjs && node tests/e2e/monitoring.mjs",
+    "build:test": "NEXT_PUBLIC_SUPABASE_URL=http://localhost:3112 NEXT_PUBLIC_SUPABASE_ANON_KEY=test NEXT_PUBLIC_SITE_URL=http://localhost:3111 NEXT_PUBLIC_SUPPORT_EMAIL=support@test.invalid next build",
+    "test:e2e": "node tests/e2e/run.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
@@ -31,6 +31,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "pg": "^8.23.1",
+    "playwright": "1.66.1",
     "supabase": "^3.7.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",

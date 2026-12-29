@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { logError } from "@/lib/log";
+import { codeOf, logError, signInDown } from "@/lib/log";
 import { env } from "@/lib/env";
 import type { RecoveryTokens } from "@/lib/recovery-link";
 
@@ -22,9 +22,10 @@ export async function sendResetLink(email: string, origin: string) {
 /** Sets the password of the account the link was sent to, then ends all its sessions, including the link's own. */
 export async function setNewPassword(tokens: RecoveryTokens, password: string) {
   const { auth } = cookielessClient();
-  if ((await auth.setSession(tokens)).error) return "link_expired";
+  const { error: linkError } = await auth.setSession(tokens);
+  if (linkError) return signInDown(linkError) ? codeOf(linkError) : "link_expired";
   const { error } = await auth.updateUser({ password });
-  if (error) return error.code ?? "unknown";
+  if (error) return codeOf(error);
   const { error: signOutError } = await auth.signOut({ scope: "global" });
   if (signOutError) logError("sign out other sessions", signOutError);
 }

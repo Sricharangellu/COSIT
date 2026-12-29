@@ -44,7 +44,8 @@ const optUuid = z
 const optMoney = z
   .string()
   .trim()
-  .transform((v) => (v === "" ? null : Number(v.replace(/[$,\s]/g, ""))))
+  // Without digits, "$" would count as 0.
+  .transform((v) => (v === "" ? null : Number(v.replace(/[$,\s]/g, "") || NaN)))
   .nullish()
   .transform((v) => v ?? null)
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 100_000_000), "Enter a valid amount");

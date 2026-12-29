@@ -44,6 +44,7 @@ await runInBrowser(
     // A sent submission and its job stay on record, so deleting needs one that was not sent.
     const draftJob = await insert("jobs", { title: "Data Analyst", end_client_id: company });
     const draft = await insert("submissions", { job_id: draftJob, vendor_id: company, status: "prospect" });
+    const unused = await insert("companies", { name: "Vendor B", kind: "vendor" }); // Vendor A sent a submission, so it stays
     const task = await insert("tasks", { title: "Call Rita", contact_id: contact });
     const activity = await insert("activities", { kind: "note", summary: "Talked", contact_id: contact });
 
@@ -67,7 +68,7 @@ await runInBrowser(
       ["/app/tasks", "Delete this task?", "tasks", task],
       [`/app/jobs/${draftJob}`, "Remove this submission?", "submissions", draft],
       [`/app/jobs/${draftJob}`, "Delete this job", "jobs", draftJob],
-      [`/app/companies/${company}`, "Delete Vendor A", "companies", company],
+      [`/app/companies/${unused}`, "Delete Vendor B", "companies", unused],
     ]) {
       const press = async () => {
         await ann.goto(base + path);
@@ -117,6 +118,58 @@ await runInBrowser(
     const row = (await api.pool.query("select status, next_step, submitted_at from public.submissions where id = $1", [submission])).rows[0];
     assert.deepEqual([row.status, row.next_step, row.submitted_at.toISOString()], ["submitted", null, "2026-01-02T10:00:00.000Z"]);
     step("a refused status, tick or edit says so, shows the saved value again and keeps the date");
+
+    // A tab opened before the submission was sent still holds "Prospect". Saving it must not clear the date sent.
+    api.refuse(null);
+    const racedJob = await insert("jobs", { title: "Sent elsewhere" });
+    const raced = await insert("submissions", { job_id: racedJob, vendor_id: company, status: "prospect", notes: "Old notes" });
+    const racedRow = async () => (await api.pool.query("select status, submitted_at, next_step, vendor_id, rtr, rate_unit, notes from public.submissions where id = $1", [raced])).rows[0];
+    // Through a link, not by its address: only then does React fill the fields so that the browser takes them for edited.
+    await ann.goto(`${base}/app/jobs`);
+    await ann.getByRole("link", { name: "Sent elsewhere" }).first().click();
+    await ann.waitForURL(`${base}/app/jobs/${racedJob}`);
+    await ann.getByText("Edit submission").click();
+    const old = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
+    await old.getByLabel("Next step").fill("Call on Friday");
+    await old.getByLabel("Per", { exact: true }).selectOption("annual");
+    const other = await insert("companies", { name: "Vendor C", kind: "vendor" });
+    await api.pool.query("update public.submissions set status = 'submitted', submitted_at = '2026-01-02T10:00:00Z', vendor_id = $2, rtr = 'signed', notes = 'New notes' where id = $1", [raced, other]);
+    await old.getByRole("button", { name: "Save submission" }).click();
+    await alert(/Nothing was saved: the status changed to Submitted/);
+    assert.equal(await old.getByLabel("Next step").inputValue(), "Call on Friday", "the typed text stays");
+    const shown = await Promise.all(["Status", "Vendor", "Right to represent (RTR)", "Notes", "Per"].map((label) => old.getByLabel(label, { exact: true }).inputValue()));
+    assert.deepEqual(shown, ["submitted", other, "signed", "New notes", "annual"], "the form shows what the other tab saved, and keeps a choice nobody else changed");
+    assert.deepEqual([(await racedRow()).status, (await racedRow()).next_step, (await racedRow()).submitted_at.toISOString()], ["submitted", null, "2026-01-02T10:00:00.000Z"]);
+    await old.getByRole("button", { name: "Save submission" }).click();
+    await old.getByText("Saved.").waitFor();
+    const { submitted_at: sentAt, ...kept } = await racedRow();
+    assert.equal(sentAt.toISOString(), "2026-01-02T10:00:00.000Z");
+    assert.deepEqual(kept, { status: "submitted", next_step: "Call on Friday", vendor_id: other, rtr: "signed", rate_unit: "annual", notes: "New notes" }, "the second save keeps the other tab's changes");
+    await old.getByLabel("Status", { exact: true }).selectOption("prospect");
+    await old.getByRole("button", { name: "Save submission" }).click();
+    await ann.getByRole("button", { name: "Remove submission" }).waitFor();
+    assert.deepEqual([(await racedRow()).status, (await racedRow()).submitted_at], ["prospect", null]);
+    step("an old edit form cannot undo that a submission was sent, and a fresh one still can");
+
+    const deleteVendor = async (id, name) => {
+      await ann.goto(`${base}/app/companies/${id}`);
+      await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+      await ann.locator("form").filter({ hasText: `Delete ${name}?` }).getByRole("button", { name: "Delete", exact: true }).click();
+    };
+    await deleteVendor(company, "Vendor A");
+    await alert(/You were sent to a job through this company/);
+    assert(await exists("companies", company));
+    // One unsent submission through Vendor B, on a job that also has a direct application.
+    await api.pool.query("update public.submissions set vendor_id = $2 where id = $1", [raced, unused]);
+    const direct = await insert("submissions", { job_id: racedJob, status: "prospect" });
+    await deleteVendor(unused, "Vendor B");
+    await alert(/a direct application and also an unsent submission/);
+    assert.equal((await racedRow()).vendor_id, unused, "nothing changed");
+    await api.pool.query("delete from public.submissions where id = $1", [direct]);
+    await deleteVendor(unused, "Vendor B");
+    await ann.waitForURL(`${base}/app/companies`);
+    assert.equal((await racedRow()).vendor_id, null);
+    step("a vendor with a sent submission stays, and a clash with a direct application is explained");
 
     // Deleted in another tab while the edit form is open: that must not look like saved.
     api.refuse(null);
