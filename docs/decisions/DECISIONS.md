@@ -5,6 +5,8 @@ entries: add a new one that replaces it. Entries marked *recorded later* were re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| Dec 29, 2026 | **The specialist agents and skills are used in every task they fit**, by the table in section 3 of `CLAUDE.md`. Replaces "called only when needed" of Dec 27 | The owner's decision. Tiny changes still need no agent, which keeps cost and waiting low. *Change when* the cost outweighs what they find |
+| Dec 29, 2026 | **PRD version 1.0 is the source for all planning.** It replaces the draft of Dec 23. `docs/product/ROADMAP.md` holds the order of work | The owner's decision. One agreed description of the product, so that every task can be checked against it. *Change when* the owner raises the version |
 | Dec 28, 2026 | **One app** for job seekers, companies and finance, not separate services | One release, one sign-in and one set of access rules to keep right. *Change when* one part must be released or scaled on its own, or its failures take the others down |
 | Dec 28, 2026 | **One database, separated by workspace**, not one per customer | Every migration, backup and access test happens once, and row-level security keeps workspaces apart. *Change when* a customer's contract or a law demands separate storage, or one workspace slows the others down and indexes do not help |
 | Dec 28, 2026 | **Check the database region before the public launch.** Live is in `us-east-1` | Moving means a new project and a data move, which is easiest while few people use it. *Change when* most users are far away, or a law or contract requires another place |

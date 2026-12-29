@@ -10,8 +10,8 @@ Prepare: $ARGUMENTS. Write no application code.
 3. **Requirement.** Who needs it, what changes for them, acceptance criteria that can pass or fail, and what is out of scope.
 4. **Design.** Files, tables, access, failure cases, tests and the way back. Reuse before building.
 5. **Tasks.** Small steps in order, each with its own check.
-6. **Approval.** Show the plan and stop until the user agrees. Then record the agreed behavior in `docs/product/PRD.md`, and a choice
+6. **Approval.** Show the plan and stop until the user agrees. Then record the agreed behavior in the task and `docs/product/ROADMAP.md`, and a choice
    that is hard to undo in `docs/decisions/DECISIONS.md`.
 
 Work through the viewpoints in `.claude/agents/product-manager.md`, `solution-architect.md` and `ux-designer.md` yourself. Start them as
-agents only for significant work, as section 3 of `CLAUDE.md` says. Next step: `/execute-task`.
+agents as the table in section 3 of `CLAUDE.md` says. Next step: `/execute-task`.
