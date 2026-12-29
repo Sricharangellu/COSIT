@@ -81,10 +81,10 @@ For personal workspaces, since `20261230000000_submission_integrity.sql`:
 | `deleted` | On the job: vendor and last status of a deleted submission |
 | `contacted` | `yes` or empty |
 | `rtr_expiry` | The day |
+| `sent_on` | Time sent in UTC: `2026-12-30T15:00:00Z`. Set, corrected or removed |
 | `interview` | State and time in UTC: `scheduled 2027-01-05T15:00:00Z` |
 
 `actor_id` is empty for entries from before that migration. A deleted job is in `audit_logs` as `job.deleted`, with its title.
-A correction of the date sent alone leaves no entry.
 
 ## Stage of a submission
 

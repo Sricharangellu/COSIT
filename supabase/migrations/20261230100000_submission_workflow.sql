@@ -23,9 +23,22 @@ create index activities_submission_idx on public.activities (submission_id) wher
 create index submissions_recruiter_idx on public.submissions (recruiter_id) where recruiter_id is not null;   -- also for deleting a contact
 
 -- ---------- 2. history ----------
+alter table public.job_events drop constraint job_events_kind_check;
+alter table public.job_events add constraint job_events_kind_check check (kind in
+  ('stage', 'status', 'resume', 'rate', 'rtr', 'rtr_expiry', 'contacted', 'sent_on', 'vendor', 'recruiter', 'follow_up', 'notes', 'override', 'deleted', 'interview'));
+
+-- 'sent_on' holds the time as "2026-12-30T15:00:00Z", for a person who corrects the date.
 create function public.log_submission_details() returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  at_utc constant text := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
+  sent_before text;
+  sent_now constant text := to_char(new.submitted_at at time zone 'UTC', at_utc);
 begin
   if not exists (select 1 from public.workspaces where id = new.workspace_id and type = 'personal') then return null; end if;
+  if tg_op = 'UPDATE' then sent_before := to_char(old.submitted_at at time zone 'UTC', at_utc); end if;
+  if sent_now is distinct from sent_before then
+    perform public.add_job_event(new.workspace_id, new.job_id, new.id, 'sent_on', sent_before, sent_now);
+  end if;
   if tg_op = 'INSERT' then
     if new.contacted_at is not null then perform public.add_job_event(new.workspace_id, new.job_id, new.id, 'contacted', null, 'yes'); end if;
     if new.rtr_expires_on is not null then perform public.add_job_event(new.workspace_id, new.job_id, new.id, 'rtr_expiry', null, new.rtr_expires_on::text); end if;
@@ -39,7 +52,7 @@ begin
   end if;
   return null;
 end $$;
-create trigger submissions_history_details after insert or update of contacted_at, rtr_expires_on on public.submissions
+create trigger submissions_history_details after insert or update of contacted_at, rtr_expires_on, submitted_at on public.submissions
   for each row execute function public.log_submission_details();
 
 -- As in the other personal tables. Organizations name their workspace themselves.

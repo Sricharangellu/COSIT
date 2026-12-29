@@ -84,6 +84,23 @@ do $$ begin
   assert pg_temp.events(pg_temp.v('full')) = array['status ->prospect', 'rtr ->signed', 'contacted ->yes', 'rtr_expiry ->2027-01-10'], pg_temp.events(pg_temp.v('full'))::text;
 end $$;
 
+-- The time it was sent: set, corrected, cleared, and on a new submission. In UTC, whatever the zone of the connection.
+select pg_temp.job('sent', 'Sent job'), pg_temp.sub('late', 'sent', 'a');
+do $$ declare n bigint := pg_temp.last_event(); begin
+  set local timezone = 'Asia/Tokyo';
+  update public.submissions set status = 'submitted', submitted_at = '2026-12-20T15:00:00Z' where id = pg_temp.v('late');
+  update public.submissions set submitted_at = '2026-12-18T17:00:00Z' where id = pg_temp.v('late');
+  update public.submissions set submitted_at = '2026-12-18T17:00:00Z', next_step = 'Wait' where id = pg_temp.v('late');
+  update public.submissions set next_step = 'Call' where id = pg_temp.v('late');
+  update public.submissions set status = 'prospect', submitted_at = null where id = pg_temp.v('late');
+  assert pg_temp.events(pg_temp.v('late'), n) = array['status prospect>submitted', 'sent_on ->2026-12-20T15:00:00Z', 'sent_on 2026-12-20T15:00:00Z>2026-12-18T17:00:00Z',
+    'status submitted>prospect', 'sent_on 2026-12-18T17:00:00Z>-'], pg_temp.events(pg_temp.v('late'), n)::text;
+  with s as (insert into public.submissions (user_id, job_id, vendor_id, status, submitted_at) values (auth.uid(), pg_temp.v('sent'), pg_temp.v('b'), 'submitted', '2026-12-21T09:30:00Z') returning id)
+    insert into t select 'sent at once', id from s;
+  assert pg_temp.events(pg_temp.v('sent at once')) = array['status ->submitted', 'sent_on ->2026-12-21T09:30:00Z'], pg_temp.events(pg_temp.v('sent at once'))::text;
+  reset timezone;
+end $$;
+
 -- Interviews. The workspace needs no name in a personal workspace.
 select pg_temp.refused($q$insert into public.interviews (user_id, submission_id, starts_at) values (auth.uid(), pg_temp.v('sub'), now())$q$, 'not with the client', 'P0001');
 do $$ declare n bigint; begin
