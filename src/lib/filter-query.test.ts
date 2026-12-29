@@ -87,8 +87,13 @@ describe("conditions", () => {
     expect(await conditions("has_submissions=no", { def: JOB_LIST })).toEqual(["or=(submission_count.is.null,submission_count.lte.0)"]);
   });
 
+  it("on the stage of a job, which ends when it is sent", async () => {
+    expect(await conditions("stage=in:approved", { def: JOB_LIST })).toEqual([`or=(and(stage.in.("approved"),sent_count.eq.0))`]);
+    expect(await conditions("stage=out:approved", { def: JOB_LIST })).toEqual([`or=(sent_count.gt.0,stage.is.null,stage.not.in.("approved"))`]);
+  });
+
   it("from the search: every word, in any column", async () => {
-    expect(await conditions("q=rita+acme", { def: CONTACT_LIST })).toEqual(["rita", "acme"].map((w) => `or=(${["full_name", "email", "title", "linkedin_url", "notes"].map((c) => `${c}.ilike."%${w}%"`).join()})`));
+    expect(await conditions("q=rita+acme", { def: CONTACT_LIST })).toEqual(["rita", "acme"].map((w) => `or=(${["full_name", "email", "title", "company_name", "linkedin_url", "notes"].map((c) => `${c}.ilike."%${w}%"`).join()})`));
     expect((await conditions("q=555-1234", { def: CONTACT_LIST }))[0]).toMatch(/notes\.ilike\."%555-1234%",phone\.imatch\."5/);
   });
 

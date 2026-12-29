@@ -88,11 +88,15 @@ function choices(field: Field, op: "in" | "out", value: string): string[] {
   }
   const has = (column: string, values: string[]) => (field.array ? `ov.${quote(`{${values.join(",")}}`)}` : `in.${oneOf(values)}`);
   const parts = [...byColumn];
-  if (op === "in") return [...(none ? [`${field.column}.is.null`] : []), ...parts.map(([c, v]) => `${c}.${has(c, v)}`)];
+  if (op === "in") {
+    const any = [...(none ? [`${field.column}.is.null`] : []), ...parts.map(([c, v]) => `${c}.${has(c, v)}`)];
+    return field.until ? any.map((a) => all([a, `${field.until}.eq.0`])) : any;
+  }
+  const over = field.until ? [`${field.until}.gt.0`] : [];
   // A record without a value is none of these. Only leaving out the empty ones themselves removes it.
-  if (none) return [all([`${field.column}.not.is.null`, ...parts.map(([c, v]) => `${c}.not.${has(c, v)}`)])];
+  if (none) return [...over, all([`${field.column}.not.is.null`, ...parts.map(([c, v]) => `${c}.not.${has(c, v)}`)])];
   const kept = parts.map(([c, v]) => [`${c}.is.null`, `${c}.not.${has(c, v)}`]);
-  return kept.length === 1 ? kept[0]! : [all(kept.map((k) => `or(${k.join(",")})`))];
+  return kept.length === 1 ? [...over, ...kept[0]!] : [...over, all(kept.map((k) => `or(${k.join(",")})`))];
 }
 
 /**

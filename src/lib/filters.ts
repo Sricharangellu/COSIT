@@ -49,6 +49,8 @@ export type Field<Row = never> = {
   ahead?: true;
   /** Can be overdue, except for records that are over. `word`: "Overdue" or "Expired". */
   late?: { word: string; column: ColumnOf<Row>; over: string[] };
+  /** A choice that means something only while this count is zero: a job that was sent has left the stages before that. */
+  until?: ColumnOf<Row>;
   /** Yes means: the column has a value, or is above zero. */
   flag?: "filled" | "positive";
 };
@@ -61,10 +63,14 @@ export type Column<Row = never> = {
   fixed?: true;
   /** Always in the file, never in the table. */
   exportOnly?: true;
+  /** Only for sorting: never in the table and never in the file. */
+  sortOnly?: true;
   /** What it sorts by. Without it, it cannot be sorted. */
   sort?: ColumnOf<Row>[];
   /** The first press puts the newest first. */
   newest?: true;
+  /** What the two directions are called, the ascending one first. Without it: "A to Z" and "Z to A", or "oldest first" and "newest first". */
+  ends?: [string, string];
   /** As plain text, for the file. */
   text: (row: Row, timeZone: string) => string | null;
 };
@@ -228,7 +234,7 @@ const conditionText = (f: Filter) => (ALONE.has(f.op) ? f.op : `${f.op}:${f.valu
 const encode = (pairs: string[][]) => new URLSearchParams(pairs).toString().replaceAll("%2C", ",").replaceAll("%3A", ":");
 
 const sortColumn = (def: ListDef, sort: string) => def.columns.find((c) => c.sort && c.key === sort.replace(/^-/, ""));
-export const tableColumns = (def: ListDef) => def.columns.filter((c) => !c.exportOnly);
+export const tableColumns = (def: ListDef) => def.columns.filter((c) => !c.exportOnly && !c.sortOnly);
 
 export function parseList(def: ListDef, params: URLSearchParams): ListState {
   const given: Filter[] = [];
@@ -293,13 +299,23 @@ export function writeList(def: ListDef, state: Partial<ListState>): string {
 }
 
 export function visibleColumns<Row>(def: ListDef<Row>, state: Pick<ListState, "columns">): Column<Row>[] {
-  return def.columns.filter((c) => !c.exportOnly && (c.fixed || (state.columns ? state.columns.includes(c.key) : c.shown)));
+  return def.columns.filter((c) => !c.exportOnly && !c.sortOnly && (c.fixed || (state.columns ? state.columns.includes(c.key) : c.shown)));
 }
 
 /** What pressing the heading of a column does: its first direction, then the other. */
 export function nextSort(def: ListDef, state: Pick<ListState, "sort">, key: string): string {
   const first = def.columns.find((c) => c.key === key)?.newest ? `-${key}` : key;
   return state.sort === first ? (first === key ? `-${key}` : key) : first;
+}
+
+/** Every way to sort, in words, for a list without headings. */
+export function sortOptions(def: ListDef): { value: string; label: string }[] {
+  return def.columns.filter((c) => c.sort).flatMap((c) => {
+    if (c.sortOnly) return [{ value: c.newest ? `-${c.key}` : c.key, label: c.label }];
+    const [up, down] = c.ends ?? (c.newest ? ["oldest first", "newest first"] : ["A to Z", "Z to A"]);
+    const both = [{ value: c.key, label: `${c.label}, ${up}` }, { value: `-${c.key}`, label: `${c.label}, ${down}` }];
+    return c.newest ? both.reverse() : both;
+  });
 }
 
 // ---------------------------------------------------------------------------

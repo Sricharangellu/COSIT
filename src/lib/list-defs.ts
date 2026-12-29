@@ -2,98 +2,25 @@ import { toCsv } from "@/lib/csv";
 import {
   ACTIVITY_KIND_LABEL, ACTIVITY_KINDS, COMPANY_KIND_LABEL, COMPANY_KINDS, EMPLOYMENT_TYPE_LABEL, EMPLOYMENT_TYPES, formatRate, JOB_STATUS_LABEL, JOB_STATUSES,
   RTR_LABEL, RTR_STATUSES, WORK_MODE_LABEL, WORK_MODES,
-  type ActivityKind, type CompanyKind, type EmploymentType, type JobStatus, type RateUnit, type RtrStatus, type SubmissionStatus, type WorkMode,
 } from "@/lib/domain";
-import { visibleColumns, type Column, type Field, type ListDef, type ListState } from "@/lib/filters";
-import { JOB_STAGE_LABEL, JOB_STAGES, type JobStage } from "@/lib/job-search";
+import { visibleColumns, type Column, type Field, type ListDef, type ListPage, type ListState } from "@/lib/filters";
+import { JOB_STAGE_LABEL, JOB_STAGES } from "@/lib/job-search";
+import { STAGE_LABEL, STAGES, type Stage } from "@/lib/stages";
 import { dayKey } from "@/lib/timezone";
+import type { Company, CompanyListRow, ContactListRow, JobListRow, SubmissionListRow } from "@/lib/types";
 
 // What can be filtered, sorted, shown and exported on each list. No I/O here. A column that is not here never reaches a query.
-// The rows mirror the views of 20261230200000_search_and_views.sql by hand, and belong into types.ts once that migration is there.
-
-/** Mirrors submissions.pipeline_stage. */
-const STAGES = {
-  new: "New opportunity",
-  vendor_contacted: "Vendor contacted",
-  rtr_pending: "RTR pending",
-  rtr_signed: "RTR signed",
-  submitted: "Submitted",
-  interview: "Interview",
-  offer: "Offer",
-  hired: "Hired",
-  rejected: "Rejected",
-  withdrawn: "Withdrawn",
-} as const;
-type Stage = keyof typeof STAGES;
 /** Nothing is left to do for these. */
-const OVER: Stage[] = ["hired", "rejected", "withdrawn"];
+export const OVER: Stage[] = ["hired", "rejected", "withdrawn"];
 /** Mirrors companies.relationship. */
-const RELATIONSHIPS = { active: "Active", preferred: "Preferred", paused: "Paused", avoid: "Do not use" } as const;
-type Relationship = keyof typeof RELATIONSHIPS;
+const RELATIONSHIPS = { active: "Active", preferred: "Preferred", paused: "Paused", avoid: "Do not use" } as const satisfies Record<NonNullable<Company["relationship"]>, string>;
 
-type JobPart = {
-  reference_id: string | null;
-  source_url: string | null;
-  location: string | null;
-  work_mode: WorkMode | null;
-  employment_type: EmploymentType | null;
-  source: string | null;
-  platform: string | null;
-  end_client_id: string | null;
-  company_name: string | null;
-};
-export type SubmissionListRow = JobPart & {
-  id: string;
-  workspace_id: string;
-  job_id: string;
-  vendor_id: string | null;
-  recruiter_id: string | null;
-  status: SubmissionStatus;
-  pipeline_stage: Stage;
-  rate: number | null;
-  rate_unit: RateUnit;
-  rtr: RtrStatus;
-  rtr_expires_on: string | null;
-  contacted_at: string | null;
-  submitted_at: string | null;
-  follow_up_on: string | null;
-  next_step: string | null;
-  notes: string | null;
-  duplicate_of: string | null;
-  duplicate_reason: string | null;
-  created_at: string;
-  updated_at: string;
-  job_title: string;
-  job_status: JobStatus;
-  vendor_name: string | null;
-  vendor_relationship: Relationship | null;
-  recruiter_name: string | null;
-  recruiter_email: string | null;
-  recruiter_phone: string | null;
-  activity_kinds: ActivityKind[] | null;
-  last_activity_at: string;
-};
-export type JobListRow = JobPart & {
-  id: string;
-  workspace_id: string;
-  title: string;
-  status: JobStatus;
-  stage: JobStage;
-  posted_on: string | null;
-  created_at: string;
-  updated_at: string;
-  submission_count: number;
-  sent_count: number;
-};
-/** Read from the tables themselves. */
-export type CompanyListRow = { id: string; name: string; kind: CompanyKind; website: string | null; email: string | null; location: string | null; notes: string | null; relationship: Relationship | null; archived_at: string | null; created_at: string };
-export type ContactListRow = {
-  id: string; company_id: string | null; full_name: string; title: string | null; email: string | null; phone: string | null; linkedin_url: string | null; notes: string | null;
-  last_contacted_at: string | null; archived_at: string | null; created_at: string;
-};
+type JobPart = Pick<JobListRow, "reference_id" | "source_url" | "location" | "work_mode" | "employment_type" | "source" | "platform" | "end_client_id" | "company_name">;
 
 const optionsOf = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((value) => ({ value, label: labels[value] }));
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
+const SIZE: [string, string] = ["lowest first", "highest first"];
+const STEPS: [string, string] = ["first step first", "last step first"];
 const day = (at: string | null, timeZone: string) => (at ? dayKey(new Date(at), timeZone) : null);
 const labelOf = <T extends string>(labels: Record<T, string>, value: T | null) => (value === null ? null : labels[value]);
 
@@ -133,7 +60,7 @@ export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
     {
       key: "stage", label: "Status", group: "Submission", type: "choice", column: "pipeline_stage",
       // "Submitted" holds both. The last one finds only those in screening.
-      options: [...optionsOf(keysOf(STAGES), STAGES), { value: "screening", label: "Submitted: screening", column: "status" }],
+      options: [...optionsOf(STAGES, STAGE_LABEL), { value: "screening", label: "Submitted: screening", column: "status" }],
     },
     { key: "rate", label: "Rate", group: "Submission", type: "number", column: "rate", unit: "rate_unit" },
     { key: "rate_unit", label: "Rate type", group: "Submission", type: "choice", column: "rate_unit", options: [{ value: "hourly", label: "Per hour" }, { value: "annual", label: "Per year" }] },
@@ -153,16 +80,17 @@ export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
     { key: "company", label: "Company", shown: true, sort: ["company_name"], text: (r) => r.company_name },
     { key: "vendor", label: "Vendor", shown: true, sort: ["vendor_name"], text: (r) => (r.vendor_id ? r.vendor_name : "Direct application") },
     { key: "recruiter", label: "Recruiter", shown: true, sort: ["recruiter_name"], text: (r) => r.recruiter_name },
-    { key: "rate", label: "Rate", shown: true, sort: ["rate"], text: (r) => (r.rate === null ? null : formatRate(r.rate, r.rate_unit)) },
+    { key: "rate", label: "Rate", shown: true, sort: ["rate"], ends: SIZE, text: (r) => (r.rate === null ? null : formatRate(r.rate, r.rate_unit)) },
     // Both are lists with an order in the database, which is close to that of the board. The name of the stage has none.
-    { key: "stage", label: "Status", shown: true, sort: ["status", "rtr"], text: (r) => (r.status === "screening" ? "Submitted: screening" : STAGES[r.pipeline_stage]) },
-    { key: "rtr", label: "RTR", shown: true, sort: ["rtr", "rtr_expires_on"], text: (r) => (r.rtr_expires_on ? `${RTR_LABEL[r.rtr]}, until ${r.rtr_expires_on}` : RTR_LABEL[r.rtr]) },
+    { key: "stage", label: "Status", shown: true, sort: ["status", "rtr"], ends: STEPS, text: (r) => (r.status === "screening" ? "Submitted: screening" : STAGE_LABEL[r.pipeline_stage]) },
+    { key: "rtr", label: "RTR", shown: true, sort: ["rtr", "rtr_expires_on"], ends: STEPS, text: (r) => (r.rtr_expires_on ? `${RTR_LABEL[r.rtr]}, until ${r.rtr_expires_on}` : RTR_LABEL[r.rtr]) },
     { key: "submitted", label: "Submitted", shown: true, sort: ["submitted_at"], newest: true, text: (r, zone) => day(r.submitted_at, zone) },
     { key: "follow_up", label: "Follow-up", shown: true, sort: ["follow_up_on"], newest: true, text: (r) => r.follow_up_on },
     { key: "last_activity", label: "Last activity", shown: true, sort: ["last_activity_at"], newest: true, text: (r, zone) => day(r.last_activity_at, zone) },
     ...JOB_COLUMNS,
     { key: "next_step", label: "Next step", sort: ["next_step"], text: (r) => r.next_step },
     { key: "added", label: "Added", sort: ["created_at"], newest: true, text: (r, zone) => day(r.created_at, zone) },
+    { key: "number", label: "Submission number", exportOnly: true, text: (r) => (r.submission_number === null ? null : String(r.submission_number)) },
     { key: "exception", label: "Exception", exportOnly: true, text: (r) => (r.duplicate_reason ? "Yes" : "No") },
     { key: "exception_reason", label: "Exception reason", exportOnly: true, text: (r) => r.duplicate_reason },
   ],
@@ -177,7 +105,7 @@ export const JOB_LIST: ListDef<JobListRow> = {
     { key: "title", label: "Title", group: "Job", type: "text", column: "title" },
     ...JOB_DETAILS,
     { key: "status", label: "Job status", group: "Job details", type: "choice", column: "status", options: optionsOf(JOB_STATUSES, JOB_STATUS_LABEL) },
-    { key: "stage", label: "Stage", group: "Job details", type: "choice", column: "stage", options: optionsOf(JOB_STAGES, JOB_STAGE_LABEL) },
+    { key: "stage", label: "Stage", group: "Job details", type: "choice", column: "stage", options: optionsOf(JOB_STAGES, JOB_STAGE_LABEL), until: "sent_count" },
     { key: "has_submissions", label: "Has submissions", group: "Submissions", type: "flag", column: "submission_count", flag: "positive" },
     { key: "added", label: "Added", group: "Dates", type: "time", column: "created_at" },
     { key: "posted", label: "Posted", group: "Dates", type: "date", column: "posted_on" },
@@ -186,44 +114,64 @@ export const JOB_LIST: ListDef<JobListRow> = {
   columns: [
     { key: "title", label: "Job title", shown: true, fixed: true, sort: ["title"], text: (r) => r.title },
     { key: "company", label: "Company", shown: true, sort: ["company_name"], text: (r) => r.company_name },
-    { key: "status", label: "Job status", shown: true, sort: ["status"], text: (r) => JOB_STATUS_LABEL[r.status] },
+    { key: "status", label: "Job status", shown: true, sort: ["status"], ends: STEPS, text: (r) => JOB_STATUS_LABEL[r.status] },
     { key: "stage", label: "Stage", sort: ["stage"], text: (r) => JOB_STAGE_LABEL[r.stage] },
-    { key: "submissions", label: "Submissions", shown: true, sort: ["submission_count"], text: (r) => String(r.submission_count) },
-    { key: "sent", label: "Sent", sort: ["sent_count"], text: (r) => String(r.sent_count) },
+    { key: "submissions", label: "Submissions", shown: true, sort: ["submission_count"], ends: SIZE, text: (r) => String(r.submission_count) },
+    { key: "sent", label: "Sent", sort: ["sent_count"], ends: SIZE, text: (r) => String(r.sent_count) },
     ...JOB_COLUMNS,
     { key: "posted", label: "Posted", sort: ["posted_on"], newest: true, text: (r) => r.posted_on },
     { key: "added", label: "Added", shown: true, sort: ["created_at"], newest: true, text: (r, zone) => day(r.created_at, zone) },
   ],
   defaultSort: "-added",
-  textColumns: ["title", "company_name", "reference_id", "source_url", "location"],
+  textColumns: ["title", "company_name", "reference_id", "source_url", "location", "description"], // as in search_all()
+};
+/** With COSIT_JOB_SEARCH: the page works out the match itself, from every job that fits. In the database it is by date. */
+export const JOB_LIST_MATCHED: ListDef<JobListRow> = {
+  ...JOB_LIST,
+  columns: [{ key: "match", label: "Best match", sortOnly: true, sort: ["created_at"], newest: true, text: () => null }, ...JOB_LIST.columns],
+  defaultSort: "-match",
+};
+/** Without it: jobs have no stage before applying. */
+export const JOB_LIST_PLAIN: ListDef<JobListRow> = {
+  ...JOB_LIST,
+  fields: JOB_LIST.fields.filter((f) => f.key !== "stage"),
+  columns: JOB_LIST.columns.filter((c) => c.key !== "stage"),
 };
 
 export const COMPANY_LIST: ListDef<CompanyListRow> = {
   page: "companies",
-  source: "companies",
+  source: "company_list",
   fields: [
     { key: "name", label: "Name", group: "Company", type: "text", column: "name" },
     { key: "kind", label: "Type", group: "Company", type: "choice", column: "kind", options: optionsOf(COMPANY_KINDS, COMPANY_KIND_LABEL) },
     { key: "relationship", label: "Relationship", group: "Company", type: "choice", column: "relationship", options: optionsOf(keysOf(RELATIONSHIPS), RELATIONSHIPS), none: "Not set" },
     { key: "location", label: "Location", group: "Company", type: "text", column: "location" },
     { key: "archived", label: "Archived", group: "Company", type: "flag", column: "archived_at", flag: "filled" },
+    { key: "last_activity", label: "Last activity", group: "Dates", type: "time", column: "last_activity_at" },
     { key: "added", label: "Added", group: "Dates", type: "time", column: "created_at" },
   ],
   columns: [
     { key: "name", label: "Name", shown: true, fixed: true, sort: ["name"], text: (r) => r.name },
     { key: "kind", label: "Type", shown: true, sort: ["kind"], text: (r) => COMPANY_KIND_LABEL[r.kind] },
     { key: "relationship", label: "Relationship", shown: true, sort: ["relationship"], text: (r) => labelOf(RELATIONSHIPS, r.relationship) },
-    { key: "location", label: "Location", shown: true, sort: ["location"], text: (r) => r.location },
+    { key: "recruiters", label: "Recruiters", shown: true, sort: ["recruiter_count"], ends: SIZE, text: (r) => String(r.recruiter_count) },
+    { key: "submissions", label: "Submissions", shown: true, sort: ["submission_count"], ends: SIZE, text: (r) => String(r.submission_count) },
+    { key: "open", label: "Open submissions", sort: ["open_submission_count"], ends: SIZE, text: (r) => String(r.open_submission_count) },
+    { key: "last_activity", label: "Last activity", shown: true, sort: ["last_activity_at"], newest: true, text: (r, zone) => day(r.last_activity_at, zone) },
+    { key: "location", label: "Location", sort: ["location"], text: (r) => r.location },
     { key: "website", label: "Website", text: (r) => r.website },
+    { key: "email", label: "Email", sort: ["email"], text: (r) => r.email },
+    { key: "phone", label: "Phone", text: (r) => r.phone },
     { key: "added", label: "Added", sort: ["created_at"], newest: true, text: (r, zone) => day(r.created_at, zone) },
   ],
   defaultSort: "name",
-  textColumns: ["name", "website", "email", "location", "notes"],
+  textColumns: ["name", "website", "email", "location", "notes"], // as in search_all()
+  phoneColumn: "phone",
 };
 
 export const CONTACT_LIST: ListDef<ContactListRow> = {
   page: "contacts",
-  source: "contacts",
+  source: "contact_list",
   fields: [
     { key: "name", label: "Name", group: "Contact", type: "text", column: "full_name" },
     { key: "email", label: "Email", group: "Contact", type: "text", column: "email" },
@@ -231,20 +179,30 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
     { key: "company", label: "Company", group: "Contact", type: "choice", column: "company_id", from: "companies", none: "No company" },
     { key: "archived", label: "Archived", group: "Contact", type: "flag", column: "archived_at", flag: "filled" },
     { key: "last_contact", label: "Last contact", group: "Dates", type: "time", column: "last_contacted_at" },
+    { key: "last_activity", label: "Last activity", group: "Dates", type: "time", column: "last_activity_at" },
     { key: "added", label: "Added", group: "Dates", type: "time", column: "created_at" },
   ],
   columns: [
     { key: "name", label: "Name", shown: true, fixed: true, sort: ["full_name"], text: (r) => r.full_name },
+    { key: "company", label: "Company", shown: true, sort: ["company_name"], text: (r) => r.company_name },
     { key: "title", label: "Job title", shown: true, sort: ["title"], text: (r) => r.title },
     { key: "email", label: "Email", shown: true, sort: ["email"], text: (r) => r.email },
     { key: "phone", label: "Phone", shown: true, text: (r) => r.phone },
+    { key: "submissions", label: "Submissions", sort: ["submission_count"], ends: SIZE, text: (r) => String(r.submission_count) },
     { key: "last_contact", label: "Last contact", shown: true, sort: ["last_contacted_at"], newest: true, text: (r, zone) => day(r.last_contacted_at, zone) },
+    { key: "last_activity", label: "Last activity", sort: ["last_activity_at"], newest: true, text: (r, zone) => day(r.last_activity_at, zone) },
     { key: "added", label: "Added", sort: ["created_at"], newest: true, text: (r, zone) => day(r.created_at, zone) },
   ],
   defaultSort: "name",
-  textColumns: ["full_name", "email", "title", "linkedin_url", "notes"],
+  textColumns: ["full_name", "email", "title", "company_name", "linkedin_url", "notes"], // as in search_all()
   phoneColumn: "phone",
 };
+
+/** By name, because a definition holds functions and so cannot go from the server to the browser. */
+export const LISTS = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST } satisfies Record<string, ListDef<never>>;
+export type ListName = keyof typeof LISTS;
+/** All a saved view of the page may use. */
+export const VIEW_LISTS: Record<ListPage, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
 
 /** The visible columns and those that belong only into a file. Days are those of the person. Starts with a UTF-8 mark, for Excel. */
 export function listCsv<Row>(def: ListDef<Row>, state: Pick<ListState, "columns">, rows: Row[], timeZone: string): string {
