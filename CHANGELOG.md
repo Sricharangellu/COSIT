@@ -23,6 +23,8 @@ rename the heading to the date.
   application. The privacy page says what is stored
 - Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
   person recorded, with the resume files, as one ZIP
+- Warning before a job gets a second submission through the same vendor, with the existing one to open. A second one needs a reason, which
+  stays in the history; after a rejected or withdrawn one it only warns. "Date sent" and "Follow up on" are now on every submission
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use

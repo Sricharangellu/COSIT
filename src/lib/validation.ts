@@ -228,6 +228,9 @@ export const submissionSchema = z.object({
   notes: optText(5000),
 });
 
+/** A submission stays with its job, whatever the form says. */
+export const submissionEditSchema = submissionSchema.omit({ job_id: true });
+
 export const submissionStatusSchema = z.object({
   id: z.uuid(),
   status: z.enum(SUBMISSION_STATUSES),
@@ -319,17 +322,20 @@ export const inviteSchema = z.object({
 
 /** The person already has a submission for this job through the same vendor. */
 export type SubmissionConflict = {
-  /** update: no exception possible, only "open the other one". */
+  /** update: no exception possible. When the other one is active, all a person can do is open it. */
   mode: "create" | "update";
   kind: "active" | "closed";
-  /** The existing submission. */
+  /** The existing submission. The newest active one, when there are several. */
   id: string;
+  job_id: string;
   /** Job title. */
   title: string;
   /** null: direct application. */
   vendor: string | null;
-  /** Ready to show: Stage, Rate, RTR, Recruiter, Submitted, Added. Dates in the person's zone. */
+  /** Ready to show: Status, Rate, Submitted or added, RTR, Recruiter. Dates in the person's zone. */
   facts: { label: string; value: string }[];
+  /** More of them through the same vendor, active ones first. */
+  others?: { id: string; label: string }[];
   /** The second warning: another vendor already sent it. */
   alsoSent?: string;
   /** Value for $allowDuplicate. */

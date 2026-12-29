@@ -11,6 +11,7 @@ export const ID = "3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 export const JOB = "4f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 export const VENDOR = "5f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 export const OWNER = "7f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+export const SEEN_AT = "2026-01-01T10:00:00.123456+00:00"; // finer than a Date can hold
 export const SENT_AT = "2026-01-02T10:00:00+00:00";
 
 export const db: {
@@ -24,15 +25,20 @@ export const db: {
 /** A small stand-in for the database that applies the filters of each query. */
 export function from(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
-  let change: "update" | "delete" | null = null;
+  let change: "insert" | "update" | "delete" | null = null;
   let values: Row = {};
   const run = (): Answer => {
     if (change) {
       db.meanwhile?.();
       db.meanwhile = null;
     }
-    const code = change && db.refuse(table, change);
+    const code = db.refuse(table, change ?? "read");
     if (code) return { data: null, error: { code, message: "refused by the test" } };
+    if (change === "insert") {
+      const row = { id: `new-${db.tables[table]!.length}`, ...values };
+      db.tables[table]!.push(row);
+      return { data: [{ ...row }], error: null };
+    }
     const rows = db.tables[table]!.filter((r) => filters.every((f) => f(r)));
     if (change === "update") rows.forEach((r) => Object.assign(r, values));
     if (change === "delete") db.tables[table] = db.tables[table]!.filter((r) => !rows.includes(r));
@@ -46,6 +52,7 @@ export function from(table: string) {
   const query = {
     select: () => query,
     limit: () => query,
+    insert: (v: Row) => ((change = "insert"), (values = v), query),
     update: (v: Row) => ((change = "update"), (values = v), query),
     delete: () => ((change = "delete"), query),
     eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), query),
@@ -76,7 +83,7 @@ export function startEachTest() {
     db.meanwhile = null;
     db.longestList = 0;
     db.refuse = () => null;
-    db.tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [] };
+    db.tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null, created_at: SEEN_AT, updated_at: SEEN_AT }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [] };
   });
 }
 

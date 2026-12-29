@@ -21,6 +21,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
+import { submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
 import { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } from "../../submission-actions";
@@ -30,7 +31,7 @@ import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/
 import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
 import { JobHistory } from "../../_components/job-history";
-import { SaveAnyway } from "../../_components/save-anyway";
+import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
@@ -61,7 +62,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       .eq("job_id", id)
       .order("created_at"),
     supabase.from("companies").select("id, name, kind").order("name"),
-    supabase.from("contacts").select("id, full_name").order("full_name"),
+    supabase.from("contacts").select("id, full_name, company_id").order("full_name"),
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
   ]);
@@ -71,7 +72,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const duplicates = findDuplicateSubmissions(submissions);
   const sent = submissions.some((s) => s.submitted_at);
   const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
-  const usedVendors = new Set(submissions.map((s) => s.vendor_id ?? "direct"));
+  const usedVendors = new Set(submissions.map((s) => s.vendor_id));
+  const marks = submissionMarks(submissions);
 
   return (
     <div className="space-y-6">
@@ -150,7 +152,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <p className="font-semibold">Duplicate submission risk</p>
           <p className="mt-1">
             Your profile has been sent to {job.end_client?.name ?? "this client"} by{" "}
-            {duplicates.map((s) => s.vendor?.name ?? "you directly").join(" and ")}. Many clients reject candidates
+            {[...new Set(duplicates.map((s) => s.vendor?.name ?? "you directly"))].join(" and ")}. Many clients reject candidates
             who arrive through more than one vendor. Confirm which vendor holds your right to represent, and withdraw the
             other.
           </p>
@@ -170,7 +172,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {submissions.map((s) => (
               <li
                 key={s.id}
-                className={`rounded-lg p-4 ring-1 ${duplicates.some((d) => d.id === s.id) ? "bg-amber-50/50 ring-amber-300" : "ring-slate-200"}`}
+                id={`submission-${s.id}`}
+                className={`scroll-mt-4 rounded-lg p-4 ring-1 target:ring-2 target:ring-indigo-500 ${duplicates.some((d) => d.id === s.id) ? "bg-amber-50/50 ring-amber-300" : "ring-slate-200"}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -191,9 +194,20 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                         </>
                       ) : null}
                     </p>
+                    {marks.has(s.id) ? (
+                      <p className="mt-1">
+                        <Badge tone={s.duplicate_reason ? "amber" : "slate"}>{marks.get(s.id)}</Badge>
+                      </p>
+                    ) : null}
+                    {s.duplicate_reason ? (
+                      <p className="mt-1 text-sm wrap-anywhere whitespace-pre-wrap text-slate-600">
+                        Added on {formatDate(s.created_at, false, timeZone)} although {s.vendor ? `a submission through ${s.vendor.name}` : "a direct application"} existed. Reason: {s.duplicate_reason}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-sm text-slate-600">
                       {formatRate(s.rate, s.rate_unit)} · RTR {RTR_LABEL[s.rtr].toLowerCase()}
                       {s.submitted_at ? ` · Submitted ${formatDate(s.submitted_at, false, timeZone)}` : ""}
+                      {s.follow_up_on ? ` · Follow up on ${formatDate(s.follow_up_on, false, "UTC")}` : ""}
                     </p>
                     {search ? <Receipt s={s} /> : null}
                     {s.resume_version_id && search ? (
@@ -219,7 +233,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                           </option>
                         ))}
                       </AutoSubmitSelect>
-                      <SaveAnyway />
+                      <DuplicateQuestion />
                       <noscript><button type="submit">Update</button></noscript>
                     </ActionForm>
                   </div>
@@ -230,9 +244,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="$status_before" value={s.status} />
-                      <SubmissionFields value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
+                      <input type="hidden" name="$version" value={s.updated_at} />
+                      <SubmissionFields used={usedVendors} value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
+                      <DuplicateQuestion />
                       <SubmitButton>Save submission</SubmitButton>
-                      <SaveAnyway />
                     </ActionForm>
                     {s.submitted_at ? (
                       <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
@@ -247,13 +262,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         )}
         <div className="mt-5">
           <Details summary="Add a vendor submission" open={submissions.length === 0}>
-            {companies.some((c) => c.kind === "vendor" && !usedVendors.has(c.id)) || !usedVendors.has("direct") ? null : (
+            {companies.some((c) => c.kind === "vendor" && !usedVendors.has(c.id)) || !usedVendors.has(null) ? null : (
               <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
             )}
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
-              <SubmissionFields jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
+              <SubmissionFields used={usedVendors} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
+              <DuplicateQuestion />
               <SubmitButton>Add submission</SubmitButton>
-              <SaveAnyway />
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
               Vendor not listed? <Link href="/app/companies" className="text-indigo-600 hover:underline">Add it under Vendors &amp; companies</Link>.

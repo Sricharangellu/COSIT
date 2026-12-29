@@ -8,21 +8,31 @@ import { jobSearchEnabled } from "@/lib/env";
 import { addDays, sentDates } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
-import { parseForm, submissionSchema, submissionStatusSchema, type FormState } from "@/lib/validation";
-import { askBeforeDuplicate, dbFailure, edited, finish, getId, keepSharedActivities, refresh, saveIfUnchanged, statusChanged, submittedAt } from "./_lib/action-helpers";
+import { parseForm, submissionEditSchema, submissionSchema, submissionStatusSchema, type FormState } from "@/lib/validation";
+import { askBeforeSaving, dbFailure, edited, explainConflict, finish, getId, keepSharedActivities, refresh, saveIfUnchanged, statusChanged, submissionChanged, submittedAt } from "./_lib/action-helpers";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
 
-type SubmissionInput = z.output<typeof submissionSchema>;
+type Current = {
+  status: SubmissionStatus;
+  submitted_at: string | null;
+  confirmed_on: string | null;
+  vendor_id: string | null;
+  job_id: string;
+  resume_version_id: string | null;
+  updated_at: string;
+};
 
-/** What to save from the submission form. Dates and the resume only when the form has them. */
-async function submissionRow(input: SubmissionInput, current: { submitted_at: string | null; resume_version_id?: string | null } | null) {
+/** What to save from the submission form. The resume only when the form has it. */
+async function submissionRow<T extends z.output<typeof submissionEditSchema>>(input: T, current: Current | null) {
   const { sent_on, ...row } = input;
   const before = current?.submitted_at ?? null;
   const resume = await resumeUsed(row.resume_version_id, current?.resume_version_id);
-  if (sent_on === undefined || row.confirmed_on === undefined) return { row: { ...row, ...submittedAt(row.status, before), ...resume } };
-  const dates = sentDates({ status: row.status, sent_on, confirmed_on: row.confirmed_on }, before, new Date(), await getTimeZone());
+  if (sent_on === undefined) return { row: { ...row, ...submittedAt(row.status, before), ...resume } };
+  // Without its own field the saved confirmation counts: it must still fit the date sent.
+  const confirmed_on = row.confirmed_on === undefined ? (current?.confirmed_on ?? null) : row.confirmed_on;
+  const dates = sentDates({ status: row.status, sent_on, confirmed_on }, before, new Date(), await getTimeZone());
   if ("error" in dates) return { error: { error: dates.error, fieldErrors: { [dates.field]: dates.error } } satisfies FormState };
   return { row: { ...row, ...dates, ...resume } };
 }
@@ -39,17 +49,10 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
   if (parsed.error) return parsed.error;
   const { row, error: refused } = await submissionRow(parsed.data, null);
   if (refused) return refused;
-  const ask = await askBeforeDuplicate(supabase, formData, parsed.data);
+  const { ask, exception } = await askBeforeSaving(supabase, formData, parsed.data);
   if (ask) return ask;
-  const { error } = await supabase.from("submissions").insert({ ...row, user_id: user.id });
-  if (error) {
-    return dbFailure(
-      error,
-      parsed.data.vendor_id
-        ? "This vendor already has a submission for this job. Update that one instead."
-        : "You already have a direct application for this job.",
-    );
-  }
+  const { error } = await supabase.from("submissions").insert({ ...row, ...exception, user_id: user.id });
+  if (error) return error.code === "23505" ? explainConflict(supabase, parsed.data) : dbFailure(error);
   refresh();
   return { ok: true };
 }
@@ -57,25 +60,26 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
 export async function updateSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  const parsed = parseForm(submissionSchema, formData);
+  const parsed = parseForm(submissionEditSchema, formData);
   if (parsed.error) return parsed.error;
   const { data: current, error: missing } = await supabase
     .from("submissions")
-    .select(jobSearchEnabled() ? "submitted_at, status, resume_version_id" : "submitted_at, status")
+    .select("submitted_at, status, confirmed_on, vendor_id, job_id, resume_version_id, updated_at")
     .eq("id", id)
-    .single<{ status: SubmissionStatus; submitted_at: string | null; resume_version_id?: string | null }>();
+    .single<Current>();
   // Without the date it was sent, saving could replace it with today.
   if (missing) return missing.code === "PGRST116" ? { error: "That no longer exists. Refresh and try again." } : dbFailure(missing);
-  // An old form still holds the old status. Saving that could turn a sent submission into one that was never sent.
-  const before = formData.get("$status_before");
-  if (current.status !== before) return statusChanged(current.status);
+  // An old form still holds old values. Saving those could turn a sent submission into one that was never sent.
+  if (current.status !== formData.get("$status_before")) return statusChanged(current.status);
+  if (current.updated_at !== formData.get("$version")) return submissionChanged();
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;
-  const ask = await askBeforeDuplicate(supabase, formData, { ...parsed.data, id }, current.status);
+  const next = { id, job_id: current.job_id, vendor_id: parsed.data.vendor_id, status: parsed.data.status };
+  const { ask } = await askBeforeSaving(supabase, formData, next, current);
   if (ask) return ask;
-  const { saved, refused: changed } = await saveIfUnchanged(supabase, id, current.status, row);
+  const { saved, refused: changed } = await saveIfUnchanged(supabase, id, current, row);
   if (changed) return changed;
-  return edited(saved, "This vendor already has a submission for this job.");
+  return saved.error?.code === "23505" ? explainConflict(supabase, next, current) : edited(saved);
 }
 
 export async function setSubmissionStatus(_: FormState, formData: FormData): Promise<FormState> {
@@ -96,11 +100,13 @@ export async function setSubmissionStatus(_: FormState, formData: FormData): Pro
   if (!current) return finish({ data: null, error }, "Nothing was saved.");
   // The list, or the question that "Save anyway" answers, can be older than a change made elsewhere.
   if (current.status !== formData.get("$status_before")) return statusChanged(current.status);
-  const ask = await askBeforeDuplicate(supabase, formData, { id, job_id: current.job_id, vendor_id: current.vendor_id, status }, current.status);
+  const next = { id, job_id: current.job_id, vendor_id: current.vendor_id, status };
+  const { ask } = await askBeforeSaving(supabase, formData, next, current);
   if (ask) return ask;
-  const change = { status, ...submittedAt(status, current.submitted_at), ...(status === "prospect" && jobSearchEnabled() ? { confirmed_on: null } : {}) };
-  const { saved, refused } = await saveIfUnchanged(supabase, id, current.status, change);
-  return refused ?? finish(saved, "Nothing was saved.");
+  const change = { status, ...submittedAt(status, current.submitted_at), ...(status === "prospect" ? { confirmed_on: null } : {}) };
+  const { saved, refused } = await saveIfUnchanged(supabase, id, { status: current.status }, change);
+  if (refused) return refused;
+  return saved.error?.code === "23505" ? explainConflict(supabase, next, current) : finish(saved, "Nothing was saved.");
 }
 
 /** The person followed up, so ask again after their usual number of days. */

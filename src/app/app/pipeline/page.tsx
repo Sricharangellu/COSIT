@@ -13,7 +13,7 @@ import {
 } from "@/lib/domain";
 import type { SubmissionWithRefs } from "@/lib/types";
 import { setSubmissionStatus } from "../submission-actions";
-import { SaveAnyway } from "../_components/save-anyway";
+import { DuplicateQuestion } from "../_components/duplicate-question";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
@@ -77,7 +77,7 @@ export default async function PipelinePage() {
                               </option>
                             ))}
                           </AutoSubmitSelect>
-                          <SaveAnyway />
+                          <DuplicateQuestion />
                         </ActionForm>
                       </li>
                     ))}

@@ -2,11 +2,13 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { requireUser } from "@/lib/auth";
-import { SENT_TO_CLIENT, SUBMISSION_STATUS_LABEL, wouldDuplicate, type SubmissionStatus } from "@/lib/domain";
+import { formatDate } from "@/components/ui";
+import { RTR_LABEL, SENT_TO_CLIENT, SUBMISSION_STATUS_LABEL, formatRate, wouldDuplicate, type RateUnit, type RtrStatus, type SubmissionStatus } from "@/lib/domain";
 import { logError } from "@/lib/log";
 import { getTimeZone } from "@/lib/request-timezone";
+import { duplicateReasonSchema, isActive, onRoute, sameRoute, type RouteRow } from "@/lib/submission-rules";
 import { localToIso } from "@/lib/timezone";
-import type { FormState } from "@/lib/validation";
+import type { FormState, SubmissionConflict } from "@/lib/validation";
 
 // What the actions in src/app/app share. Never add "use server" here: every function exported from such a file can be called by
 // anyone over the network, and these trust that the action has already called requireUser().
@@ -16,6 +18,7 @@ type DbError = { code?: string; message: string } | null;
 
 export function dbFailure(error: DbError, duplicateMessage = "That already exists."): FormState {
   if (error?.code === "23505") return { error: duplicateMessage };
+  if (error?.code === "P0001") return { error: error.message }; // written for the person, in the migrations
   if (error?.code === "23503") return { error: "A linked record no longer exists. Refresh and try again." };
   return { error: `Something went wrong saving that. Please try again. Reference: ${logError("personal records", error)}` };
 }
@@ -52,10 +55,10 @@ export function refresh(...paths: string[]) {
   for (const p of paths) revalidatePath(p);
 }
 
-/** A prospect has not been submitted; anything further gets stamped once. Withdrawing does not mean it was sent. */
-export function submittedAt(status: string, existing: string | null | undefined) {
+/** Stamped once, by the first status that means it was sent. Rejected and Withdrawn keep what there is: neither says that it was sent. */
+export function submittedAt(status: SubmissionStatus, existing: string | null | undefined) {
   if (status === "prospect") return { submitted_at: null };
-  return existing || status === "withdrawn" ? {} : { submitted_at: new Date().toISOString() };
+  return existing || !SENT_TO_CLIENT.has(status) ? {} : { submitted_at: new Date().toISOString() };
 }
 
 /**
@@ -68,39 +71,136 @@ export function keepSharedActivities(supabase: Supabase, column: "company_id" | 
   return supabase.from("activities").update({ [column]: null }).in(column, ids).or(others.map((c) => `${c}.not.is.null`).join(","));
 }
 
-/** Many clients reject someone who arrives twice, so ask before a submission becomes the second one that was sent. */
-export async function askBeforeDuplicate(
-  supabase: Supabase,
-  formData: FormData,
-  next: { id?: string; job_id: string; vendor_id: string | null; status: SubmissionStatus },
-  before: SubmissionStatus = "prospect",
-): Promise<FormState | null> {
-  if (formData.get("$allowDuplicate") || SENT_TO_CLIENT.has(before) || !SENT_TO_CLIENT.has(next.status)) return null;
+type JobRoute = RouteRow & {
+  submitted_at: string | null;
+  rate: number | null;
+  rate_unit: RateUnit;
+  rtr: RtrStatus;
+  duplicate_reason: string | null;
+  vendor: { name: string } | null;
+  recruiter: { full_name: string } | null;
+  job: { title: string } | null;
+};
+type Next = { id?: string; job_id: string; vendor_id: string | null; status: SubmissionStatus };
+type Before = { status: SubmissionStatus; vendor_id: string | null };
+
+/** Every submission of the job, as the questions before saving need them. */
+async function routesOf(supabase: Supabase, jobId: string): Promise<{ rows: JobRoute[]; refused?: undefined } | { rows?: undefined; refused: FormState }> {
   const { data, error } = await supabase
     .from("submissions")
-    .select("id, status, vendor_id, vendor:companies(name)")
-    .eq("job_id", next.job_id);
-  if (error) return finish({ data: null, error }, "Nothing was saved.");
-  const others = data as unknown as { id: string; status: SubmissionStatus; vendor_id: string | null; vendor: { name: string } | null }[];
-  // The database refuses the same vendor twice, with its own message.
-  if (others.some((s) => s.id !== next.id && s.vendor_id === next.vendor_id)) return null;
-  const sent = wouldDuplicate(others, next.id ?? "", next.status);
-  if (!sent) return null;
-  const who = sent.vendor_id ? `Already sent by ${sent.vendor?.name ?? "another vendor"}.` : "You already applied directly.";
-  const duplicate = `${who} Many clients reject candidates who arrive twice. Nothing was saved yet.`;
-  return { error: duplicate, fieldErrors: { duplicate, duplicateStatus: next.status } };
+    .select("id, status, vendor_id, created_at, submitted_at, rate, rate_unit, rtr, duplicate_reason, vendor:companies(name), recruiter:contacts(full_name), job:jobs(title)")
+    .eq("job_id", jobId);
+  if (error) return { refused: { error: `We couldn't check for an existing submission. Nothing was saved. Try again. Reference: ${logError("personal records", error)}` } };
+  return { rows: data as unknown as JobRoute[] };
 }
 
-export const statusChanged = (now: SubmissionStatus): FormState => {
-  refresh(); // the form shows what was saved elsewhere; what was typed in other fields stays
-  return { error: `Nothing was saved: the status changed to ${SUBMISSION_STATUS_LABEL[now]} after you opened this form. Check the form, then save again.` };
-};
+const willBeSent = (next: Next, before?: Before) => SENT_TO_CLIENT.has(next.status) && !(before && SENT_TO_CLIENT.has(before.status));
 
-/** Saves only while the status is still the one the person saw, for another save at the same moment. */
-export async function saveIfUnchanged(supabase: Supabase, id: string, before: SubmissionStatus, values: object) {
-  const saved = await supabase.from("submissions").update(values).eq("id", id).eq("status", before).select("id");
+/** The warning about a submission that this job already has through the same vendor. */
+async function conflictWith(rows: JobRoute[], next: Next, before: Before | undefined): Promise<FormState & { conflict: SubmissionConflict }> {
+  const [found, ...others] = onRoute(rows, next) as [JobRoute, ...JobRoute[]];
+  const timeZone = await getTimeZone();
+  const day = (value: string) => formatDate(value, false, timeZone);
+  const mode = before ? "update" : "create";
+  const kind = isActive(found) ? "active" : "closed";
+  const sent = willBeSent(next, before) ? wouldDuplicate(rows.filter((r) => r.vendor_id !== next.vendor_id), next.id ?? "", next.status) : null;
+  const twice = "Many clients reject candidates who arrive twice.";
+  const error = `Nothing was saved. This job already has ${next.vendor_id ? "a submission through this vendor" : "a direct application"}.`;
+  return {
+    error,
+    fieldErrors: { duplicate: error }, // shown in the question itself; a form without the question shows `error`
+    conflict: {
+      mode,
+      kind,
+      id: found.id,
+      job_id: next.job_id,
+      title: found.job?.title ?? "This job",
+      vendor: next.vendor_id ? (found.vendor?.name ?? "This vendor") : null,
+      facts: [
+        { label: "Status", value: SUBMISSION_STATUS_LABEL[found.status] },
+        { label: "Rate", value: found.rate === null ? "No rate" : formatRate(found.rate, found.rate_unit) },
+        found.submitted_at ? { label: "Submitted", value: `Submitted ${day(found.submitted_at)}` } : { label: "Added", value: `Not sent yet, added ${day(found.created_at)}` },
+        { label: "RTR", value: `RTR ${RTR_LABEL[found.rtr].toLowerCase()}` },
+        ...(found.recruiter ? [{ label: "Recruiter", value: `Recruiter ${found.recruiter.full_name}` }] : []),
+      ],
+      ...(others.length ? { others: others.map((o) => ({ id: o.id, label: `${SUBMISSION_STATUS_LABEL[o.status]}, ${day(o.submitted_at ?? o.created_at)}` })) } : {}),
+      // Only with a way to go on. Otherwise there is nothing to decide about the other vendor yet.
+      ...(sent && (mode === "create" || kind === "closed")
+        ? { alsoSent: `${sent.vendor_id ? `${sent.vendor?.name ?? "Another vendor"} has also sent you to this job.` : "You also applied directly to this job."} ${twice}` }
+        : {}),
+      submitAs: next.status,
+    },
+  };
+}
+
+/**
+ * The questions before a submission is saved. First: this job already has one through the same vendor. Then: another vendor already sent
+ * the person, and many clients reject someone who arrives twice. Returns the question, or what an exception saves with the submission.
+ * `before` is the saved submission when it is a change; the database then allows no second active one.
+ */
+export async function askBeforeSaving(
+  supabase: Supabase,
+  formData: FormData,
+  next: Next,
+  before?: Before,
+): Promise<{ ask: FormState; exception?: undefined } | { ask?: undefined; exception: { duplicate_of?: string; duplicate_reason?: string } }> {
+  const moved = !before || before.vendor_id !== next.vendor_id;
+  const checkRoute = !before || (isActive(next) && (moved || !isActive(before)));
+  const sends = willBeSent(next, before);
+  if (!checkRoute && !sends) return { exception: {} };
+  const { rows, refused } = await routesOf(supabase, next.job_id);
+  if (refused) return { ask: refused };
+
+  const found = checkRoute ? sameRoute(rows, next) : null;
+  const mayReopen = !moved && (found?.kind === "closed" || rows.some((r) => r.id === next.id && r.duplicate_reason)); // its reason was given
+  if (found && !mayReopen) {
+    const question = await conflictWith(rows, next, before);
+    const chosen = found.kind === "closed" ? formData.get("$again") === found.row.id : !before && formData.get("$duplicateOf") === found.row.id;
+    if (!chosen) return { ask: question };
+    let exception = {};
+    if (found.kind === "active") {
+      const reason = duplicateReasonSchema.safeParse(formData.get("duplicate_reason") ?? "");
+      if (!reason.success) {
+        const message = reason.error.issues[0]!.message;
+        return { ask: { ...question, fieldErrors: { ...question.fieldErrors, duplicate_reason: message } } };
+      }
+      exception = { duplicate_of: found.row.id, duplicate_reason: reason.data };
+    }
+    return question.conflict.alsoSent && !formData.get("$allowDuplicate") ? { ask: question } : { exception };
+  }
+
+  const sent = sends && !formData.get("$allowDuplicate") ? wouldDuplicate(rows, next.id ?? "", next.status) : null;
+  if (!sent) return { exception: {} };
+  const who = sent.vendor_id ? `Already sent by ${sent.vendor?.name ?? "another vendor"}.` : "You already applied directly.";
+  const duplicate = `${who} Many clients reject candidates who arrive twice. Nothing was saved yet.`;
+  return { ask: { error: duplicate, fieldErrors: { duplicate, duplicateStatus: next.status } } };
+}
+
+/** After the database refused a second active submission (23505): show the one that was saved meanwhile. */
+export async function explainConflict(supabase: Supabase, next: Next, before?: Before): Promise<FormState> {
+  const { rows, refused } = await routesOf(supabase, next.job_id);
+  if (refused) return refused;
+  if (sameRoute(rows, next)?.kind === "active") return conflictWith(rows, next, before);
+  return { error: "Nothing was saved: the submissions of this job changed at the same moment. Try again." };
+}
+
+const changedElsewhere = (what: string): FormState => {
+  refresh(); // the form shows what was saved elsewhere; what was typed in other fields stays
+  return { error: `Nothing was saved: ${what} after you opened this form. Check the form, then save again.` };
+};
+export const statusChanged = (now: SubmissionStatus) => changedElsewhere(`the status changed to ${SUBMISSION_STATUS_LABEL[now]}`);
+export const submissionChanged = () => changedElsewhere("this submission changed");
+
+/**
+ * Saves only while the submission is still as the person saw it, for another save at the same moment. A form gives `updated_at` too, always as
+ * the text the database gave: a Date would lose its last digits.
+ */
+export async function saveIfUnchanged(supabase: Supabase, id: string, seen: { status: SubmissionStatus; updated_at?: string }, values: object) {
+  const update = supabase.from("submissions").update(values).eq("id", id).eq("status", seen.status);
+  const saved = await (seen.updated_at === undefined ? update : update.eq("updated_at", seen.updated_at)).select("id");
   if (saved.error || saved.data.length) return { saved };
   const now = await supabase.from("submissions").select("status").eq("id", id).maybeSingle<{ status: SubmissionStatus }>();
   if (now.error) return { saved, refused: dbFailure(now.error) };
-  return { saved, refused: now.data ? statusChanged(now.data.status) : undefined };
+  if (!now.data) return { saved };
+  return { saved, refused: now.data.status === seen.status ? submissionChanged() : statusChanged(now.data.status) };
 }

@@ -2,10 +2,11 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import { dayKey } from "@/lib/timezone";
 import type { Company, Contact, Submission } from "@/lib/types";
-import { CompanyOptions, ContactOptions } from "./options";
+import { CompanyOptions } from "./options";
+import { RecruiterSelect } from "./recruiter-select";
 
 type CompanyRef = Pick<Company, "id" | "name" | "kind">;
-type ContactRef = Pick<Contact, "id" | "full_name">;
+type ContactRef = Pick<Contact, "id" | "full_name" | "company_id">;
 
 export function SubmissionFields({
   value,
@@ -15,9 +16,12 @@ export function SubmissionFields({
   resumes,
   suggested,
   timeZone,
+  used,
 }: {
   value?: Partial<Submission>;
   timeZone: string;
+  /** The vendors that already have a submission for this job, and null for a direct application. */
+  used: ReadonlySet<string | null>;
   /** The resume versions to choose from. Also shows the other fields of the job search. */
   resumes?: { id: string; label: string; archived: boolean }[];
   suggested?: string;
@@ -26,22 +30,20 @@ export function SubmissionFields({
   contacts: ContactRef[];
 }) {
   const p = value?.id ?? "new-sub";
+  const known = (vendor: string | null) => (used.has(vendor) && !(value && value.vendor_id === vendor) ? " (already on this job)" : "");
   // The keys: a saved value can change outside this form, and the field could keep showing the old one, which the next save
   // would bring back. A field that the other tab also changed shows the other tab's value. Everything else the person typed stays.
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <input type="hidden" name="job_id" value={jobId} />
+      {value ? null : <input type="hidden" name="job_id" value={jobId} />}
       <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
         <Select key={value?.vendor_id} id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
-          <option value="">Direct application</option>
-          <CompanyOptions companies={companies} kinds={["vendor"]} current={value?.vendor_id} />
+          <option value="">Direct application{known(null)}</option>
+          <CompanyOptions companies={companies.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
         </Select>
       </Field>
       <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>
-        <Select key={value?.recruiter_id} id={`${p}-recruiter_id`} name="recruiter_id" defaultValue={value?.recruiter_id ?? ""}>
-          <option value="">None</option>
-          <ContactOptions contacts={contacts} />
-        </Select>
+        <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={companies} contacts={contacts} />
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
         <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
@@ -75,6 +77,12 @@ export function SubmissionFields({
       <Field label="Next step" htmlFor={`${p}-next_step`}>
         <Input key={value?.next_step} id={`${p}-next_step`} name="next_step" placeholder="Client interview Tue 2pm" defaultValue={value?.next_step ?? ""} />
       </Field>
+      <Field label="Date sent" htmlFor={`${p}-sent_on`} hint="Empty: the day you mark it as sent.">
+        <Input key={value?.submitted_at} id={`${p}-sent_on`} name="sent_on" type="date" defaultValue={value?.submitted_at ? dayKey(new Date(value.submitted_at), timeZone) : ""} />
+      </Field>
+      <Field label="Follow up on" htmlFor={`${p}-follow_up_on`} hint={resumes ? "Empty: some days after it was sent." : undefined}>
+        <Input key={value?.follow_up_on} id={`${p}-follow_up_on`} name="follow_up_on" type="date" defaultValue={value?.follow_up_on ?? ""} />
+      </Field>
       {resumes ? (
         <>
         <Field label="Resume used" htmlFor={`${p}-resume_version_id`} hint={value ? undefined : "Choose what you actually send."}>
@@ -87,9 +95,6 @@ export function SubmissionFields({
             ))}
           </Select>
         </Field>
-        <Field label="Date sent" htmlFor={`${p}-sent_on`} hint="Empty: the day you mark it as sent.">
-          <Input key={value?.submitted_at} id={`${p}-sent_on`} name="sent_on" type="date" defaultValue={value?.submitted_at ? dayKey(new Date(value.submitted_at), timeZone) : ""} />
-        </Field>
         <Field label="Where you applied" htmlFor={`${p}-portal`}>
           <Input key={value?.portal} id={`${p}-portal`} name="portal" maxLength={300} placeholder="Company careers page" defaultValue={value?.portal ?? ""} />
         </Field>
@@ -98,9 +103,6 @@ export function SubmissionFields({
         </Field>
         <Field label="Confirmation number" htmlFor={`${p}-confirmation_ref`}>
           <Input key={value?.confirmation_ref} id={`${p}-confirmation_ref`} name="confirmation_ref" maxLength={200} defaultValue={value?.confirmation_ref ?? ""} />
-        </Field>
-        <Field label="Follow up on" htmlFor={`${p}-follow_up_on`} hint="Empty: some days after it was sent.">
-          <Input key={value?.follow_up_on} id={`${p}-follow_up_on`} name="follow_up_on" type="date" defaultValue={value?.follow_up_on ?? ""} />
         </Field>
         <Field label="What you tailored" htmlFor={`${p}-tailoring_notes`} className="sm:col-span-2">
           <Textarea key={value?.tailoring_notes} id={`${p}-tailoring_notes`} name="tailoring_notes" rows={2} placeholder="Moved the forecasting project up" defaultValue={value?.tailoring_notes ?? ""} />

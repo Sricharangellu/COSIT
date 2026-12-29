@@ -100,8 +100,7 @@ together they can fail with "Cannot find module './routes.js'". The browser suit
 3112, which are set only in the `build:test` command. `npm run test:e2e` runs every suite in `tests/e2e/`, goes on after a failure and ends with
 a summary. `npm run test:e2e -- launch crm` runs only those.
 
-`launch.mjs` runs twice: with the database as it is on live, and with all migrations while the job search is still switched off. The second is
-what live will be between the two steps of that release.
+Every suite runs on a database with all migrations, also where the job search is switched off: a release changes the database first.
 
 **Browser tests on a Mac:** `npm ci && npx playwright install chromium`, then download the PostgREST version
 named in `.github/workflows/ci.yml` and set `POSTGREST` to its path. It needs `libpq` (`brew install libpq`).

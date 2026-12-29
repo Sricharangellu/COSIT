@@ -21,13 +21,33 @@ describe("deleteCompany", () => {
     expect((await remove()).error).toMatch(/^Nothing was deleted\. You were sent to a job through this company.*Keep it.*change the vendor of that submission first/);
     expect(db.tables.companies).toHaveLength(1);
   });
-  it("explains the clash of an unsent submission with a direct application", async () => {
-    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "23505" : null);
+  it("explains the clash with a direct application that was added at the same moment", async () => {
+    db.refuse = (table, change) => {
+      if (table !== "companies" || change !== "delete") return null;
+      db.tables.submissions!.push({ id: "direct", job_id: JOB, vendor_id: null, status: "prospect", submitted_at: null });
+      return "23505";
+    };
     expect((await remove()).error).toMatch(/^Nothing was deleted\. .*direct application.*Remove/);
   });
+  it("still says that nothing was deleted when the clash is gone again", async () => {
+    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "23505" : null);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. .*changed at the same moment/);
+  });
+  it("explains the clash of two unsent submissions through it for one job", async () => {
+    db.tables.submissions!.push({ id: "exception", job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null });
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. A job has two unsent submissions through this company/);
+    expect(db.tables.companies).toHaveLength(1);
+  });
+  it("does not count closed submissions as a clash, as the database does not", async () => {
+    db.tables.submissions!.push(
+      { id: "again", job_id: JOB, vendor_id: VENDOR, status: "withdrawn", submitted_at: null },
+      { id: "direct", job_id: JOB, vendor_id: null, status: "rejected", submitted_at: SENT_AT },
+    );
+    await expect(remove()).rejects.toThrow("redirect /app/companies");
+  });
   it("finds the clash among many submissions, asking for at most 100 jobs at a time", async () => {
-    db.tables.submissions = Array.from({ length: 250 }, (_, i) => ({ id: `s${i}`, job_id: `j${i}`, vendor_id: VENDOR, submitted_at: null }));
-    db.tables.submissions.push({ id: "direct", job_id: "j249", vendor_id: null, submitted_at: null });
+    db.tables.submissions = Array.from({ length: 250 }, (_, i) => ({ id: `s${i}`, job_id: `j${i}`, vendor_id: VENDOR, status: "prospect", submitted_at: null }));
+    db.tables.submissions.push({ id: "direct", job_id: "j249", vendor_id: null, status: "prospect", submitted_at: null });
     expect((await remove()).error).toMatch(/direct application/);
     expect(db.longestList).toBe(100);
   });
