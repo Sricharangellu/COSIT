@@ -29,6 +29,7 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `job_events` | History of jobs and their submissions, with the person | that person | triggers |
 | `gmail_suggestions` | Results of the last 90 days of checks for contacts in Gmail, without text or subject | that person | that person |
 | `page_filters` | The date filter that each page remembers | that person | that person |
+| `link_reads` | When a person had a link read, for the limit. Never which link | nobody | `take_link_read()` |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
 
 The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).
@@ -78,10 +79,36 @@ For personal workspaces, since `20261230000000_submission_integrity.sql`:
 | `notes` | Both empty: that they changed, never the text |
 | `override` | The reason of an exception |
 | `deleted` | On the job: vendor and last status of a deleted submission |
-| `contacted`, `rtr_expiry`, `interview` | Allowed, not written yet |
+| `contacted` | `yes` or empty |
+| `rtr_expiry` | The day |
+| `interview` | State and time in UTC: `scheduled 2027-01-05T15:00:00Z` |
 
 `actor_id` is empty for entries from before that migration. A deleted job is in `audit_logs` as `job.deleted`, with its title.
 A correction of the date sent alone leaves no entry.
+
+## Stage of a submission
+
+`submissions.pipeline_stage` is a generated column. Nobody can write it; `status`, `rtr` and `contacted_at` decide.
+
+| Stage | Comes from |
+| --- | --- |
+| `new` | `prospect`, RTR not requested, not contacted |
+| `vendor_contacted` | `prospect`, and `contacted_at` is set or RTR is declined |
+| `rtr_pending`, `rtr_signed` | `prospect` with that RTR |
+| `submitted` | `submitted` or `screening` |
+| `interview`, `offer`, `hired`, `rejected`, `withdrawn` | `interviewing`, `offer`, `accepted`, `rejected`, `withdrawn` |
+
+`rtr_expires_on` belongs to a signed RTR. The app empties it when the RTR is no longer signed; the database does not check that, because the
+version of the app before it does not know the column.
+
+## Vendors and recruiters
+
+- `companies.relationship`: `active`, `preferred`, `paused`, `avoid`, or empty for not set.
+- `archived_at` on companies and contacts hides them from lists and choices. Submissions and history stay.
+- In a personal workspace a contact who is the recruiter of a sent submission cannot be deleted (`P0001`). `merge_contacts()` still works, because
+  it moves the submissions first. Deleting the workspace or the account works too.
+- When a contact changes company, a note goes to the contact and the old company. Submissions keep the vendor they were sent through.
+- `similar_companies()` warns about the same name, the same website or a similar name. It never blocks.
 
 ## Jobs that look alike
 

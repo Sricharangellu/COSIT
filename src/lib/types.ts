@@ -30,6 +30,11 @@ export type Company = {
   website: string | null;
   location: string | null;
   notes: string | null;
+  relationship: "active" | "preferred" | "paused" | "avoid" | null; // null: not set
+  address: string | null;
+  email: string | null;
+  phone: string | null;
+  archived_at: string | null; // hidden from lists and choices
   created_at: string;
 };
 
@@ -44,6 +49,7 @@ export type Contact = {
   notes: string | null;
   last_contacted_at: string | null;
   gmail_read_at: string | null;
+  archived_at: string | null; // hidden from lists and choices
   created_at: string;
 };
 
@@ -83,6 +89,10 @@ export type Submission = {
   rate: number | null;
   rate_unit: RateUnit;
   rtr: RtrStatus;
+  rtr_expires_on: string | null;
+  contacted_at: string | null;
+  /** Worked out by the database from status, rtr and contacted_at. Never written. */
+  pipeline_stage: "new" | "vendor_contacted" | "rtr_pending" | "rtr_signed" | "submitted" | "interview" | "offer" | "hired" | "rejected" | "withdrawn";
   submitted_at: string | null;
   resume_version_id: string | null;
   resume_used_on: string | null;
