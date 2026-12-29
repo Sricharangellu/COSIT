@@ -2,15 +2,36 @@ import { getTimeZone } from "@/lib/request-timezone";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Field, Input, Select, Textarea, formatDate } from "@/components/ui";
 import { ACTIVITY_KINDS, ACTIVITY_KIND_LABEL } from "@/lib/domain";
-import type { Activity } from "@/lib/types";
+import type { Activity, Contact } from "@/lib/types";
 import { createActivity, deleteActivity } from "../actions";
+import { ContactOptions } from "./options";
+import { WithSelect } from "./with-select";
 
 type Links = { company_id?: string; contact_id?: string; job_id?: string; submission_id?: string };
 
-/** Notes, call logs, email links and meetings for one record, with a form to add more. */
-export async function ActivityLog({ activities, links, title = "Activity" }: { activities: Activity[]; links: Links; title?: string }) {
+/**
+ * Notes, call logs, email links and meetings for one record, with a form to add more.
+ * Pass `contacts` to ask who it was with and to name them on each entry. `likely` holds the ids of the people it usually is:
+ * if that is one person, a call, email or meeting starts with them.
+ */
+export async function ActivityLog({
+  activities,
+  links,
+  title = "Activity",
+  contacts = [],
+  likely = [],
+}: {
+  activities: Activity[];
+  links: Links;
+  title?: string;
+  contacts?: Pick<Contact, "id" | "full_name">[];
+  likely?: (string | null)[];
+}) {
   const timeZone = await getTimeZone();
   const p = Object.values(links)[0] ?? "x";
+  const people = [...new Set(likely.filter(Boolean))];
+  const onlyPerson = (people.length === 1 && people[0]) || "";
+  const names = new Map(contacts.map((c) => [c.id, c.full_name]));
   return (
     <Card>
       <CardTitle>{title}</CardTitle>
@@ -30,6 +51,13 @@ export async function ActivityLog({ activities, links, title = "Activity" }: { a
             <Input id={`${p}-act-when`} name="occurred_at" type="datetime-local" />
           </Field>
         </div>
+        {contacts.length > 0 ? (
+          <Field label="With (optional)" htmlFor={`${p}-act-contact`}>
+            <WithSelect id={`${p}-act-contact`} name="contact_id" likely={onlyPerson}>
+              <ContactOptions contacts={contacts} />
+            </WithSelect>
+          </Field>
+        ) : null}
         <Field label="What happened" htmlFor={`${p}-act-summary`}>
           <Textarea id={`${p}-act-summary`} name="summary" placeholder="Called John, he'll submit me to ABC by Friday." required />
         </Field>
@@ -50,6 +78,7 @@ export async function ActivityLog({ activities, links, title = "Activity" }: { a
                 <p className="text-sm whitespace-pre-wrap text-slate-800">{a.summary}</p>
                 <p className="mt-1 text-xs text-slate-500">
                   {formatDate(a.occurred_at, true, timeZone)}
+                  {a.contact_id && names.has(a.contact_id) ? ` · with ${names.get(a.contact_id)}` : null}
                   {a.link_url ? (
                     <>
                       {" · "}

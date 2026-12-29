@@ -22,13 +22,11 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    // Same message whether the email exists or not.
-    return {
-      error:
-        error.code === "email_not_confirmed"
-          ? "Confirm your email first. Check your inbox for the link we sent."
-          : "Email or password is incorrect.",
-    };
+    if (error.code === "email_not_confirmed") return { error: "Confirm your email first. Check your inbox for the link we sent." };
+    // Same message whether the email exists or not. Supabase reports a blocked account without checking the password.
+    if (error.code === "invalid_credentials" || error.code === "user_banned") return { error: "Email or password is incorrect." };
+    logError("sign in", error);
+    return { error: "Sign-in isn't working right now. Wait a few minutes, then try again." };
   }
   redirect(safeNext(formData.get("$next")) ?? "/app");
 }

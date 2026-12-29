@@ -5,18 +5,17 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { logError } from "@/lib/log";
 import { requireUser } from "@/lib/auth";
-import { ReadError, must } from "@/lib/query";
-import { GmailAuthError, decryptToken, revokeToken } from "@/lib/gmail";
-import type { ContactEmail } from "@/lib/gmail-parse";
-import { accessTokenFor, loadConnection, logEmailsFor } from "@/lib/gmail-sync";
+import { ReadError } from "@/lib/query";
+import { GmailAuthError, GmailLimitError, decryptToken, revokeToken } from "@/lib/gmail";
+import { all } from "./_components/search-data";
+import { SaveError, accessTokenFor, loadConnection, logEmailsFor, type SyncContact } from "@/lib/gmail-sync";
 import type { FormState } from "@/lib/validation";
-
-const FIRST_SYNC_DAYS = 90;
-const DAY = 86400;
 
 function failure(e: unknown): FormState {
   const reference = logError("gmail", e);
   if (e instanceof ReadError) return { error: `We couldn't read your data. Please try again. Reference: ${reference}` };
+  if (e instanceof SaveError) return { error: `We couldn't save your emails. Please try again. Reference: ${reference}` };
+  if (e instanceof GmailLimitError) return { error: "Google limits how much COSIT can read per minute. Wait a minute, then try again." };
   return {
     error:
       e instanceof GmailAuthError
@@ -28,10 +27,13 @@ function failure(e: unknown): FormState {
 /** Pulls emails exchanged with saved contacts and logs each one once as an "Email" activity. */
 export async function syncGmail(): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  const startedAt = Date.now();
   let conn, contacts;
   try {
     conn = await loadConnection(supabase, user.id);
-    contacts = must(await supabase.from("contacts").select("id, email, company_id, full_name").not("email", "is", null));
+    contacts = await all<SyncContact>((from, to) =>
+      supabase.from("contacts").select("id, email, company_id, full_name, gmail_read_at").not("email", "is", null).order("created_at").order("id").range(from, to),
+    );
   } catch (e) {
     return failure(e);
   }
@@ -40,34 +42,33 @@ export async function syncGmail(): Promise<FormState> {
     return { error: "No contacts with an email yet. Open Contacts → Suggested from Gmail to add the people you email." };
   }
 
-  const startedAt = new Date();
-  // Re-scan a day of overlap so nothing at the boundary is missed; duplicates are ignored.
-  const since = conn.last_synced_at
-    ? new Date(conn.last_synced_at).getTime() / 1000 - DAY
-    : startedAt.getTime() / 1000 - FIRST_SYNC_DAYS * DAY;
-
-  let added = 0;
+  let result;
   try {
-    added = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), contacts as ContactEmail[], since);
-    const { error } = await supabase
-      .from("gmail_connections")
-      .update({ last_synced_at: startedAt.toISOString(), last_error: null })
-      .eq("user_id", user.id);
-    // The emails are saved. Without the time, the next sync only looks further back.
+    result = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), contacts, startedAt);
+    // While emails remain, the old time stays.
+    const time = result.readUntil === null ? {} : { last_synced_at: new Date(result.readUntil).toISOString() };
+    const { error } = await supabase.from("gmail_connections").update({ ...time, last_error: null }).eq("user_id", user.id).eq("google_email", conn.google_email);
+    // The emails are saved. Only the time shown on the Profile page is old.
     if (error) logError("gmail sync time", error);
   } catch (e) {
     const { error } = await supabase
       .from("gmail_connections")
       .update({ last_error: e instanceof GmailAuthError ? "Google access expired. Reconnect Gmail." : "Last sync failed." })
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .eq("google_email", conn.google_email);
     if (error) logError("gmail sync result", error);
     revalidatePath("/app", "layout");
     return failure(e);
   }
 
   revalidatePath("/app", "layout");
-  return { ok: true, message: added === 1 ? "1 new email logged." : `${added} new emails logged.` };
+  const { added, readUntil } = result;
+  const message = added === 1 ? "1 new email logged." : `${added} new emails logged.`;
+  return { ok: true, message: readUntil === null ? `${message} Not everything is read yet. Press Sync now again in a minute to continue.` : message };
 }
+
+/** Text for ilike that matches only itself: % and _ are wildcards there. */
+const exact = (v: string) => v.replace(/[%_\\]/g, (m) => `\\${m}`);
 
 const suggestionSchema = z.object({
   email: z.email().max(254).transform((v) => v.toLowerCase()),
@@ -95,13 +96,13 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details and try again." };
   const { email, full_name, title, company_name } = parsed.data;
 
-  const { data: dupe, error: unread } = await supabase.from("contacts").select("id").ilike("email", email).limit(1);
+  const { data: dupe, error: unread } = await supabase.from("contacts").select("id").ilike("email", exact(email)).limit(1);
   if (unread) return failure(new ReadError(unread));
   if (dupe?.length) return { error: "You already have a contact with that email." };
 
   let companyId: string | null = null;
   if (company_name) {
-    const { data: found, error: unread } = await supabase.from("companies").select("id").ilike("name", company_name).limit(1);
+    const { data: found, error: unread } = await supabase.from("companies").select("id").ilike("name", exact(company_name)).limit(1);
     if (unread) return failure(new ReadError(unread));
     if (found?.length) {
       companyId = found[0]!.id;
@@ -119,24 +120,28 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
   const { data: contact, error } = await supabase
     .from("contacts")
     .insert({ full_name, email, title, company_id: companyId, user_id: user.id })
-    .select("id, email, company_id, full_name")
+    .select("id, email, company_id, full_name, gmail_read_at")
     .single();
   if (error) return { error: `Couldn't save the contact. Try again. Reference: ${logError("gmail new contact", error)}` };
 
   let logged = 0;
-  let missed = "";
+  let rest = "";
   try {
     const conn = await loadConnection(supabase, user.id);
-    const since = Date.now() / 1000 - FIRST_SYNC_DAYS * DAY;
-    if (conn) logged = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), [contact as ContactEmail], since);
+    if (conn) {
+      const { added, readUntil } = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), [contact as SyncContact], Date.now());
+      logged = added;
+      if (readUntil === null) rest = " Not everything is read yet. Press Sync now on your Profile page in a minute to continue.";
+    }
   } catch (e) {
-    missed = ` Their emails could not be logged. To try again, delete the contact and save it from here once more. Reference: ${logError("gmail new contact", e)}`;
+    rest = ` Their emails could not be logged. Press Sync now on your Profile page to try again. Reference: ${logError("gmail new contact", e)}`;
   }
 
   revalidatePath("/app", "layout");
   return {
     ok: true,
-    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${missed}`,
+    link: `/app/contacts/${contact.id}`,
+    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${rest}`,
   };
 }
 
@@ -180,7 +185,10 @@ export async function loadSuggestions(): Promise<SuggestionsResult> {
   if (!conn) return { ok: false, notConnected: true, error: "Connect Gmail on your Profile page to see suggestions." };
   try {
     const { contactSuggestions } = await import("@/lib/gmail-sync");
-    const suggestions = await contactSuggestions(supabase, conn);
+    const contacts = await all<{ email: string }>((from, to) =>
+      supabase.from("contacts").select("email").not("email", "is", null).order("id").range(from, to),
+    );
+    const suggestions = await contactSuggestions(conn, contacts);
     const { error } = await supabase
       .from("gmail_connections")
       .update({ last_scanned_at: new Date().toISOString() })
