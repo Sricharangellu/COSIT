@@ -32,6 +32,10 @@ rename the heading to the date.
 - One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
+- A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
+  Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
+  (`20261226400000_page_filters.sql` before the app)
+
 **Fixed**
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays
