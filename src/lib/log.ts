@@ -11,6 +11,15 @@ export function codeOf(error: unknown): string {
   return "unknown";
 }
 
+/**
+ * Whether the sign-in service could not answer: no connection, a fault of its own, too many requests, or an answer that is not its own.
+ * Then nobody knows whether the person is signed in, or whether a password or link is right.
+ */
+export function signInDown(error: unknown): boolean {
+  const { name, status } = (error ?? {}) as { name?: unknown; status?: unknown };
+  return name === "AuthRetryableFetchError" || name === "AuthUnknownError" || status === 429 || (typeof status === "number" && status >= 500);
+}
+
 /** Logs and records where and what kind of problem, and returns a reference the person can give to support. */
 export function logError(place: Place, error: unknown): string {
   const reference = randomBytes(4).toString("hex");

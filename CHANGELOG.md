@@ -44,6 +44,13 @@ rename the heading to the date.
 - The dashboard, company and contact pages no longer scroll sideways on a phone, and the lists of contacts and companies fit a tablet
 - The dashboard and the pipeline load only what they show, and the dashboard counts more than 1,000 submissions
 - Changing a status from an old open page no longer overwrites a status that was changed elsewhere meanwhile
+- A date typed without its time is no longer dropped while COSIT says "Task added.": the form asks for the time and keeps what was typed
+- After a refused save, the first field with a problem gets the focus and its message is read out. "Try again" on an error page loads the page again,
+  and the keyboard stays at a delete button when it asks for confirmation
+- Losing the connection while saving no longer replaces the page: the form and its text stay, with a message
+- When sign-in is not working, COSIT says so instead of "Email or password is incorrect" or "link expired", keeps people logged in, and logs it.
+  The hourly check notices it too. Logging out then still works on the device in use
+- A sign-up link works only in the browser that signed up, so nobody can be logged in to someone else's account by a link
 - Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
 - Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
   change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted

@@ -108,6 +108,7 @@ export async function startFakeSupabase(port, database) {
   }
 
   async function auth(path, who, body, method, query) {
+    if (path === "health") return [200, { name: "GoTrue" }];
     if (path === "user") {
       const { rows } = await pool.query("select id, email from auth.users where id = $1", [who?.sub]);
       if (rows[0] && method === "PUT") passwords.set(rows[0].email, body.password);
@@ -153,6 +154,7 @@ export async function startFakeSupabase(port, database) {
   const apiErrors = [];
   const calls = []; // "GET /rest/v1/contacts?..." for every database call
   let refuse = null;
+  let authDown = null;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname.startsWith("/rest/v1/")) {
@@ -176,6 +178,11 @@ export async function startFakeSupabase(port, database) {
       target.on("error", () => (res.headersSent ? res.destroy() : res.writeHead(502).end()));
       return req.pipe(target);
     }
+    const authHeaders = { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" };
+    if (authDown) {
+      res.writeHead(authDown, authHeaders);
+      return res.end(JSON.stringify({ code: authDown === 429 ? "over_request_rate_limit" : "unexpected_failure", msg: "refused by the test" }));
+    }
     if (url.pathname === "/auth/v1/verify") return res.writeHead(303, { location: await openLink(url) }).end();
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -186,7 +193,7 @@ export async function startFakeSupabase(port, database) {
     } catch (e) {
       out = { code: e.code, message: e.message };
     }
-    res.writeHead(status, { "content-type": "application/json" });
+    res.writeHead(status, authHeaders);
     res.end(out === undefined ? undefined : JSON.stringify(out));
   });
   try {
@@ -202,6 +209,8 @@ export async function startFakeSupabase(port, database) {
     calls,
     /** Refuses the database calls for which `test` returns true, until called with null. */
     refuse: (test) => (refuse = test),
+    /** The sign-in service answers everything with this status, until called with null. */
+    authDown: (status) => (authDown = status),
     emails,
     renewed,
     /** A session as the browser holds it when its hour is over. */
