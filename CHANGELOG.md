@@ -33,6 +33,12 @@ rename the heading to the date.
 - Four controls that always apply, the path of a task as a diagram, and Trello as the task board
 
 **Fixed**
+- Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
+  change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted
+- Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
+  Before, a large mailbox made it fail, or it skipped emails
+- Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`
+- When the stored Gmail access can no longer be read, COSIT asks you to connect Gmail again instead of trying again later
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails
@@ -56,6 +62,7 @@ rename the heading to the date.
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
+- `20261226200000_gmail_contact_reads.sql`, also before the code goes live: up to when Gmail was read for each contact
 - After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026

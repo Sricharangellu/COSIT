@@ -43,6 +43,9 @@ workspace ─┬─ members ── role ── permissions
 
 Tasks and activities can link to a company, contact, job or submission.
 
+`contacts.gmail_read_at` says up to when Gmail was read for that address. A trigger empties it when the address changes or another Gmail
+account is connected; then the next sync looks back 90 days.
+
 ## Roles
 
 | Role | CRM | Recruiting | Finance | People | Billing |

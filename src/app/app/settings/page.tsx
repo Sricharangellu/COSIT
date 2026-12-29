@@ -1,4 +1,4 @@
-import { maybe } from "@/lib/query";
+import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -17,6 +17,8 @@ import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
 export const metadata: Metadata = { title: "Profile" };
+/** Seconds. Also for the actions on this page: a Gmail sync can take most of it. */
+export const maxDuration = 60;
 
 const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   connected: { tone: "ok", text: "Gmail connected. Add the people you email from Contacts → Suggested from Gmail." },
@@ -46,6 +48,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const timeZone = await getTimeZone();
   const profile = maybe(profileRes);
   const gmail = maybe(gmailRes);
+  // Contacts from before the last sync that were never read. The person's own address never is.
+  const unread = gmail?.last_synced_at
+    ? must(
+        await supabase
+          .from("contacts")
+          .select("id")
+          .is("gmail_read_at", null)
+          .lt("created_at", gmail.last_synced_at)
+          .not("email", "ilike", gmail.google_email.replace(/[%_\\]/g, (m) => `\\${m}`))
+          .limit(1),
+      )
+    : [];
   const prefs = jobSearchEnabled() ? await loadPreferences(supabase) : null;
   const notice = params.gmail ? GMAIL_NOTICE[params.gmail] : undefined;
 
@@ -118,6 +132,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 {gmail.last_scanned_at ? ` Last scanned for suggestions ${formatDate(gmail.last_scanned_at, true, timeZone)}.` : ""}
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}
+              {unread.length ? <p>The next sync looks back 90 days, so emails you deleted from COSIT may appear again once.</p> : null}
               <div className="flex flex-wrap items-start gap-3">
                 <Link href="/app/contacts/suggestions" className={buttonClass.secondary}>
                   Suggested contacts
