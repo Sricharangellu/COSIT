@@ -3,7 +3,7 @@
 The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 29, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-**The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each release its own yes.
+**The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each merge and release its own yes.
 
 ## In short
 
@@ -34,7 +34,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-12 | Part | A menu on each card, usable by keyboard | Drag and drop | 2 |
 | AC-13 | Yes | Vendor, rate and next step on each card | The other fields of section 6.3: recruiter, dates, alerts | 2 |
 | AC-14 | No | Separate search on contacts and companies | One search in the header over everything | 3 |
-| AC-15 | Part | Status or type on jobs and companies. A date filter for contacts waits for review | The other fields of section 7.2 | 3 |
+| AC-15 | Part | Status or type on jobs and companies. Contacts have a date filter on `dev` | The other fields of section 7.2 | 3 |
 | AC-16 | Part | Companies combine type and name | Combining every filter, chips, counts | 3 |
 | AC-17 | No | | Saved views | 3 |
 | AC-18 | No | The pipeline is a board only | A submission table that shares its filters with the board | 3 |
@@ -124,7 +124,7 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 | 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks | Phase 2 |
 | 6 | Reminders by email need an email service and the owner's domain | First inside COSIT, email later | Phase 4 |
 | 7 | AI costs money per use, and so far the rule is: no paid AI | Phases 1 to 5 with fixed rules. Decide on a provider and a budget before phase 6 | Phase 6 |
-| 8 | An earlier decision puts AI after billing. The PRD has no phase for billing | Plan billing between phases 3 and 6, once decision 1 is made | Phase 6 |
+| 8 | An earlier decision puts AI after billing. The PRD has no phase for billing | Build billing between phases 3 and 6, and start charging when decision 1 allows it | Phase 6 |
 
 ## How to plan from this
 
