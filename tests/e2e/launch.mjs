@@ -189,8 +189,9 @@ for (const migrations of ["live", "all"]) await runInBrowser(
       assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Date sent|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
-    assert.equal(await ann.getByText(/resume/i).count(), 1, "only the sentence about deleting");
+    assert.equal(await ann.getByText(/resume/i).count(), 0, "the privacy page does not mention resumes yet");
     assert.equal(await ann.getByText(/You can download/).count(), 0);
+    await ann.getByText(/Submissions that were sent\s+stay until your account is deleted/).waitFor();
     step("the job search pages that are not released yet stay hidden");
     // Hostile text that got into the HTML of a page must not run, and every page has a code of its own.
     const intruder = await person();

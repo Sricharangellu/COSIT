@@ -80,7 +80,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Location" htmlFor="location">
               <Input id="location" name="location" placeholder="Dallas, TX" defaultValue={profile?.location ?? ""} />
             </Field>
-            <Field label="Work authorization" htmlFor="work_authorization" hint="Only you can see this.">
+            <Field label="Work authorization" htmlFor="work_authorization" hint="Other users cannot see this.">
               <Input id="work_authorization" name="work_authorization" placeholder="H-1B, GC, US Citizen…" defaultValue={profile?.work_authorization ?? ""} />
             </Field>
             <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -153,9 +153,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           ) : (
             <div className="space-y-3 text-sm text-slate-700">
               <p>
-                Connect Gmail to log emails you exchange with your saved contacts automatically. COSIT reads only the
-                sender, recipients, subject and date of those emails. It never sends, deletes or changes mail, and you can
-                disconnect at any time.
+                Connect Gmail to log emails with your saved contacts when you press Sync now or save a suggested contact.
+                To suggest contacts, COSIT also looks at other emails and opens the text of some of them to find a name,
+                title, company and phone number. It stores the details it finds, not the text. It never sends, deletes or changes mail, and
+                you can disconnect at any time. <Link href="/privacy" className="underline">What COSIT reads and stores</Link>
               </p>
               <p className="text-slate-500">
                 Early access with limited places. Google has not reviewed COSIT yet, so it shows a warning before you connect.

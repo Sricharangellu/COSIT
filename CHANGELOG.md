@@ -43,6 +43,7 @@ rename the heading to the date.
   (`20261226400000_page_filters.sql` before the app)
 
 **Fixed**
+- The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays
 - Editing a submission or a job keeps its vendor or end client after the type of that company was changed
