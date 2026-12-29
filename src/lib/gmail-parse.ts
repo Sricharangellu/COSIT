@@ -90,7 +90,7 @@ export function parseMailboxes(header: string | undefined): Mailbox[] {
   for (const m of text.matchAll(re)) {
     const email = (m[3] ?? m[4] ?? "").trim().toLowerCase();
     if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) continue;
-    const name = (m[1] ?? m[2] ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const name = (m[1] ?? m[2] ?? "").replace(/\s+/g, " ").trim().slice(0, 200).toWellFormed();
     out.push({ email, name });
   }
   return out;

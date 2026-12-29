@@ -181,6 +181,12 @@ const isRecruiting = (title: string) => /\b(recruit\w*|sourcer|talent|staffing|h
 
 /** "Sammie Recruiter" -> Sammie, Recruiter. A title alone, such as "Senior Recruiter", stays a name for the user to correct. */
 function splitSenderName(raw: string): { name: string; title: string | null } {
+  // "Priya Nair - SSI People", "Raj Patel (ABC Staff)": the rest is a title or a company.
+  const cut = /^([^|(]{2,}?)(?:\s+[-–—@]\s+|\s*[|(]\s*|\s+(?:at|from)\s+)(.+)$/i.exec(raw);
+  if (cut) {
+    const rest = cut[2]!.replace(/\)\s*$/, "").trim();
+    return { name: nameNormalizer(cut[1]!), title: isTitle(rest) ? rest : null };
+  }
   const all = words(raw.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/\s-\s/g, " ").replace(/[_\s,|()–]+/g, " "));
   let at = all.length;
   while (at > 0 && isTitle(all.slice(at - 1).join(" "))) at -= 1;
@@ -217,7 +223,7 @@ function ownLines(text: string): string[] {
 const segments = (line: string) => line.split(/\s*[|•·,;]\s*|\s+[-–—]\s+/).map((v) => v.trim()).filter(Boolean);
 const isCapital = (w: string) => /^[\p{Lu}\p{N}]/u.test(w);
 /** "SSI People", "Tata Consultancy Services": capitals, and few words. */
-const looksLikeCompany = (v: string) => v.length <= 80 && words(v).length <= 6 && words(v).every((w) => isCapital(w) || /^(of|and|&|the|for)$/.test(w)) && isCapital(v) && !isTitle(v) && !CLIENT.test(v);
+const looksLikeCompany = (v: string) => v.length <= 80 && words(v).length <= 6 && words(v).every((w) => isCapital(w) || /^(of|and|&|the)$/.test(w)) && isCapital(v) && !isTitle(v) && !CLIENT.test(v);
 
 /**
  * Whether these words are the sender's name. Every word must be part of the name or address they write from. `signed`: the place shows that it
@@ -238,8 +244,9 @@ function isSenderName(v: string, s: Pick<Sender, "email" | "senderName">, signed
 
 /** The number in "Direct: 555-010-7150 x12", but not in "Call my doctor: 555-010-7150". */
 function phoneIn(part: string): string | null {
-  const phone = PHONE.exec(part);
-  const rest = phone ? letters(part.replace(phone[0], "").replace(/\b(ext|x)[.:]?\s*\d+/i, "")) : "";
+  const text = part.replace(WEB, "").replace(/\b(e|e-?mail)\s*:\s*$/i, "");
+  const phone = PHONE.exec(text);
+  const rest = phone ? letters(text.replace(phone[0], "").replace(/\b(ext|x)\b[.:]?\s*-?\s*\d*|\bx\d+/i, "")) : "";
   return phone && /^(direct|desk|office|work|phone|ph|tel|telephone|cell|cellphone|mobile|mob|contact|whatsapp|m|p|o|c|d|t)?(number|no|line)?$/.test(rest) ? formatPhone(phone[0]) : null;
 }
 
@@ -310,14 +317,15 @@ export function contactExtractor(text: string, s: Pick<Sender, "email" | "sender
     if (found.company && found.title) break;
     const intro = /\b(my name is|I am|I'm|I’m|myself|this is)\s+(.{2,160})/i.exec(line);
     const said = intro?.[2]!.split(/[.!?]\s+(?=\p{Lu})/u)[0] ?? "";
-    const role = /^(?:[\p{L}.'’ -]{2,40},\s*)?(?:an?|the)\s+([\w ./&-]{4,60}?)\s+(?:with|at|from|for|of)\b/iu.exec(said)?.[1];
+    const role = /^(?:[\p{L}.'’ -]{2,40},\s*(?:an?|the)?|(?:an?|the))\s*\b([\w ./&-]{4,60}?)\s+(?:with|at|from|for|of)\b/iu.exec(said)?.[1];
     const isRole = Boolean(role && isTitle(role)) && !/this is/i.test(intro![1]!);
     if (!isRole && !isSenderName(words(said)[0]?.replace(/,$/, "") ?? "", s, false)) continue;
     if (!found.title && isRole) [found.title, found.titleSource] = [role!, "text"];
     const employer = /^(.*?)\b(?:with|at|from|of|representing)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'-]*(?: [\p{Lu}\p{N}&][\p{L}\p{N}&.'-]*){0,4})/u.exec(said);
     const name = employer?.[2]!.replace(/[.']+$/, "") ?? "";
-    const aboutJob = /\b(contract|project|role|position|job|opening|requirement|hiring|looking)\b/i.test(employer?.[1] ?? "") || CLIENT.test(employer?.[1] ?? "");
-    if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && !aboutJob))) [found.company, found.companySource] = [name, "text"];
+    // Another name than in the address counts only right after the sender's name or title: "Raj from X", not "Raj, hiring for X".
+    const direct = (employer?.[1] ?? "").split(/,|\band\b/).map((v) => v.trim().replace(/^(an?|the)\s+/i, "")).filter(Boolean).every((v) => isSenderName(v, s, false) || isTitle(v));
+    if (!found.company && name && looksLikeCompany(name) && (fitsSite(name, s.email) || (COMPANY_WORD.test(name) && direct))) [found.company, found.companySource] = [name, "text"];
   }
   // The company's name anywhere in the text, exactly as in the address.
   if (!found.company) {
@@ -434,7 +442,7 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
       if (exclusion) return { ...base, ...nothing, phone: null, kind, exclusion, confidence: ["bulk", "content", "transactional"].includes(exclusion) ? 80 : 95 };
       const confidence =
         { recruiter: 65, potential: 35, unknown: 10 }[kind as "recruiter" | "potential" | "unknown"] + (signed ? 10 : 0) + (found.company ? 10 : 0) + (found.phone ? 5 : 0) + (s.written ? 10 : 0);
-      return { ...base, kind, exclusion, confidence, name: found.name!.slice(0, 120), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
+      return { ...base, kind, exclusion, confidence, name: found.name!.slice(0, 120).toWellFormed(), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
     });
   return suggestionRanker(contactDeduplicator(suggestionRanker(list), contacts));
 }

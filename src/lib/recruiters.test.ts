@@ -232,6 +232,37 @@ describe("what is not a detail of the sender", () => {
     expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People, 12 Main Street, Dallas", "sam@ssipeople.com").company).toBe("SSI People");
   });
 
+  it.each([
+    "I'm Raj, recruiting a Java developer at Cognizant Technologies", "My name is Raj and I am working with Infosys Technologies to fill a Java seat",
+    "This is Raj reaching out on behalf of Wipro Technologies", "This is Raj reaching out from Dallas for Wipro Technologies",
+  ])("the client in an introduction: %s", (intro) => expect(read("Raj Patel", `${intro}.\nThanks,\nRaj Patel\nTechnical Recruiter`)).toMatchObject({ title: "Technical Recruiter", company: null }));
+
+  it("the client below the title", () => {
+    expect(read("Raj Patel", "Thanks,\nRaj Patel\nTechnical Recruiter\nHiring for Infosys Technologies").company).toBeNull();
+  });
+
+  it.each(["Raj from Zenith Global Inc", "Raj Patel, a Technical Recruiter with Zenith Global Inc", "Raj, Technical Recruiter at Zenith Global Inc"])("but the own company is one: This is %s", (intro) => {
+    expect(read("Raj Patel", `Hi, this is ${intro}.`)).toMatchObject({ company: "Zenith Global Inc", companySource: "text" });
+  });
+
+  it.each([
+    ["Priya Nair - SSI People", "priya@ssipeople.com", "SSI People"], ["Priya Nair (ABC Staff)", "priya@abcstaff.com", "ABC Staff"], ["Priya Nair | Zenith Global Inc", "priya@zgi.com", "Zenith Global Inc"],
+    ["Nair, Priya", "priya@ssipeople.com", "SSI People"], ["Priya Nair at SSI People", "p@ssipeople.com", "SSI People"],
+  ])("a company in the sender's name: %s", (sender, email, company) => {
+    const text = `Role for you\nRegards,\nPriya Nair\nTechnical Recruiter\n${company}`;
+    expect(one({ from: `"${sender}" <${email}>`, subject: "Role", text })).toMatchObject({ kind: "recruiter", name: "Priya Nair", title: "Technical Recruiter", company });
+  });
+
+  it("half an emoji, which the database refuses", () => {
+    const s = one({ from: `${"a".repeat(199)}\u{1F600} <sam@acme.com>`, subject: "Role" });
+    expect(s.senderName.isWellFormed() && s.name!.isWellFormed()).toBe(true);
+    expect(one({ from: `${"a".repeat(119)}\u{1F600} <sam@acme.com>`, subject: "Role" }).name!.isWellFormed()).toBe(true);
+  });
+
+  it.each(["P: 555-010-7150 E: sam@acme.com", "Office: 555-010-7150 Ext - 102", "Phone: 555.010.7150 Email: sam@acme.com"])("the number in %j", (line) => {
+    expect(read("Sam Lee", `Regards\nSam Lee\nRecruiter\n${line}`).phone).toBe("(555) 010-7150");
+  });
+
   it("an address in the same line as the company", () => {
     expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nSSI People | 100 Main St, Edison, NJ 08820", "sam@ssipeople.com").company).toBe("SSI People");
     expect(read("Sam Lee", "Regards\nSam Lee\nRecruiter\nBright Staffing LLC | 100 Main St, Edison, NJ 08820").company).toBe("Bright Staffing LLC");
