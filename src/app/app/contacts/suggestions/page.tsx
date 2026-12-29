@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { SuggestionList } from "./suggestion-list";
 
 export const metadata: Metadata = { title: "Suggested contacts" };
+/** Seconds. Also for the actions on this page, which read Gmail. */
+export const maxDuration = 60;
 
 export default async function SuggestionsPage() {
   await requireUser();

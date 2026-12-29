@@ -40,6 +40,17 @@ rename the heading to the date.
 - When sign-in is not working, COSIT says so instead of "Email or password is incorrect" or "link expired", keeps people logged in, and logs it.
   The hourly check notices it too. Logging out then still works on the device in use
 - A sign-up link works only in the browser that signed up, so nobody can be logged in to someone else's account by a link
+- Undoing a release with GitHub's Revert button now reaches the live site. Before, Vercel skipped that build
+- Gmail sync also finds the last 90 days of emails with a contact you add by hand or give another email address. The first sync after this
+  change looks back 90 days for all contacts, which brings back emails that were skipped before, and also logged emails you deleted
+- Gmail sync reads up to 200 emails at a time, stays below Google's limit per minute, and says when to press "Sync now" again for the rest.
+  Before, a large mailbox made it fail, or it skipped emails
+- Saving a suggested contact no longer confuses similar addresses or company names that contain `_` or `%`
+- When the stored Gmail access can no longer be read, COSIT asks you to connect Gmail again instead of trying again later
+- On a phone, the menu shows every page and marks the one you are on
+- On a phone, tapping a field no longer makes the page zoom in, and tasks are easier to tick off
+- Example text, finished tasks and empty tick boxes are easier to see
+- A call logged on a job or company page can name the person, and shows them. COSIT then stops telling you to call someone you just called
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails
@@ -63,6 +74,7 @@ rename the heading to the date.
 
 **Database**
 - Needs the changes in `supabase/release/apply.sql` before the code goes live
+- `20261226200000_gmail_contact_reads.sql`, also before the code goes live: up to when Gmail was read for each contact
 - After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
 
 ## Dec 22, 2026
