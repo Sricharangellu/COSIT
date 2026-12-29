@@ -30,8 +30,7 @@ person ─┬─ facts
 | | `content` | The text, for comparing and scoring |
 | | `file_name`, `file_type`, `file_size`, `file_sha256` | The file's details and fingerprint, worked out by the database. All or none |
 | `resume_files` | `data` | The file itself, PDF or Word, up to 1 MB. Apart, so that lists stay fast |
-| `job_events` | `kind` | `stage` (job), `status` (submission) or `resume` (version used) |
-| | `old_value`, `new_value`, `created_at` | What changed, and when |
+| `job_events` | | What changed, when and by whom: see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md#history) |
 | `profile_facts` | `kind`, `title`, `details`, `years` | A skill, job, project, degree, certificate or achievement |
 | | `skills` | The skills this fact is evidence for |
 | | `evidence` | Where it can be checked |
