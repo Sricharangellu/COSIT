@@ -2,8 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_PERIOD, parsePeriod, periodKey } from "@/lib/activity-period";
 import { logError } from "@/lib/log";
+import { maybe } from "@/lib/query";
 
-// The date filter that each page remembers for a person. Only a convenience: when it cannot be read, the page opens with its own default.
+// The date filter that each page remembers for a person. When it cannot be read, the page shows an error: opening with the default would
+// show another list than the one the person chose, without a word.
 
 /** For each page the dates it can filter by. The first one is the default. Mirrors the check on page_filters. */
 export const PAGE_FILTERS = {
@@ -19,8 +21,7 @@ export const defaultFilter = (page: FilterPage): PageFilter => ({ period: PAGE_F
 const valid = (page: FilterPage, f: PageFilter) => parsePeriod(f.period) !== null && (PAGE_FILTERS[page].fields as readonly string[]).includes(f.field);
 
 export async function loadPageFilter(supabase: SupabaseClient, page: FilterPage): Promise<PageFilter> {
-  const { data, error } = await supabase.from("page_filters").select("period, field:date_field").eq("page", page).maybeSingle<PageFilter>();
-  if (error) logError("personal records", error);
+  const data = maybe(await supabase.from("page_filters").select("period, field:date_field").eq("page", page).maybeSingle<PageFilter>());
   return data && valid(page, data) ? data : defaultFilter(page);
 }
 
