@@ -1,18 +1,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { GmailLimitError, decryptToken, getAccessToken, getMessageMeta, listMessageIds, type GmailMessageMeta } from "@/lib/gmail";
+import { GmailLimitError, decryptToken, getAccessToken, getMessageMeta, getMessageText, listMessageIds, type GmailMessageMeta } from "@/lib/gmail";
 import { codeOf } from "@/lib/log";
 import { maybe, must } from "@/lib/query";
 import {
   buildQuery,
   chunk,
   messageToActivity,
-  suggestContacts,
   type ContactEmail,
-  type ContactSuggestion,
   type EmailActivity,
-  type SavedCompany,
 } from "@/lib/gmail-parse";
+import { collectSenders, findRecruiters, mayOpen, type SavedCompany, type SavedContact, type Suggestion } from "@/lib/recruiters";
 
 /**
  * One press of the button reads about this many emails, and starts no further batch after MAX_MS.
@@ -29,6 +27,9 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const ADDRESSES_PER_QUERY = 20;
 const SUGGESTION_SCAN = 200;
+/** Emails opened to find a signature: at most this many, and per person. With the scan this stays below Google's limit. */
+const MAX_TEXTS = 60;
+const TEXTS_EACH = 2;
 
 /** Our own database refused to save, so the message must not blame Gmail. */
 export class SaveError extends Error {
@@ -224,15 +225,45 @@ async function markRead(supabase: SupabaseClient, userId: string, conn: GmailCon
   return true;
 }
 
-/** People from the last 90 days of mail who are not saved contacts yet. Nothing here is stored. */
-export async function contactSuggestions(
-  conn: GmailConnection,
-  contacts: { email: string }[],
-  companies: SavedCompany[],
-): Promise<ContactSuggestion[]> {
+/**
+ * Checks the last 90 days of mail for people who are not contacts yet. Opens the text only of emails from company addresses or about jobs,
+ * and keeps none of it.
+ */
+export async function contactSuggestions(conn: GmailConnection, contacts: SavedContact[], companies: SavedCompany[]): Promise<Suggestion[]> {
   const accessToken = await accessTokenFor(conn);
   const ids = await listMessageIds(accessToken, "newer_than:90d -category:promotions -category:social -category:forums -in:chats", SUGGESTION_SCAN);
-  const existing = new Set(contacts.map((c) => c.email.trim().toLowerCase()));
-  const metas = await fetchMetas(accessToken, ids);
-  return suggestContacts(metas, conn.google_email, existing, companies);
+  const saved = new Set(contacts.map((c) => c.email?.trim().toLowerCase()));
+  const senders = collectSenders(await fetchMetas(accessToken, ids), conn.google_email).filter((s) => !saved.has(s.email));
+  // First the newest email of everyone, then the one before. Whoever wrote about jobs goes first.
+  const open = senders.filter(mayOpen).sort((a, b) => Number(b.aboutJobs) - Number(a.aboutJobs));
+  const read = [...new Set(Array.from({ length: TEXTS_EACH }, (_, n) => open.flatMap((s) => s.readable.slice(n, n + 1))).flat())].slice(0, MAX_TEXTS);
+  const texts = new Map<string, string>();
+  for (const batch of chunk(read, BATCH)) for (const [id, text] of await Promise.all(batch.map(async (id) => [id, await getMessageText(accessToken, id)] as const))) texts.set(id, text);
+  return findRecruiters(senders, texts, contacts, companies);
+}
+
+/** Replaces what the check before found. The subject of the last email is only shown, not stored. */
+export async function storeSuggestions(supabase: SupabaseClient, userId: string, found: Suggestion[]): Promise<void> {
+  const processed_at = new Date().toISOString();
+  for (const batch of chunk(found, IDS_PER_LOOKUP)) {
+    const rows = batch.map((s) => ({
+      user_id: userId,
+      email: s.email,
+      sender_name: s.senderName || null,
+      kind: s.kind,
+      exclusion_reason: s.exclusion,
+      confidence: s.confidence,
+      full_name: s.name,
+      title: s.title,
+      title_source: s.titleSource,
+      company: s.company,
+      company_source: s.companySource,
+      phone: s.phone,
+      processed_at,
+    }));
+    const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email" });
+    if (error) throw new SaveError(error);
+  }
+  const { error } = await supabase.from("gmail_suggestions").delete().eq("user_id", userId).lt("processed_at", processed_at);
+  if (error) throw new SaveError(error);
 }

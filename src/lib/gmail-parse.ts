@@ -72,7 +72,7 @@ export function messageToActivity(
 }
 
 // ---------------------------------------------------------------------------
-// Contact suggestions: people the user actually corresponds with
+// Addresses and names. src/lib/recruiters.ts decides who is suggested.
 // ---------------------------------------------------------------------------
 export type Mailbox = { name: string; email: string };
 
@@ -94,7 +94,7 @@ export function parseMailboxes(header: string | undefined): Mailbox[] {
 
 const AUTOMATED_LOCAL =
   /^(no-?reply|do-?not-?reply|donotreply|notifications?|notify|mailer-daemon|postmaster|bounces?|alerts?|news(letter)?|digest|marketing|updates?|automated|system|calendar-notification|jobalerts?|jobs-noreply|invitations?)([._+-]|$)/;
-const FREE_MAIL = new Set([
+export const FREE_MAIL = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
   "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "zoho.com", "gmx.com", "yandex.com", "mail.com",
   "comcast.net", "att.net", "verizon.net", "sbcglobal.net", "bellsouth.net", "cox.net", "charter.net", "optonline.net", "earthlink.net",
@@ -112,75 +112,10 @@ export function isAutomatedAddress(email: string): boolean {
   return /(^|\.)(bounce|mailer|email|e|em|mail|news|notifications?)\.[^.]+\.[a-z]+$/.test(domain) && local.length > 20;
 }
 
-/** Pages of many companies, so such a website does not say which company it is. */
-const SHARED_SITE = new Set(["linkedin.com", "facebook.com"]);
-/** Writes to its users under a person's name. Suggested only when the user wrote to them. */
-const SERVICE = /(^|\.)supabase\.(com|io)$/;
-/** Texts forwarded by Google Voice: the address stands for a phone number, not for a person at Google. */
-const FORWARDED_TEXT = /@txt\.voice\.google\.com$/;
-
 /** "mail.tek-systems.co.uk" -> "tek-systems.co.uk" */
-function siteOf(domain: string): string {
+export function siteOf(domain: string): string {
   const parts = domain.split(".");
   return parts.slice(parts.length >= 3 && /^(co|com|net|org|ac|gov)$/.test(parts.at(-2)!) ? -3 : -2).join(".");
-}
-
-const COMPANY_WORD =
-  /^(.{3,}?)(incorporated|inc|llc|corp|infotech|technologies|technology|tech|solutions|systems|consulting|consultants|staffing|recruiting|recruitment|resources|services|software|people|talent|partners|group|global)$/;
-/** Words that only look like a name with one of the words above. */
-const ONE_WORD = new Set(["biotech", "fintech", "edtech"]);
-
-/** "brightstaffinginc" -> ["bright", "staffing", "inc"] */
-function splitWords(word: string): string[] {
-  const m = ONE_WORD.has(word) ? null : COMPANY_WORD.exec(word);
-  return m ? [...splitWords(m[1]!), m[2]!] : [word];
-}
-
-/** "acme-staffing.com" -> "Acme Staffing", "ssipeople.com" -> "SSI People"; free-mail domains give null. A guess the user can correct. */
-export function companyFromDomain(email: string): string | null {
-  const domain = email.split("@")[1] ?? "";
-  if (!domain || FREE_MAIL.has(domain)) return null;
-  const words = siteOf(domain).split(".")[0]!.split(/[-_]/).filter(Boolean);
-  return (
-    words
-      .flatMap((word) => {
-        const parts = splitWords(word);
-        // Three letters before such a word are mostly an abbreviation.
-        return parts.map((p, i) => (i === 0 && parts.length > 1 && /^[a-z]{3}$/.test(p) ? p.toUpperCase() : p[0]!.toUpperCase() + p.slice(1)));
-      })
-      .join(" ") || null
-  );
-}
-
-export type SavedCompany = { name: string; website: string | null };
-
-/** The names of saved companies by their website, without websites that many share. */
-function companiesBySite(companies: SavedCompany[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const { name, website } of companies) {
-    const host = website && URL.canParse(website) ? new URL(website).hostname : "";
-    const site = siteOf(host);
-    if (host && !FREE_MAIL.has(site) && !SHARED_SITE.has(site) && !names.has(site)) names.set(site, name);
-  }
-  return names;
-}
-
-const TITLE =
-  /^(.*?[^\s,|(–-])[\s,|(–-]+((?:(?:senior|sr\.?|lead|technical|tech|it|us|bench)\s+)*(?:recruiter|account manager|talent acquisition(?: specialist| manager)?|hiring manager))\)?$/i;
-const ONLY_TITLE = /^(senior|sr\.?|lead|technical|tech|it|us|bench)(\s|$)/i;
-const PARTICLES = new Set(["van", "von", "der", "den", "de", "del", "della", "da", "di", "dos", "la", "le", "bin", "al", "el", "y"]);
-
-/** "Sammie Recruiter" -> Sammie, Recruiter. Drops labels such as "_JAN2021" and starts each name with a capital. */
-export function splitName(from: string): { name: string; title: string | null } {
-  const clean = from.replace(/_[^\s_]*\d[^\s_]*/g, " ").replace(/[_\s]+/g, " ").trim();
-  const found = TITLE.exec(clean);
-  // "Senior Recruiter" is a title without a name. It stays as it is, for the user to correct.
-  const [, person = clean, title = null] = found && !ONLY_TITLE.test(found[1]!) ? found : [];
-  const name = person
-    .split(" ")
-    .map((w, i, all) => (i > 0 && i < all.length - 1 && PARTICLES.has(w) ? w : w.replace(/^\p{Ll}/u, (c) => c.toUpperCase())))
-    .join(" ");
-  return { name, title };
 }
 
 /** "jane.doe" -> "Jane Doe", used when an email has no display name. */
@@ -190,85 +125,47 @@ export function nameFromEmail(email: string): string {
   return words.length ? words.map((w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase()).join(" ") : email;
 }
 
-export type ContactSuggestion = {
-  email: string;
-  name: string;
-  title: string | null;
-  company: string | null;
-  count: number;
-  lastAt: string;
-  lastSubject: string;
-  youReplied: boolean;
-};
+type Part = { mimeType?: string; filename?: string; body?: { data?: string }; parts?: Part[] };
 
-/**
- * Ranks the people the user exchanges email with. Skips the user, saved contacts,
- * automated senders and bulk mail (List-Unsubscribe). People the user wrote to rank higher.
- * A saved company with the same website gives its name.
- */
-export function suggestContacts(
-  messages: { internalDate?: string; payload?: { headers?: GmailHeader[] } }[],
-  ownEmail: string,
-  existing: Set<string>,
-  companies: SavedCompany[] = [],
-  limit = 30,
-): ContactSuggestion[] {
-  const own = ownEmail.toLowerCase();
-  const saved = companiesBySite(companies);
-  const byEmail = new Map<string, ContactSuggestion & { score: number }>();
-  for (const m of messages) {
-    const headers = m.payload?.headers;
-    const from = parseMailboxes(headerValue(headers, "From"));
-    const outgoing = from.some((f) => f.email === own);
-    if (!outgoing && headerValue(headers, "List-Unsubscribe")) continue; // newsletters, job alerts
-    const people = outgoing
-      ? [...parseMailboxes(headerValue(headers, "To")), ...parseMailboxes(headerValue(headers, "Cc"))]
-      : from;
-    const ms = Number(m.internalDate);
-    const at = new Date(Number.isFinite(ms) && ms > 0 ? ms : 0).toISOString();
-    const subject = (headerValue(headers, "Subject") ?? "").trim() || "(no subject)";
-    for (const p of people) {
-      if (p.email === own || existing.has(p.email) || isAutomatedAddress(p.email) || FORWARDED_TEXT.test(p.email)) continue;
-      const domain = p.email.split("@")[1]!;
-      if (!outgoing && SERVICE.test(domain) && !byEmail.has(p.email)) continue;
-      const cur = byEmail.get(p.email);
-      const { name, title } = splitName(p.name.includes("@") ? "" : p.name);
-      if (!cur) {
-        byEmail.set(p.email, {
-          email: p.email,
-          name: name || nameFromEmail(p.email),
-          title,
-          company: saved.get(siteOf(domain)) ?? companyFromDomain(p.email),
-          count: 1,
-          lastAt: at,
-          lastSubject: subject,
-          youReplied: outgoing,
-          score: outgoing ? 3 : 1,
-        });
-      } else {
-        cur.count += 1;
-        cur.score += outgoing ? 3 : 1;
-        cur.youReplied ||= outgoing;
-        if (name && cur.name === nameFromEmail(p.email)) cur.name = name;
-        cur.title ??= title;
-        if (at > cur.lastAt) {
-          cur.lastAt = at;
-          cur.lastSubject = subject;
-        }
-      }
-    }
+/** Cuts out everything between an opening and a closing tag, such as styles. */
+function without(html: string, tag: string): string {
+  const open = new RegExp(`<${tag}(?=[\\s>])`, "gi");
+  const close = new RegExp(`</${tag}>`, "gi");
+  let out = "";
+  let at = 0;
+  for (let start = open.exec(html); start; start = open.exec(html)) {
+    out += html.slice(at, start.index);
+    close.lastIndex = start.index;
+    if (!close.exec(html)) return out;
+    at = open.lastIndex = close.lastIndex;
   }
-  return [...byEmail.values()]
-    .sort((a, b) => b.score - a.score || b.lastAt.localeCompare(a.lastAt))
-    .slice(0, limit)
-    .map((s) => ({
-      email: s.email,
-      name: s.name,
-      title: s.title,
-      company: s.company,
-      count: s.count,
-      lastAt: s.lastAt,
-      lastSubject: s.lastSubject,
-      youReplied: s.youReplied,
-    }));
+  return out + html.slice(at);
+}
+
+const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", ndash: "–", mdash: "—", rsquo: "’", bull: "•", middot: "·" };
+
+function htmlToText(html: string): string {
+  return ["style", "script", "head"]
+    .reduce(without, html.slice(0, 200_000))
+    .replace(/[\r\n]+/g, " ")
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/td|\/h[1-6])\b[^<>]*>/gi, "\n")
+    .replace(/<[^<>]*>/g, "")
+    .replace(/&(#\d{1,6}|[a-z]{2,8});/gi, (all, e: string) => {
+      const code = e.startsWith("#") ? Number(e.slice(1)) : 0;
+      return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : (ENTITIES[e.toLowerCase()] ?? all);
+    });
+}
+
+/** The readable text of an email, without attachments: the plain version, or else the HTML one without its tags. */
+export function textOf(payload: Part | undefined): string {
+  const all: Part[] = [];
+  const collect = (part: Part | undefined, depth: number) => {
+    if (!part || depth > 10) return;
+    if (part.body?.data && !part.filename) all.push(part);
+    part.parts?.forEach((p) => collect(p, depth + 1));
+  };
+  collect(payload, 0);
+  const read = (type: string) => all.filter((p) => p.mimeType === type).map((p) => Buffer.from(p.body!.data!.slice(0, 300_000), "base64url").toString("utf8")).join("\n");
+  const plain = read("text/plain").slice(0, 200_000);
+  return plain.trim() ? plain : htmlToText(read("text/html"));
 }

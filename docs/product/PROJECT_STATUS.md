@@ -9,7 +9,7 @@ live in GitHub issues.
 | On the live site | |
 | --- | --- |
 | Tried, works | Sign up, email confirmation, password reset, saving each kind of record, connecting Gmail |
-| Works, but not well enough | Suggested contacts on live: automated senders, unclean names. Fixed in the code, not released. Titles are mostly empty, because COSIT does not read the text of emails |
+| Works, but not well enough | Suggested contacts on live: automated senders, unclean names. Rebuilt in the code, not released |
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
 
@@ -36,8 +36,8 @@ live in GitHub issues.
 
 ## Live database
 
-- It has the versions `20261221000000` to `20261226000000`, and its history lists them (checked Dec 29, 2026).
-- Not on live yet: `20261226100000` (monitoring), `20261226200000` (Gmail, up to when each contact was read) and `20261227000000` to `20261229000000` (job search).
+- It has the versions `20261221000000` to `20261226200000`, and its history lists them (checked Dec 29, 2026).
+- Not on live yet: `20261226300000` (result of the last check for contacts in Gmail) and `20261227000000` to `20261229000000` (job search).
 - **There is no backup.** A mistake in the database cannot be undone.
 
 ## Next
