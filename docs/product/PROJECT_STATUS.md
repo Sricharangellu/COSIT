@@ -38,13 +38,14 @@ live in GitHub issues.
 
 - It has the versions `20261221000000` to `20261226200000`, and its history lists them (checked Dec 29, 2026).
 - Not on live yet: `20261226300000` (result of the last check for contacts in Gmail), `20261226400000` (saved filters) and `20261227000000` to `20261229000000` (job search).
-- **There is no backup.** A mistake in the database cannot be undone.
+- **One backup exists,** from Dec 29, 2026, restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
+  There are no regular backups yet, and no second place that keeps them.
 
 ## Next
 
 The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md).
 
-1. A backup and one tested restore. Then the next release: monitoring and the fixes since the launch, with the Gmail suggestions and the date
+1. The next release: monitoring and the fixes since the launch, with the Gmail suggestions and the date
    filter. Its database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
 2. Compare the rebuilt Gmail suggestions with the owner's inbox. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
@@ -52,7 +53,7 @@ The steps for the release at hand. The order after that is in [ROADMAP.md](ROADM
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were
    confirmed by email.
 5. Test with an outside email address, then invite a few job seekers. Opening to everyone is decision 1 of the roadmap.
-6. Release the job search: a backup, a release script for its three database changes, those changes with the switch still off, then `COSIT_JOB_SEARCH=on`.
+6. Release the job search: a new backup, a release script for its three database changes, those changes with the switch still off, then `COSIT_JOB_SEARCH=on`.
 
 ## What only #9 has
 

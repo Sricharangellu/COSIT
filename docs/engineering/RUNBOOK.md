@@ -91,6 +91,21 @@ the GitHub account, so renaming the account needs a change there.
 
 Put keys directly into the dashboards, never into a chat, a ticket or the repository.
 
+## Back up and restore
+
+Before every database change on live. The two scripts and Postgres 17 are in `~/Backups/cosit` on the owner's Mac, outside iCloud. They are not in
+this repository.
+
+1. **Back up:** the owner runs `~/Backups/cosit/take-backup.sh` and types the database password. It only reads from live.
+2. **Test it:** `~/Backups/cosit/test-restore.sh` restores the newest backup into a throwaway database on the Mac, counts the records and deletes the
+   copy. It must end with `RESTORE OK`.
+3. **Try the database change** on that copy: `COSIT_TRY="/full/path/a_apply.sql" ~/Backups/cosit/test-restore.sh`.
+
+**Not in the backup:** settings and keys in Supabase and Vercel, files in Supabase Storage (COSIT stores none), and anything saved after it. The
+backup holds personal data and the encrypted Gmail tokens: never copy it into this repository, a chat or a shared folder.
+
+**Bringing data back to live was never tried.** Restore into a new Supabase project first, compare, and decide with the owner.
+
 ## Release a change to monitoring
 
 The database first, then the app: without `health()` in the database, the check reports trouble, and without

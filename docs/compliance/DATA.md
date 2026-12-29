@@ -146,7 +146,7 @@ can reset them.
 
 | Supplier | Receives | Known | Owner must confirm |
 | --- | --- | --- | --- |
-| Supabase | All stored data, sign-in. Its built-in service sends the account emails | Checked by the project lead on Dec 28, 2026: both projects are in us-east-1. [There is no backup](../product/PROJECT_STATUS.md#live-database) | Plan of the live project (believed to be free), data processing agreement, security report |
+| Supabase | All stored data, sign-in. Its built-in service sends the account emails | Checked by the project lead on Dec 28, 2026: both projects are in us-east-1. [One backup made by hand](../product/PROJECT_STATUS.md#live-database), kept on the owner's Mac, with all stored data in it | Plan of the live project (believed to be free), data processing agreement, security report |
 | Vercel | All traffic, server logs, settings with keys. On dev, it also handles the text of the opened emails for a moment, because the app runs there | Hosts the app | Region, plan terms, data processing agreement |
 | GitHub | Code, issues, test runs with invented data | No customer data belongs there ([rule](../../.claude/rules/security.md)) | That none is there |
 | Google | Gmail searches and tokens, for users who connect | The app is in "Testing". Public use of `gmail.readonly` needs Google's review ([README](../../README.md#gmail-setup)) | State of that review, and that it covers reading the text of emails |

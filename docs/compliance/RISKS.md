@@ -7,7 +7,7 @@ are explained in the [README](README.md).
 
 | Risk | Likelihood | Effect | In place | Missing |
 | --- | --- | --- | --- | --- |
-| **Data is lost for good**: a wrong change, a deleted project, a fault at the supplier | Medium | High | Each database change is [one transaction](../../supabase/release/apply.sql), with a [trial](../../supabase/release/trial.sql) first | Any backup. The owner decided on Dec 27, 2026 to launch without one, while live held only their own account. **Live now has [three accounts](../product/PROJECT_STATUS.md).** Owner must confirm whose they are. Restoring was never rehearsed |
+| **Data is lost for good**: a wrong change, a deleted project, a fault at the supplier | Medium | High | Each database change is [one transaction](../../supabase/release/apply.sql), with a [trial](../../supabase/release/trial.sql) first | Regular backups and a second copy. One backup by hand exists since Dec 29, 2026, [tested](../engineering/RUNBOOK.md#back-up-and-restore). The owner decided on Dec 27, 2026 to launch without one, while live held only their own account. **Live now has [three accounts](../product/PROJECT_STATUS.md).** Owner must confirm whose they are. |
 | **An owner account is taken over** | Low to medium | High: all data | Keys are outside the repository | Proof of two-step sign-in, a list of accounts, a regular review |
 | **One user sees another's data** | Low | High | Live: [row-level security](../../supabase/migrations/20261221000000_init.sql) and [tests](../../supabase/tests/rls_test.sql) on every pull request | An outside security test |
 | **Gmail tokens are stolen** | Low | High: the permission allows reading whole mailboxes | Live: encrypted, key kept apart, read-only permission ([gmail.ts](../../src/lib/gmail.ts)) | A schedule for replacing the key |
@@ -23,7 +23,7 @@ are explained in the [README](README.md).
 | **An AI tool reads or changes too much** | Medium | High | The connection in [.mcp.json](../../.mcp.json) is read-only, [settings](../../.claude/settings.json) ask before known commands that change the database, and a [hook](../../.claude/hooks/guard-files.mjs) protects secrets and old migrations from the edit tools only | A technical block on changes through the command line. A connection that cannot see real records |
 | **The owner is unavailable** | Medium | High | On dev: the [runbook](../engineering/RUNBOOK.md) | A deputy with emergency access |
 
-**First to fix:** backups and a tested restore before more people use COSIT, two-step sign-in everywhere, and the privacy text.
+**First to fix:** regular backups before more people use COSIT, two-step sign-in everywhere, and the privacy text.
 
 ## Incidents
 
@@ -37,7 +37,7 @@ dev is live. They do not cover these points:
 3. **Gmail tokens and their key both leaked:** create a new `GOOGLE_CLIENT_SECRET`, disable the old one at Google, and replace
    `GMAIL_TOKEN_KEY`. The new key alone does not help, because the stolen tokens stay valid at Google. COSIT uses a token together with
    the client secret ([gmail.ts](../../src/lib/gmail.ts)). Everyone must connect Gmail again. Ask users to remove COSIT in their Google account.
-4. **Lost data cannot be restored** while there is no backup. Say so plainly to the people affected.
+4. **Data newer than the last backup cannot be restored.** Say so plainly to the people affected.
 5. **Keep a record** in [docs/releases](../releases/README.md), also when you decide not to tell anyone, with the reason.
 
 Owner must confirm: a lawyer to call, and how to reach all users if the site is down.
