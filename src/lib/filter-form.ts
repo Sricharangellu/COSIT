@@ -54,6 +54,23 @@ export const entriesOf = (def: ListDef, filters: Filter[]): Entries => Object.fr
 export const choiceKey = (value: string | null): string => writeChoices([value]);
 export const choiceValue = (key: string): string | null => readChoices(key)[0] ?? null;
 
+/** So many choices of a list stand on the page at once. A person can have thousands of vendors. */
+const MAX_SHOWN = 100;
+/** The choices to show: those with the words in `find`, but at most 100, and always the ticked ones. `more`: how many fit and are not there. */
+export function choicesShown<T extends { value: string; label: string }>(choices: T[], picked: string[], find: string): { shown: T[]; more: number } {
+  const words = find.trim().toLowerCase();
+  const ticked = new Set(picked);
+  let fit = 0;
+  let more = 0;
+  const shown = choices.filter((c) => {
+    const fits = c.label.toLowerCase().includes(words) && ++fit;
+    if (ticked.has(c.value) || (fits && fits <= MAX_SHOWN)) return true;
+    if (fits) more++;
+    return false;
+  });
+  return { shown, more };
+}
+
 const number = (typed: string): string | null => {
   const plain = typed.replace(/[$,\s]/g, "");
   return /^\d{1,8}(\.\d{1,2})?$/.test(plain) ? String(Number(plain)) : null;

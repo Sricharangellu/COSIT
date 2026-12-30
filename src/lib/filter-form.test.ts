@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceKey, choiceValue, entriesOf, filtersOf, KEEP, type Entry } from "./filter-form";
+import { choiceKey, choicesShown, choiceValue, entriesOf, filtersOf, KEEP, type Entry } from "./filter-form";
 import { parseList, writeList } from "./filters";
 import { LISTS, SUBMISSION_LIST } from "./list-defs";
 
@@ -63,5 +63,31 @@ describe("the panel", () => {
 
   it("opens empty on every list", () => {
     for (const def of Object.values(LISTS)) expect(filtersOf(def, entriesOf(def, []))).toEqual({ filters: [] });
+  });
+});
+
+describe("choicesShown", () => {
+  const many = Array.from({ length: 250 }, (_, i) => ({ value: `v${i}`, label: `Vendor ${i}` }));
+  const shown = (picked: string[], find = "", from = many) => {
+    const { shown, more } = choicesShown(from, picked, find);
+    return { values: shown.map((c) => c.value), more };
+  };
+  it("shows a short list whole", () => expect(shown([], "", many.slice(0, 100))).toEqual({ values: many.slice(0, 100).map((c) => c.value), more: 0 }));
+  it("shows the first 100 of a long one, and says how many are left", () => {
+    expect(shown([]).values).toEqual(many.slice(0, 100).map((c) => c.value));
+    expect(shown([]).more).toBe(150);
+  });
+  it("always shows the ticked ones, each once", () => {
+    expect(shown(["v3", "v249"]).values).toEqual([...many.slice(0, 100).map((c) => c.value), "v249"]);
+    expect(shown(["v3", "v249"]).more).toBe(149);
+  });
+  it("finds in the whole list, with the ticked ones", () => {
+    expect(shown([], " VENDOR 249 ")).toEqual({ values: ["v249"], more: 0 });
+    expect(shown(["v7"], "249")).toEqual({ values: ["v7", "v249"], more: 0 });
+    expect(shown(["v7"], "nobody")).toEqual({ values: ["v7"], more: 0 });
+  });
+  it("limits what it finds too, and does not count a ticked one as a match", () => {
+    expect(shown([], "vendor").more).toBe(150);
+    expect(shown(["v200"], "vendor 1")).toMatchObject({ more: 11 });
   });
 });

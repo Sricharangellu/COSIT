@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Input, Select, buttonClass, cn } from "@/components/ui";
 import { FIRST_DAY } from "@/lib/activity-period";
-import { choiceKey, dateNeeds, emptyEntry, entriesOf, filtersOf, KEEP, NUMBER_RULES, numbersNeeded, textNeeded, type Entries, type Entry } from "@/lib/filter-form";
+import { choiceKey, choicesShown, dateNeeds, emptyEntry, entriesOf, filtersOf, KEEP, NUMBER_RULES, numbersNeeded, textNeeded, type Entries, type Entry } from "@/lib/filter-form";
 import { chipsOf, cleared, dateRules, listHref, TEXT_RULES, writeList, type Field, type ListState } from "@/lib/filters";
 import { LISTS, type ListName } from "@/lib/list-defs";
 import type { Choice } from "./list-data";
@@ -218,8 +218,8 @@ function UnitSelect({ field, entry, needed, onChange }: { field: Field; entry: E
 function ChoiceField({ field, entry, choices, kept, onChange, error }: { field: Field; entry: Entry; choices: Choice[]; kept: () => string; onChange: (entry: Partial<Entry>) => void; error: ReactNode }) {
   const id = useId();
   const [find, setFind] = useState("");
-  const words = find.trim().toLowerCase();
-  const shown = words ? choices.filter((c) => c.label.toLowerCase().includes(words) || entry.picked.includes(c.value)) : choices;
+  // The lists that are not fixed can hold thousands of names.
+  const { shown, more } = field.options ? { shown: choices, more: 0 } : choicesShown(choices, entry.picked, find);
   return (
     <div data-field={field.key} role="group" aria-labelledby={id} className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2">
@@ -254,6 +254,7 @@ function ChoiceField({ field, entry, choices, kept, onChange, error }: { field: 
             </label>
           ))}
           {shown.length ? null : <p className="px-1 py-1.5 text-sm text-slate-600">Nothing matches.</p>}
+          {more ? <p className="px-1 py-1.5 text-sm text-slate-600">{more.toLocaleString("en-US")} more. Type in Find to see them.</p> : null}
         </div>
       ) : (
         <p className="text-sm text-slate-600">Nothing recorded yet.</p>
