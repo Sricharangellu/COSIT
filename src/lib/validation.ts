@@ -334,6 +334,8 @@ export type SubmissionConflict = {
   vendor: string | null;
   /** Ready to show: Status, Rate, Submitted or added, RTR, Recruiter. Dates in the person's zone. */
   facts: { label: string; value: string }[];
+  /** The day it was rejected or withdrawn, ready to show. Not there when the history does not have it. */
+  closedOn?: string;
   /** More of them through the same vendor, active ones first. */
   others?: { id: string; label: string }[];
   /** The second warning: another vendor already sent it. */

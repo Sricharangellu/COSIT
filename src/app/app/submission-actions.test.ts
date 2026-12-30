@@ -164,6 +164,17 @@ describe("the same job through the same vendor again", () => {
     expect(await again({ $again: ID })).toEqual({ ok: true });
     expect(rows()[1]).not.toHaveProperty("duplicate_reason");
   });
+  it("says when it was closed, if the history knows", async () => {
+    submission().status = "withdrawn";
+    const event = { submission_id: ID, kind: "status", created_at: "2026-01-11T10:00:00+00:00" };
+    db.tables.job_events = [{ ...event, old_value: null, new_value: "withdrawn" }, { ...event, old_value: "submitted", new_value: "rejected" }];
+    expect((await again()).conflict).not.toHaveProperty("closedOn"); // added as withdrawn: nobody knows the day
+    db.tables.job_events.push({ ...event, old_value: "rejected", new_value: "withdrawn" });
+    expect((await again()).conflict?.closedOn).toMatch(/^Jan 11\b/);
+    db.refuse = (table) => (table === "job_events" ? "57014" : null);
+    expect((await again()).error).toMatch(/^We couldn't check for an existing submission\. Nothing was saved\./);
+    expect(rows()).toHaveLength(1);
+  });
   it("does not take the answer about a closed one for an active one", async () => {
     expect((await again({ $again: ID })).conflict?.kind).toBe("active");
     expect(rows()).toHaveLength(1);
@@ -255,6 +266,23 @@ describe.each(["the status menu", "the form without a date, job search off"])("t
     expect(submission().submitted_at).toEqual(expect.any(String));
     await move("prospect");
     expect(submission().submitted_at).toBeNull();
+  });
+});
+
+describe("sending an exception", () => {
+  const send = () => setSubmissionStatus({}, form({ id: ID, status: "submitted", $status_before: "prospect" }));
+  beforeEach(() => {
+    submission().duplicate_reason = "Another team";
+    rows().push({ id: "original", job_id: JOB, vendor_id: VENDOR, vendor: { name: "Vendor A" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
+  });
+  it("does not call its own vendor a second one", async () => {
+    expect(await send()).toEqual({ ok: true });
+    expect(submission().status).toBe("submitted");
+  });
+  it("still asks about another vendor, and names that one", async () => {
+    rows().push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
+    expect((await send()).fieldErrors?.duplicate).toMatch(/^Already sent by Apex\./);
+    expect(submission().status).toBe("prospect");
   });
 });
 
