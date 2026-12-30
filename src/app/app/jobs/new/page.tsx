@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
-import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
+import { loadCompanyChoices } from "../../_components/company-data";
 import { AddJob } from "./add-job";
 
 export const metadata: Metadata = { title: "Add a job" };
 
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ by?: string | string[] }> }) {
   const { supabase } = await requireUser();
-  const companies = must(await supabase.from("companies").select("id, name, kind, archived_at").order("name"));
+  const companies = await loadCompanyChoices(supabase);
   return (
     <div className="space-y-6">
       <PageHeader

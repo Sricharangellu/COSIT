@@ -137,7 +137,7 @@ export async function deleteCompany(_: FormState, formData: FormData): Promise<F
   const sent = await supabase.from("submissions").select("id").eq("vendor_id", id).not("submitted_at", "is", null).limit(1);
   if (sent.error) return finish(sent, "Nothing was deleted.");
   if (sent.data.length) {
-    return { error: "Nothing was deleted. You were sent to a job through this company, and that stays on record. Keep it, and write in its notes that you no longer work with it. If it is the wrong company, change the vendor of that submission first." };
+    return { error: "Nothing was deleted. You were sent to a job through this company, and that stays on record. Archive it instead. If it is the wrong company, change the vendor of that submission first." };
   }
   // Checked before anything changes, and again by the database.
   const clash = await clashWithoutVendor(supabase, id);

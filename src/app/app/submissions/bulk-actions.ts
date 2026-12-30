@@ -49,7 +49,7 @@ async function changeAll(supabase: SupabaseClient, items: Item[], plan: (row: Ro
       reasons.set(id, change.reason);
       continue;
     }
-    const key = JSON.stringify([row.status, row.rtr, change.values]);
+    const key = JSON.stringify([row.status, row.rtr, !row.contacted_at, change.values]);
     const group = groups.get(key) ?? { row, values: change.values, ids: [] };
     group.ids.push(id);
     groups.set(key, group);
@@ -58,7 +58,9 @@ async function changeAll(supabase: SupabaseClient, items: Item[], plan: (row: Ro
   const saved = new Set<string>();
   const missed: string[] = [];
   for (const { row, values, ids: group } of groups.values()) {
-    const result = await supabase.from("submissions").update(values).in("id", group).eq("status", row.status).eq("rtr", row.rtr).select("id");
+    const change = supabase.from("submissions").update(values).in("id", group).eq("status", row.status).eq("rtr", row.rtr);
+    // A first contact recorded meanwhile is not replaced.
+    const result = await (row.contacted_at ? change : change.is("contacted_at", null)).select("id");
     if (result.error) {
       const reason = result.error.code === "P0001" ? result.error.message : `it could not be saved. Reference: ${logError("personal records", result.error)}`;
       for (const id of group) reasons.set(id, reason);

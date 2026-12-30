@@ -231,6 +231,16 @@ await runInBrowser(
     await until(async () => (await saved(fresh)).status === "interviewing", "saved");
     assert.equal(await events(fresh, "status"), 3);
     await card("Fresh").getByRole("link", { name: "Add the time of the interview" }).waitFor();
+    // Dragged by mistake: back with the menu, to the column it was dragged from.
+    await select(card("Fresh")).selectOption("submitted");
+    await move(card("Fresh")).click();
+    await inColumn("Fresh", "submitted");
+    await card("Fresh").waitFor({ state: "visible" });
+    assert.equal(await ann.getByText("Saving…").count(), 0);
+    await drag("Fresh", "interview");
+    await inColumn("Fresh", "interview");
+    await until(async () => (await saved(fresh)).status === "interviewing", "saved again");
+    assert.equal(await events(fresh, "status"), 5);
     await drag("Fresh", "rtr_signed");
     await question(card("Fresh")).getByText(/^This removes the date sent \(.*Use it only to correct a mistake\.$/).waitFor();
     await inColumn("Fresh", "interview");
@@ -250,7 +260,7 @@ await runInBrowser(
     await ann.mouse.move(600, 20, { steps: 5 });
     await ann.mouse.up();
     await ann.waitForTimeout(300);
-    assert.deepEqual([(await saved(fresh)).status, await events(fresh, "status")], ["interviewing", 3]);
+    assert.deepEqual([(await saved(fresh)).status, await events(fresh, "status")], ["interviewing", 5]);
     step("dragging saves once, asks the same, and a drop at home or outside changes nothing");
 
     // Refused by the database, and no connection.

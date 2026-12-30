@@ -100,13 +100,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                 Posting
               </a>
             ) : null}
-            {search
-              ? job.more_links.map((l, i) => (
-                  <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
-                    Link {i + 2}
-                  </a>
-                ))
-              : null}
+            {job.more_links.map((l, i) => (
+              <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
+                Link {i + 2}
+              </a>
+            ))}
           </span>
         }
         action={

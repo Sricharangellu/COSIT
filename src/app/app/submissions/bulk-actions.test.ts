@@ -49,6 +49,12 @@ describe("changing the status of several", () => {
     expect(await bulkMove({}, send("rejected", `${id(1)}:new`))).toMatchObject({ message: "Nothing was saved. 1 was not changed:", skipped: ["Job 1 via TechStaff: its status changed to Offer meanwhile"], failed: [id(1)] });
     expect(row.status).toBe("offer");
   });
+  it("does not replace a first contact recorded between reading and saving", async () => {
+    const row = add(1, "new", "prospect");
+    db.meanwhile = () => Object.assign(row, { contacted_at: "2026-12-01T18:00:00Z" });
+    expect(await bulkMove({}, send("vendor_contacted", `${id(1)}:new`))).toMatchObject({ failed: [id(1)], skipped: ["Job 1 via TechStaff: it was changed meanwhile"] });
+    expect(row).toMatchObject({ contacted_at: "2026-12-01T18:00:00Z" });
+  });
   it("says which ones were not saved when the database refuses", async () => {
     add(1, "new", "prospect");
     db.refuse = (_, change) => (change === "update" ? "57014" : null);

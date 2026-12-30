@@ -29,8 +29,14 @@ export function Board({ columns, from, column, narrowed, timeZone }: { columns: 
   const isOpen = (stage: Stage) => narrowed || !OVER.includes(stage) || opened.has(stage);
   const [dragged, setDragged] = useState<{ id: string; from: Stage } | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
-  /** Dropped cards that are being saved. Each stands in the new column until the answer is there. */
+  /** Dropped cards that are being saved. Each stands in the new column until the page shows that it left the old one, or the answer is no. */
   const [dropped, setDropped] = useState<ReadonlyMap<string, { from: Stage; to: Stage }>>(new Map());
+  const [shown, setShown] = useState(columns);
+  if (shown !== columns) {
+    // Otherwise a card that later comes back to the old column with its menu would stay hidden there.
+    setShown(columns);
+    setDropped(new Map([...dropped].filter(([id, { from }]) => columns.some((c) => c.stage === from && c.cards.some((card) => card.id === id)))));
+  }
   const [note, setNote] = useState<Note | null>(null);
   const status = useRef<HTMLDivElement>(null);
   const menus = useRef(new Map<string, StageMenuRef>());
