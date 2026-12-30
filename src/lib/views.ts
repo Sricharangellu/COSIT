@@ -55,3 +55,15 @@ export function openView(def: ListDef, params: URLSearchParams, own: OwnView[]):
   const opened = saved(view);
   return { state: { ...opened, page: address.page, view: view.id, ignored: [...new Set([...ignored, ...opened.ignored])] }, view, changed: false };
 }
+
+/** Jobs have no saved views on their page. Its menu link opens the open ones; anything in the address, also "?view=all", opens just that. */
+export function openJobs(def: ListDef, params: URLSearchParams): ListState {
+  const given = new URLSearchParams(params);
+  // As the links were before: ?status=open&stage=approved, and "all".
+  for (const [key, value] of params) if ((key === "status" || key === "stage") && /^[a-z_]+$/.test(value)) given.set(key, `in:${value}`);
+  if (params.get("status") === "all") given.delete("status");
+  const written = [...params.keys()].some((k) => k !== "page");
+  if (!written) given.set("status", "in:open");
+  const state = parseList(def, given);
+  return { ...state, view: "all", ignored: state.view && state.view !== "all" ? [...state.ignored, "View"] : state.ignored };
+}

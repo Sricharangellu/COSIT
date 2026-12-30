@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cleared, parseList, writeList, type ListPage } from "./filters";
-import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, SUBMISSION_LIST } from "./list-defs";
-import { checkViewQuery, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
+import { cleared, listHref, parseList, writeList, type ListPage } from "./filters";
+import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, JOB_LIST_PLAIN, SUBMISSION_LIST } from "./list-defs";
+import { checkViewQuery, openJobs, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
 
 const MINE: OwnView = { id: "aaaaaaaa-0000-4000-8000-000000000001", name: "Good rates", query: "rate=min:65&rate_unit=in:hourly&sort=title&columns=title,rate", is_default: true };
 const GONE = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -71,5 +71,30 @@ describe("saving", () => {
   });
   it("says what it cannot keep", () => {
     expect(checkViewQuery(SUBMISSION_LIST, "stage=in:offer&x=y")).toEqual({ query: "stage=in:offer", ignored: ["x"] });
+  });
+});
+
+describe("the jobs page", () => {
+  const jobs = (address: string) => openJobs(JOB_LIST, new URLSearchParams(address));
+  const runs = (address: string) => viewQuery(JOB_LIST, jobs(address));
+  it("opens the open jobs, and only what the address says", () => {
+    expect(runs("")).toBe("status=in:open");
+    expect(runs("page=2")).toBe("status=in:open");
+    expect(runs("view=all")).toBe("");
+    expect(runs("title=has:data")).toBe("title=has:data");
+  });
+  it("still knows the links it had before", () => {
+    expect(runs("status=all")).toBe("");
+    expect(runs("status=closed&stage=approved")).toBe("status=in:closed&stage=in:approved");
+    expect(jobs("status=nonsense").ignored).toEqual(["Job status"]);
+  });
+  it("does not come back to the open ones when that filter is removed", () => {
+    const link = listHref("/app/jobs", JOB_LIST, { ...jobs(""), filters: [] });
+    expect(link).toBe("/app/jobs?view=all");
+    expect(runs(link.split("?")[1]!)).toBe("");
+  });
+  it("names a view it does not have, and a stage without the job search", () => {
+    expect(jobs("view=x-1").ignored).toEqual(["View"]);
+    expect(openJobs(JOB_LIST_PLAIN, new URLSearchParams("stage=approved")).ignored).toEqual(["stage"]);
   });
 });

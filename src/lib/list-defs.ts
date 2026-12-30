@@ -47,6 +47,7 @@ const JOB_COLUMNS: Column<JobPart>[] = [
 
 export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
   page: "submissions",
+  noun: ["submission", "submissions"],
   source: "submission_list",
   fields: [
     { key: "title", label: "Title", group: "Job", type: "text", column: "job_title" },
@@ -100,6 +101,7 @@ export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
 
 export const JOB_LIST: ListDef<JobListRow> = {
   page: "jobs",
+  noun: ["job", "jobs"],
   source: "job_list",
   fields: [
     { key: "title", label: "Title", group: "Job", type: "text", column: "title" },
@@ -140,6 +142,7 @@ export const JOB_LIST_PLAIN: ListDef<JobListRow> = {
 
 export const COMPANY_LIST: ListDef<CompanyListRow> = {
   page: "companies",
+  noun: ["company", "companies"],
   source: "company_list",
   fields: [
     { key: "name", label: "Name", group: "Company", type: "text", column: "name" },
@@ -171,6 +174,7 @@ export const COMPANY_LIST: ListDef<CompanyListRow> = {
 
 export const CONTACT_LIST: ListDef<ContactListRow> = {
   page: "contacts",
+  noun: ["contact", "contacts"],
   source: "contact_list",
   fields: [
     { key: "name", label: "Name", group: "Contact", type: "text", column: "full_name" },
@@ -199,8 +203,8 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
 };
 
 /** By name, because a definition holds functions and so cannot go from the server to the browser. */
-export const LISTS = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST } satisfies Record<string, ListDef<never>>;
-export type ListName = keyof typeof LISTS;
+export type ListName = ListPage | "jobs_matched";
+export const LISTS: Record<ListName, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
 /** All a saved view of the page may use. */
 export const VIEW_LISTS: Record<ListPage, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
 

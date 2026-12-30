@@ -76,7 +76,10 @@ export type Column<Row = never> = {
 };
 export type ListPage = "submissions" | "jobs" | "companies" | "contacts";
 export type ListDef<Row = never> = {
+  /** Also the table that holds the records. */
   page: ListPage;
+  /** What one record is called, and several. */
+  noun: [string, string];
   /** The table or view. */
   source: string;
   fields: Field<Row>[];
@@ -297,6 +300,12 @@ export function writeList(def: ListDef, state: Partial<ListState>): string {
   if (page > 1) pairs.push(["page", String(page)]);
   return encode(pairs);
 }
+
+/**
+ * A link to the list as `state` describes it. Always names a view, because an address without anything opens the default one.
+ * Use this for every link that a page of lists makes.
+ */
+export const listHref = (path: string, def: ListDef, state: Partial<ListState>): string => `${path}?${writeList(def, { ...state, view: state.view ?? "all" })}`;
 
 export function visibleColumns<Row>(def: ListDef<Row>, state: Pick<ListState, "columns">): Column<Row>[] {
   return def.columns.filter((c) => !c.exportOnly && !c.sortOnly && (c.fixed || (state.columns ? state.columns.includes(c.key) : c.shown)));
