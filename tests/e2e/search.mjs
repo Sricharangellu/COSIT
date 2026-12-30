@@ -29,7 +29,7 @@ await runInBrowser(
     const bank = await add("companies", { name: "Big Bank", kind: "client" });
     const rita = await add("contacts", { full_name: "Rita Example", company_id: apex, email: "rita@apex.invalid", phone: "(555) 010-1234" });
     const job = await add("jobs", { title: "Senior Power BI Developer", end_client_id: bank, reference_id: "REQ-7781", description: "Works with Snowflake every day", source_url: "https://jobs.test/a_b/9" });
-    const odd = await add("jobs", { title: `100% "remote" C++ job_x` });
+    await add("jobs", { title: `100% "remote" C++ job_x` });
     await add("jobs", { title: "1000 remotely held jobs" });
     const sent = await add("submissions", { job_id: job, vendor_id: apex, recruiter_id: rita, status: "interviewing", submitted_at: new Date(), notes: "They want a zebra example" });
     for (let i = 1; i <= 60; i++) await add("jobs", { title: `Tester number ${i}` });
@@ -197,7 +197,7 @@ await runInBrowser(
       window.seen = [];
       const look = () => {
         const input = document.getElementById("search-everything");
-        for (const a of input.closest("header").querySelectorAll("li a")) window.seen.push([input.value, a.innerText]);
+        for (const a of input?.closest("header")?.querySelectorAll("li a") ?? []) window.seen.push([input.value, a.innerText]);
       };
       new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
       document.addEventListener("input", () => setTimeout(look));
@@ -314,11 +314,12 @@ await runInBrowser(
     // Without scripts.
     const plain = await person({ javaScriptEnabled: false, storageState: await ann.context().storageState() });
     await plain.goto(`${base}/app/search`);
-    await shot(plain, "search-5-no-scripts");
     await plain.getByRole("searchbox").fill("gamma");
     await plain.keyboard.press("Enter");
     await plain.waitForURL(`${base}/app/search?q=gamma`);
     await plain.getByRole("heading", { name: "Vendors (7)" }).waitFor();
+    assert.equal(await plain.getByText("Searching…").isVisible(), false);
+    await shot(plain, "search-5-no-scripts");
     step("the search page works without scripts");
 
     // A phone.
@@ -339,6 +340,9 @@ await runInBrowser(
     await ann.keyboard.press("Control+k");
     await ann.waitForURL(`${base}/app/search`);
     await shot(ann, "search-6-phone");
+    await ann.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    assert.equal(await sideways(), 0, "nor with text of twice the size");
+    await shot(ann, "search-8-large-text");
     step("on a phone, Search opens the page with the field ready, and nothing scrolls sideways at 320 px");
 
     const menu = ann.locator("summary", { hasText: "Menu" });
@@ -359,7 +363,7 @@ await runInBrowser(
     await inside.waitFor({ state: "hidden" });
     assert.equal(await focused(), "Menu: Tasks", "the focus is back on Menu");
     await menu.click();
-    await ann.locator("h1").click();
+    await ann.mouse.click(160, 630);
     await inside.waitFor({ state: "hidden" });
     await plain.setViewportSize({ width: 320, height: 640 });
     await plain.goto(`${base}/app/tasks`);

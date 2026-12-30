@@ -251,3 +251,11 @@ export function SearchPageForm({ q }: { q: string }) {
     </Form>
   );
 }
+
+/** After "Show more": Next.js scrolls to the first new row but leaves the focus nowhere. */
+export function FocusNew({ id }: { id: string }) {
+  useEffect(() => {
+    if (location.hash === `#${id}`) document.getElementById(id)?.focus({ preventScroll: true });
+  }, [id]);
+  return null;
+}

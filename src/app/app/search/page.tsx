@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageHeader, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { groupHits, longEnough, searchHref, searchText, totalOf } from "@/lib/search";
-import { SearchPageForm } from "../_components/search-box";
+import { FocusNew, SearchPageForm } from "../_components/search-box";
 import { NothingFound, SearchRows } from "../_components/search-results";
 import { searchAll } from "./search-all";
 
@@ -65,6 +65,7 @@ async function Results({ q, more }: { q: string; more: string[] }) {
           <section key={key} aria-labelledby={key} className="rounded-lg bg-white p-3 shadow-sm ring-1 ring-slate-200">
             <h2 id={key} className="px-3 py-2 text-base font-semibold text-slate-900">{title} ({total})</h2>
             <SearchRows hits={shown} q={q} id={key} />
+            {shown.length > FEW ? <FocusNew id={`${key}-${FEW + 1}`} /> : null}
             {total <= shown.length ? null : more.includes(key) ? (
               <p className="px-3 py-2 text-sm text-slate-600">These are the first {shown.length} of {total}. Add a word to find the others.</p>
             ) : (

@@ -10,6 +10,15 @@ import { PhoneMenu, PhoneRow, SideNav } from "./_components/nav";
 import { navEntries } from "./_components/nav-entries";
 import { SearchBox } from "./_components/search-box";
 
+// React sends a part that needs time at the end of the page, hidden, and a small script puts it in its place. Where no script runs it shows
+// there instead, below the menu. In the layer "theme", because an earlier layer wins between two "important" rules.
+const WITHOUT_SCRIPTS = `@layer theme {
+  main template[id^="B:"] ~ * { display: none !important }
+  body > div[hidden][id^="S:"] { display: block !important; padding: 0 1rem 1.5rem !important }
+  noscript { display: none !important }
+  aside, body > div:has(> aside) { height: auto !important; min-height: 0 !important }
+}`;
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user } = await requireUser();
   const timeZone = await getTimeZone();
@@ -22,14 +31,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      <noscript>
+        <style>{WITHOUT_SCRIPTS}</style>
+      </noscript>
       <TimeZoneSync current={timeZone} />
       <Suspense>
         <CreatedNotice />
       </Suspense>
 
-      {/* A phone: this row stays in view. src/app/globals.css keeps what has the focus below it. */}
-      <header data-sticky-top className="sticky top-0 z-30 flex min-h-14 items-center gap-1 border-b border-slate-200 bg-white px-2 md:hidden">
-        <Link href="/app" className="mr-auto flex min-h-11 items-center rounded-md px-2">
+      {/* A phone: this row stays in view. src/app/globals.css keeps what has the focus below it. With very large text the menu's name is cut
+          first, then the word in the logo, and then the menu takes a row of its own. */}
+      <header data-sticky-top className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center gap-x-1 border-b border-slate-200 bg-white px-2 md:hidden">
+        <Link href="/app" className="mr-auto flex min-h-11 max-w-fit flex-[1000_1_2.75rem] items-center overflow-hidden rounded-md px-2">
           <Logo />
         </Link>
         <Link href="/app/search" className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-slate-700 hover:bg-slate-100">

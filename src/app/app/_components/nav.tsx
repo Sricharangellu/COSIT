@@ -68,7 +68,7 @@ export function PhoneMenu({ entries, children }: { entries: NavEntry[]; children
       onKeyDown={(e) => e.key === "Escape" && close(true)}
       // Nobody may move on below the open menu, where they cannot see what they are at.
       onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && close(false)}
-      className="group min-w-0"
+      className="group max-w-fit min-w-0 flex-[1_1_4rem]"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md px-2 text-sm font-medium text-slate-700 select-none group-open:bg-slate-100 hover:bg-slate-100 [&::-webkit-details-marker]:hidden">
         <span className="truncate">{here ? `Menu: ${here.label}` : "Menu"}</span>
