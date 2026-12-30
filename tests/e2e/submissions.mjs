@@ -170,16 +170,13 @@ for (const jobSearch of [false, true]) await runInBrowser(
     // Only the other vendor's question. Enter asks again, in the form for a new one and in that for a saved one.
     const other = await newJob("Other vendor");
     await insert("submissions", { job_id: other, vendor_id: b, status: "submitted", submitted_at: "2026-01-02T18:00:00Z" });
-    const posts = [];
-    ann.on("response", (r) => r.request().headers()["next-action"] && posts.push(r));
     const enterTwice = async (field) => {
       await field.press("Enter");
-      await ann.getByRole("button", { name: "Save anyway" }).waitFor();
-      const before = posts.length;
+      const anyway = ann.getByRole("button", { name: "Save anyway" });
+      await anyway.evaluate((button) => button.setAttribute("data-first-time", ""));
       await field.press("Enter");
-      await until(async () => posts.length > before, "sent again");
-      await posts.at(-1).finished();
-      await ann.getByRole("button", { name: "Save anyway" }).waitFor();
+      await ann.locator("button[data-first-time]").waitFor({ state: "detached" }); // sent again
+      await anyway.waitFor();
       await ann.getByText(/Already sent by Vendor B/).waitFor();
     };
     await open(ann, other);
