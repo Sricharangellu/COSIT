@@ -184,6 +184,7 @@ try {
       const [{ id: org }] = await sql("insert into public.workspaces (type, name, created_by) values ('organization', 'Org', $1) returning id", [uid]);
       await sql("insert into public.workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner') on conflict do nothing", [org, uid]);
       await sql("insert into public.contacts (workspace_id, user_id, full_name) values ($1, $2, 'ORG-SECRET person')", [org, uid]);
+      await sql("insert into public.saved_views (user_id, page, name, query) values ($1, 'submissions', 'Offers', 'stage=in:offer')", [uid]);
       const { page: bob, ws: bobWs, uid: bobId } = await start("Bob");
       await sql("insert into public.contacts (workspace_id, user_id, full_name) values ($1, $2, 'BOB-SECRET person')", [bobWs, bobId]);
 

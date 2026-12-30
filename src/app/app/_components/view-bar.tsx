@@ -65,7 +65,7 @@ export function ViewBar({ page, path, view, changed, own, query, children }: { p
           <label htmlFor={SELECT_ID} className="text-sm font-medium text-slate-700">
             View
           </label>
-          <Select id={SELECT_ID} value={choice ?? view.id} onChange={(e) => setChoice(e.target.value)} className="sm:w-56">
+          <Select id={SELECT_ID} value={choice ?? view.id} onChange={(e) => setChoice(e.target.value)} className="sm:w-72">
             <optgroup label="Ready-made">
               {READY_VIEWS[page].map((v) => (
                 <option key={v.id} value={v.id}>

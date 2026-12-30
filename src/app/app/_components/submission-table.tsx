@@ -50,11 +50,11 @@ const until = (r: TableRow) => (r.rtr_expires_on ? `, until ${day(r.rtr_expires_
 /** What stands in each column. The keys are those of SUBMISSION_LIST. */
 const CELLS: Record<string, (r: TableRow, days: Days) => ReactNode> = {
   company: (r) => r.company_name,
-  vendor: (r) => <>{via(r)} <Mark row={r} /></>,
+  vendor: (r) => <><span className="line-clamp-2">{via(r)}</span> <Mark row={r} /></>,
   recruiter: (r) => r.recruiter_name,
   rate: (r) => (r.rate === null ? null : <span className="whitespace-nowrap">{formatRate(r.rate, r.rate_unit)}</span>),
   stage: (r) => <span className="whitespace-nowrap"><StageLabel row={r} /></span>,
-  rtr: (r, { today }) => <>{RTR_LABEL[r.rtr]}{until(r)} <RtrAlert row={r} today={today} /></>,
+  rtr: (r, { today }) => <>{RTR_LABEL[r.rtr]}{r.rtr_expires_on ? <>, <span className="whitespace-nowrap">until {day(r.rtr_expires_on)}</span></> : null} <RtrAlert row={r} today={today} /></>,
   submitted: (r, { timeZone }) => r.submitted_at && <span className="whitespace-nowrap">{formatDate(r.submitted_at, false, timeZone)}</span>,
   follow_up: (r, { today }) => r.follow_up_on && <><span className="whitespace-nowrap">{day(r.follow_up_on)}</span> <FollowUpAlert row={r} today={today} /></>,
   last_activity: (r, { timeZone }) => <span className="whitespace-nowrap">{formatDate(r.last_activity_at, false, timeZone)}</span>,
@@ -66,6 +66,8 @@ const CELLS: Record<string, (r: TableRow, days: Days) => ReactNode> = {
   next_step: (r) => r.next_step,
   added: (r, { timeZone }) => <span className="whitespace-nowrap">{formatDate(r.created_at, false, timeZone)}</span>,
 };
+
+const WARNS = ["vendor", "rtr", "follow_up"];
 
 function RowActions({ row }: { row: TableRow }) {
   return (
@@ -202,8 +204,9 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
                   </Link>
                 </th>
                 {columns.map((c) => (
-                  <td key={c.key} className="max-w-60 px-3 py-2.5 text-slate-700">
-                    <div className="line-clamp-3 wrap-anywhere">{CELLS[c.key]!(r, days) || <span className="text-slate-500">—</span>}</div>
+                  <td key={c.key} className="px-3 py-2.5 text-slate-700">
+                    {/* Long texts are cut. A warning never is. */}
+                    <div className={cn("max-w-56 min-w-20 wrap-break-word", !WARNS.includes(c.key) && "line-clamp-3")}>{CELLS[c.key]!(r, days) || <span className="text-slate-500">—</span>}</div>
                   </td>
                 ))}
                 <td className="px-3 py-2.5"><RowActions row={r} /></td>

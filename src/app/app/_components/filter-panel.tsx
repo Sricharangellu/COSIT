@@ -160,7 +160,7 @@ function FieldRow({ field, entry, error, choices, kept, onChange, unit, onRule }
       value={entry[key]}
       onChange={(e) => onChange({ [key]: e.target.value })}
       {...invalid}
-      className="min-w-32 flex-1"
+      className={cn("flex-1 basis-0", days ? "min-w-36" : "min-w-24")}
     />
   );
   return (
@@ -176,7 +176,7 @@ function FieldRow({ field, entry, error, choices, kept, onChange, unit, onRule }
             onChange({ rule: e.target.value, kept: [] });
             onRule?.(e.target.value);
           }}
-          className={inputs || unit ? "w-auto min-w-36 flex-1 sm:max-w-48" : ""}
+          className={inputs || unit ? "min-w-36 flex-1 basis-0" : ""}
         >
           {entry.rule === KEEP ? <option value={KEEP}>{kept()}</option> : null}
           {entry.rule === KEEP && field.type === "text" ? <option value="has">contains</option> : null}
@@ -199,14 +199,16 @@ function FieldRow({ field, entry, error, choices, kept, onChange, unit, onRule }
 function UnitSelect({ field, entry, needed, onChange }: { field: Field; entry: Entry; needed: boolean; onChange: (entry: Partial<Entry>) => void }) {
   const one = entry.rule === "in" && entry.picked.length === 1 ? entry.picked[0]! : "";
   return (
-    <Select aria-label={field.label} value={one} onChange={(e) => onChange({ rule: "in", picked: e.target.value ? [e.target.value] : [], kept: [] })} className="w-auto min-w-28">
-      {needed && one ? null : <option value="">{entry.picked.length ? "As in the filter" : "Any type"}</option>}
-      {field.options!.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </Select>
+    <div className="w-32 shrink-0">
+      <Select aria-label={field.label} value={one} onChange={(e) => onChange({ rule: "in", picked: e.target.value ? [e.target.value] : [], kept: [] })}>
+        {needed && one ? null : <option value="">{entry.picked.length ? "As in the filter" : "Any type"}</option>}
+        {field.options!.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+    </div>
   );
 }
 
@@ -222,22 +224,19 @@ function ChoiceField({ field, entry, choices, kept, onChange, error }: { field: 
           {field.label}
           {entry.picked.length ? <span className="font-normal text-slate-600"> ({entry.picked.length})</span> : null}
         </span>
-        <Select
-          aria-label={`${field.label}: rule`}
-          value={entry.rule === "out" ? "out" : "in"}
-          onChange={(e) => onChange({ rule: e.target.value, kept: [] })}
-          className="w-auto py-1 text-xs"
-        >
-          <option value="in">is one of</option>
-          <option value="out">is none of</option>
-        </Select>
+        <div className="w-32 shrink-0">
+          <Select aria-label={`${field.label}: rule`} value={entry.rule === "out" ? "out" : "in"} onChange={(e) => onChange({ rule: e.target.value, kept: [] })} className="py-1">
+            <option value="in">is one of</option>
+            <option value="out">is none of</option>
+          </Select>
+        </div>
       </div>
       {entry.rule === KEEP ? <p className="mb-1 text-sm text-slate-600">Now: {kept()}. A choice here replaces it.</p> : null}
-      {choices.length >= FIND_FROM ? (
+      {!field.options && choices.length >= FIND_FROM ? (
         <Input type="search" aria-label={`Find in ${field.label}`} placeholder="Find" value={find} maxLength={100} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} className="mb-1" />
       ) : null}
       {choices.length ? (
-        <div className="max-h-48 overflow-y-auto rounded-md p-1 ring-1 ring-slate-200 ring-inset">
+        <div className={cn("rounded-md p-1 ring-1 ring-slate-200 ring-inset", !field.options && "max-h-48 overflow-y-auto")}>
           {shown.map((c) => (
             <label key={c.value} className="flex min-h-7 items-center gap-2 rounded px-1 text-sm text-slate-700 hover:bg-slate-50">
               <input
