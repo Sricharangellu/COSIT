@@ -18,11 +18,17 @@ export default async function PrivacyPage() {
       <div className="mt-6 space-y-4 text-sm leading-6">
         <p>
           COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes. It also stores
-          your account email, your profile, with your work authorization if you enter it, and the date filter you last used on a page.
+          your account email, your profile, with your work authorization if you enter it, the date filter you last used on a page, and the views
+          you save for a list, with the words in their filters.
         </p>
         <p>
           <strong>Other people.</strong> Your contacts are people such as recruiters and hiring managers. We store what you enter about them: name,
           title, email, phone, LinkedIn address and notes. COSIT does not tell them.
+        </p>
+        <p>
+          <strong>Job links.</strong> If you paste a link to a job, COSIT&apos;s server opens that page to fill in the form. The site sees our server
+          and the name and address of COSIT, not your name or account. We do not keep the page, only what you save. We record when you had a link
+          read, not which one, to limit how often this happens. These times are deleted after about a day, when someone next has a link read.
         </p>
         {jobSearch ? (
           <p>
@@ -83,15 +89,16 @@ export default async function PrivacyPage() {
           <strong>Logs.</strong> When something goes wrong, we record where, an error code and a reference number, without your name or what you
           typed. Entries older than 30 days are deleted when a new error is recorded. The server also keeps a log. For an unexpected error, it can
           contain text you typed. Supabase and Vercel can also log technical data, such as your IP address and the
-          addresses of pages you open, which can contain words you searched for.
+          addresses of pages you open, which can contain words you searched or filtered for.
         </p>
         <p>
           <strong>Cookies.</strong> We use cookies to keep you signed in, to show times in your time zone, and to protect the step that connects Gmail.
         </p>
         <p>
           <strong>Deleting records.</strong> You can delete companies, contacts, jobs, submissions, tasks and activities. Submissions that were sent
-          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. When you delete
-          a contact or company, its name stays in an internal log until your account is deleted.
+          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor and the
+          recruiter of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
+          an internal log until your account is deleted.
         </p>
         <p>
           <strong>Deleting your account.</strong> Disconnect Gmail first, because deleting your account does not tell Google to end our access. Then

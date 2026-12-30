@@ -1,6 +1,6 @@
 # Project status
 
-As of **Dec 29, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
+As of **Dec 30, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
 live in GitHub issues.
 
 **COSIT is live for job seekers since Dec 29, 2026 (UTC)**, now at `1dfdf63` (#59). There are three accounts. What was checked:
@@ -12,6 +12,19 @@ live in GitHub issues.
 | Released, not confirmed yet | The rebuilt suggested contacts, with the owner's own mailbox |
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
+
+## Waiting as a draft
+
+Built, **not merged and not live**. What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
+[ROADMAP.md](ROADMAP.md#where-each-acceptance-criterion-stands).
+
+| Part | State |
+| --- | --- |
+| Data rules: one active submission per job and vendor, history, similar jobs | Pull request #60, open |
+| Submission page, ten-column pipeline, submissions table, vendors, link reader, search, saved views | On a branch that builds on #60. No pull request yet, so CI has not run on it |
+| Six database changes for both | Not applied to live. They go **before** the code: [plan](../releases/draft-submissions-table.md) |
+
+Decisions of the owner that this release needs are marked "Release of the draft" in [ROADMAP.md](ROADMAP.md#decisions-the-owner-has-to-make).
 
 ## Milestones
 
@@ -63,7 +76,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 | Feature | On live |
 | --- | --- |
 | Bulk complete and delete for tasks, bulk delete for contacts | No |
-| Drag and drop on the pipeline | No. The dropdown moves a submission |
+| Drag and drop on the pipeline | No. The dropdown moves a submission. The draft has it for a mouse |
 | Contact export to CSV | Yes. The export of everything comes with M13 |
 | Contact import on the personal pages | No. It exists in the workspace pages, which are switched off |
 | One contact per email | Rejected: the app warns instead |
@@ -73,6 +86,21 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 - GitHub cannot protect `main` on the current plan for a private repository. Pull requests and green CI are a habit, not a lock.
 - Dates on the workspace settings and team pages use the server's time zone, not the user's.
 - See also the known gaps in [EDD.md](../architecture/EDD.md#known-gaps).
+
+Known limits of the draft:
+
+- Several submissions can be changed at once, up to 100, but only to four statuses or a follow-up date. Nothing like it exists for jobs.
+- Saved views exist only for the submissions table and the pipeline.
+- The choice of columns is part of the address and of a saved view. It is not remembered for a person, and only the submissions table has it.
+- Search results say where the match is, without the text around it.
+- In time zones where the clocks change at midnight, dates on Today and in the date filters of Contacts and "Suggested from Gmail" can be an hour early. The lists with
+  filters are correct.
+- "Read the description again" on a job saves the skills and years it finds at once (only with `COSIT_JOB_SEARCH`). It is decision 13 of the roadmap.
+- "Active" on the dashboard and in the views leaves out Hired, while the rule of one active submission counts it. It is decision 9.
+- Archiving, and changing the relationship with a vendor, leave no entry in a history.
+- Someone who pastes links to sites that never answer can keep others on the same server from reading links for a short time. No data is exposed, and
+  pasting the text still works.
+- Signed-in users still hold the database right `TRUNCATE` on eight older tables. The data API cannot use it. A later migration takes it away.
 
 ## Definition of done
 

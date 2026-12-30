@@ -121,7 +121,8 @@ version of the app before it does not know the column.
 - In a personal workspace a contact who is the recruiter of a sent submission cannot be deleted (`P0001`). `merge_contacts()` still works, because
   it moves the submissions first. Deleting the workspace or the account works too.
 - When a contact changes company, a note goes to the contact and the old company. Submissions keep the vendor they were sent through.
-- `similar_companies()` warns about the same name, the same website or a similar name. It never blocks.
+- `similar_companies()` warns about the same name, the same website or a similar name. It never blocks. `site_key()` reduces an address to its
+  site for it.
 
 ## Jobs that look alike
 
@@ -129,11 +130,13 @@ version of the app before it does not know the column.
 the function. Descriptions are read only for the 20 most likely jobs. `similar_jobs()` stays until a later release, because the running
 version calls it.
 
-## Search and saved views
+## Search, saved views and link reading
 
 - `search_all(query, stages, limit)` looks through the person's own jobs, companies, contacts and submissions, never through an organization.
   Every word must appear in the record. `total` counts the whole group, and vendors and other companies are two groups. There is no text index:
   row-level security keeps PostgreSQL from using one.
+- `take_link_read()` allows 20 links an hour and 100 a day for each person. Each call first deletes the times older than a day, also those of
+  others.
 - `saved_views.query` is the part of an address after "?". `user_id` and `is_default` cannot be given when adding one. A page has one default at
   most, also for two calls at the same moment.
 

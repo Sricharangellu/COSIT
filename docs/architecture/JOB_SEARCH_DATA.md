@@ -1,8 +1,8 @@
 # Job search data dictionary
 
 The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql` `20261228000000_job_intake.sql`
-and `20261229000000_resume_files.sql`. The SQL is the source of truth. **Interview notes and questions have no screens yet**, and the others
-show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](../product/JOB_SEARCH_PHASE_A.md).
+and `20261229000000_resume_files.sql`. The SQL is the source of truth. **Interview questions have no screen yet.** The history of a submission and its interviews
+are on its own page. The others show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](../product/JOB_SEARCH_PHASE_A.md).
 
 Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
 person, also when that person is in an organization.
