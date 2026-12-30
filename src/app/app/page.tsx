@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
+import { routeNames } from "@/lib/submission-rules";
 import { findDuplicateSubmissions, needsFollowUp, pipelineStats, PIPELINE_COLUMNS, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import type { Contact, Submission, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
@@ -84,7 +85,7 @@ export default async function Dashboard() {
                   {subs[0].job?.title}
                   {subs[0].job?.end_client ? ` at ${subs[0].job.end_client.name}` : ""}
                 </Link>{" "}
-                was sent by {findDuplicateSubmissions(subs).map((s) => s.vendor?.name ?? "you directly").join(" and ")}.
+                was sent by {routeNames(findDuplicateSubmissions(subs), "you directly").join(" and ")}.
               </li>
             ))}
             {twiceSent.length > NAMED_DUPLICATES ? (

@@ -14,10 +14,11 @@ import {
 import type { SubmissionWithRefs } from "@/lib/types";
 import { setSubmissionStatus } from "../submission-actions";
 import { DuplicateQuestion } from "../_components/duplicate-question";
+import { ExceptionBadge } from "../_components/status";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
-type Card = Pick<SubmissionWithRefs, "id" | "job_id" | "status" | "rate" | "rate_unit" | "next_step"> & {
+type Card = Pick<SubmissionWithRefs, "id" | "job_id" | "status" | "rate" | "rate_unit" | "next_step" | "duplicate_reason"> & {
   job: { title: string; end_client: { name: string } | null } | null;
   vendor: { name: string } | null;
 };
@@ -27,7 +28,7 @@ export default async function PipelinePage() {
   const { supabase } = await requireUser();
   const result = await supabase
     .from("submissions")
-    .select("id, job_id, status, rate, rate_unit, next_step, job:jobs(title, end_client:companies(name)), vendor:companies(name)")
+    .select("id, job_id, status, rate, rate_unit, next_step, duplicate_reason, job:jobs(title, end_client:companies(name)), vendor:companies(name)")
     .in("status", PIPELINE_COLUMNS)
     .order("updated_at", { ascending: false });
   const submissions = must<Card[]>(result);
@@ -63,7 +64,7 @@ export default async function PipelinePage() {
                           {s.job?.end_client?.name ?? "Client undisclosed"}
                         </p>
                         <p className="mt-1 text-xs text-slate-600">
-                          via {s.vendor?.name ?? "direct"} · {formatRate(s.rate, s.rate_unit)}
+                          via {s.vendor?.name ?? "direct"} · {formatRate(s.rate, s.rate_unit)} <ExceptionBadge of={s} />
                         </p>
                         {s.next_step ? <p className="mt-1 text-xs text-slate-800">Next: {s.next_step}</p> : null}
                         <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError className="mt-2">
