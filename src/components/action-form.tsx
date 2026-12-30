@@ -136,27 +136,6 @@ export function ActionForm({
               </button>
             </div>
           ) : null}
-          {state.similar ? (
-            <div className="mt-2 space-y-3 text-slate-700">
-              <ul className="space-y-2">
-                {state.similar.map((s) => (
-                  <li key={s.href} className="flex flex-wrap items-center gap-3">
-                    <Link href={s.href} className="text-indigo-600 underline">
-                      {s.label}
-                    </Link>
-                    {s.addLinkTo ? (
-                      <button type="submit" name="$addLinkTo" value={s.addLinkTo} className={buttonClass.secondary}>
-                        Same job: add the link to it
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              <button type="submit" name="$allowDuplicate" value="1" className={buttonClass.secondary}>
-                Save as a new job
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (

@@ -266,7 +266,7 @@ await runInBrowser(
 
     // The company cannot be saved: the typed job stays in the form, and no job is added.
     api.refuse(null);
-    await ann.goto(`${base}/app/jobs/new`);
+    await ann.goto(`${base}/app/jobs/new?by=hand`);
     await ann.getByLabel("Job title").fill("ML Engineer");
     await ann.getByLabel("Company", { exact: false }).first().fill("Invented Labs");
     for (const method of ["GET", "POST"]) {

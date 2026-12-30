@@ -79,7 +79,7 @@ await runInBrowser("Connection test", async ({ api, base, create, person, shot, 
   step("a date without a time is not dropped: the form says what is missing");
 
   await ann.setViewportSize({ width: 390, height: 700 });
-  await ann.goto(`${base}/app/jobs/new`);
+  await ann.goto(`${base}/app/jobs/new?by=hand`);
   await ann.getByRole("button", { name: "Save job" }).click();
   const title = ann.locator("form [name=title]");
   await wrong(ann, title, await ann.locator("[data-field-error]").first().textContent());

@@ -6,6 +6,9 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- Add a job from its link or its text. COSIT shows what it found and what not, and saves only what you leave in the form. A title is enough,
+  and a new company can be typed right there. Before a job is saved or changed, COSIT names similar ones with the reasons, their status and their
+  submissions. It never merges or blocks. Works with `COSIT_JOB_SEARCH` off, and needs the database of 20261230100000
 - Workspaces with invitations and five roles (#10)
 - Shared contacts, companies, tasks and activities, with import and merging (#11)
 - Recruiting: candidates, checks, interviews, offers and placements (#12)

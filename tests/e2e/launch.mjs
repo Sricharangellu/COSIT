@@ -38,7 +38,7 @@ await runInBrowser(
     await ann.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
     await ann.getByRole("button", { name: "Save contact" }).click();
     await ann.waitForURL(/contacts\/[0-9a-f-]{36}/);
-    await ann.goto(`${base}/app/jobs/new`);
+    await ann.goto(`${base}/app/jobs/new?by=hand`);
     await ann.getByLabel("Job title").fill("BI Developer");
     await ann.getByRole("button", { name: "Save job" }).click();
     await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
@@ -185,7 +185,7 @@ await runInBrowser(
     }
     for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
       await open(ann, `/app${path}`);
-      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
     assert.equal(await ann.getByText(/resume/i).count(), 0, "the privacy page does not mention resumes yet");

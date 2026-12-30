@@ -143,13 +143,23 @@ const jobDetails = {
   salary_max: optMoney.optional(),
   salary_unit: z.enum(RATE_UNITS).optional(),
   pay_note: optText(300).optional(),
+  reference_id: optText(120).optional(),
+};
+/** What a posting asks for, on the forms that show it. */
+const asks = {
+  skills: textList(MAX_SKILLS, 60).optional(),
+  preferred_skills: textList(MAX_SKILLS, 60).optional(),
+  min_years: optNumber(0, 60).optional(),
 };
 const payOrder = (v: { salary_min?: number | null; salary_max?: number | null }) => v.salary_min == null || v.salary_max == null || v.salary_min <= v.salary_max;
 const PAY_ORDER = { message: "The lowest pay is above the highest", path: ["salary_min"] };
 
-export const jobDetailsSchema = jobSchema.extend(jobDetails).refine(payOrder, PAY_ORDER);
-/** The add form names the company instead of choosing one. */
-export const newJobSchema = jobSchema.omit({ end_client_id: true }).extend({ ...jobDetails, company_name: optText(160) }).refine(payOrder, PAY_ORDER);
+export const jobDetailsSchema = jobSchema.extend({ ...jobDetails, ...asks }).refine(payOrder, PAY_ORDER);
+/** The add form names the company instead of choosing one. Only the title is required. */
+export const newJobSchema = jobSchema
+  .omit({ end_client_id: true })
+  .extend({ ...jobDetails, ...asks, employment_type: jobDetails.employment_type.nullish().transform((v) => v ?? null), company_name: optText(160) })
+  .refine(payOrder, PAY_ORDER);
 export const importedJobSchema = jobSchema.omit({ end_client_id: true }).extend({
   ...jobDetails,
   company_name: reqText(160, "Company"),
@@ -343,7 +353,17 @@ export type SubmissionConflict = {
 };
 
 /** A record that may be the same as the one being added. `addLinkTo` is the job that can take the new link. */
-export type SimilarRecord = { href: string; label: string; reasons: string[]; lines: string[]; strong: boolean; addLinkTo?: string };
+export type SimilarRecord = {
+  href: string;
+  label: string;
+  reasons: string[];
+  /** What speaks against it, such as another location. */
+  differs?: string;
+  /** Its submissions, one a line. */
+  lines: string[];
+  strong: boolean;
+  addLinkTo?: string;
+};
 
 export type FormState = {
   error?: string;

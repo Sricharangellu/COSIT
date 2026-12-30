@@ -51,7 +51,7 @@ try {
       await version("Second", 'Python, "SQL"\n=Spark', null);
       const [{ id: vendor }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Vendör, Inc', 'vendor') returning id", [ws, uid]);
 
-      await ann.goto(`${base}/app/jobs/new`);
+      await ann.goto(`${base}/app/jobs/new?by=hand`);
       await ann.getByLabel("Job title").fill("Data Engineer");
       await ann.getByRole("button", { name: "Save job" }).click();
       await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);

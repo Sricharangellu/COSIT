@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const folder = fileURLToPath(new URL(".", import.meta.url));
-const NOT_SUITES = ["fake-gmail", "fake-supabase", "harness", "run"];
+const NOT_SUITES = ["fake-gmail", "fake-postings", "fake-supabase", "harness", "run"];
 const all = readdirSync(folder).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).filter((f) => !NOT_SUITES.includes(f)).sort();
 const asked = process.argv.slice(2);
 const unknown = asked.filter((name) => !all.includes(name));

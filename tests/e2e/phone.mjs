@@ -117,7 +117,7 @@ for (const jobSearch of [false, true]) {
           }
         }
       };
-      await fits(["/app/pipeline", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/tasks", "/app/settings", ...(jobSearch ? ["/app/today", "/app/resumes"] : [])]);
+      await fits(["/app/pipeline", "/app/jobs", "/app/jobs/new", "/app/jobs/new?by=hand", `/app/jobs/${job}`, "/app/tasks", "/app/settings", ...(jobSearch ? ["/app/today", "/app/resumes"] : [])]);
       passed("pipeline, jobs, tasks and profile do not scroll sideways");
 
       await ann.setViewportSize(PHONES[0]);
