@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JobEvent } from "@/lib/job-search";
-import { describeEvent, historyComplete, mergeTimeline, type Part, type TimelineActivity } from "@/lib/timeline";
+import { describeEvent, historyComplete, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
 
 const ME = "me";
 let n = 0;
@@ -131,4 +131,16 @@ it("historyComplete looks for the first event of its kind", () => {
   expect(historyComplete([event("status", "prospect", "submitted"), added])).toBe(true);
   expect(historyComplete([event("status", "prospect", "submitted"), event("rate", null, "65.00 hourly")])).toBe(false);
   expect([historyComplete([]), historyComplete([added], "stage"), historyComplete([event("stage", null, "discovered")], "stage")]).toEqual([false, false, true]);
+});
+
+describe("wasDeleted", () => {
+  const of = (...events: JobEvent[]) => ({ entries: mergeTimeline(events, [], ME), complete: true });
+  it("tells a deleted vendor from one the person took out", () => {
+    expect(wasDeleted(of(event("vendor", "Acme", "Beta"), event("vendor", "a deleted company", null)), "vendor")).toBe(true);
+    expect(wasDeleted(of(event("vendor", "Acme", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("vendor", "a deleted company", null), event("vendor", null, "Beta"), event("vendor", "Beta", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("recruiter", "a deleted contact", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("recruiter", "a deleted contact", null)), "recruiter")).toBe(true);
+    expect(wasDeleted({ failed: "abcd1234" }, "vendor")).toBe(false);
+  });
 });

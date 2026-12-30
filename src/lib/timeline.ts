@@ -64,6 +64,14 @@ function interview(before: string | null, now: string): Part[] {
   return sentence[status] ?? ["Interview changed"];
 }
 
+const REMOVED = { vendor: "Vendor was removed", recruiter: "Recruiter was removed" } as const;
+
+/** Whether an empty vendor or recruiter was there once and its record was deleted. False too when the timeline could not be read. */
+export function wasDeleted(timeline: LoadedTimeline, who: keyof typeof REMOVED): boolean {
+  const last = "failed" in timeline ? undefined : timeline.entries.find((e) => e.source === "event" && e.kind === who);
+  return last?.text.length === 1 && last.text[0] === REMOVED[who];
+}
+
 /** One line of a history. */
 export function describeEvent(e: JobEvent): Part[] {
   switch (e.kind) {
@@ -91,9 +99,9 @@ export function describeEvent(e: JobEvent): Part[] {
     case "contacted":
       return [e.new_value ? "Vendor contacted" : "Vendor set back to not contacted"];
     case "vendor":
-      return change("Vendor", known(e.old_value), e.new_value, "Vendor was removed");
+      return change("Vendor", known(e.old_value), e.new_value, REMOVED.vendor);
     case "recruiter":
-      return change("Recruiter", known(e.old_value), e.new_value, "Recruiter was removed");
+      return change("Recruiter", known(e.old_value), e.new_value, REMOVED.recruiter);
     case "follow_up":
       return change("Follow-up date", day(e.old_value), day(e.new_value));
     case "notes":

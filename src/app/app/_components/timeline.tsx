@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, buttonClass, formatDate } from "@/components/ui";
 import { ACTIVITY_KIND_LABEL } from "@/lib/domain";
 import { ACTOR_LABEL, type LoadedTimeline, type TimelineEntry } from "@/lib/timeline";
 import { deleteActivity } from "../task-actions";
 import { EventText } from "./event-text";
+import { PartFailed } from "./part-failed";
 import type { VersionOption } from "./resume-data";
 
 const PAGE = 50;
@@ -21,22 +21,8 @@ export function Timeline({ timeline, versions, timeZone, children }: { timeline:
     <Card>
       <CardTitle>Timeline</CardTitle>
       {children ? <div className="mb-6 border-b border-slate-100 pb-4">{children}</div> : null}
-      {"failed" in timeline ? <Failed reference={timeline.failed} /> : <Entries {...timeline} versions={versions} timeZone={timeZone} />}
+      {"failed" in timeline ? <PartFailed what="the timeline" reference={timeline.failed} /> : <Entries {...timeline} versions={versions} timeZone={timeZone} />}
     </Card>
-  );
-}
-
-function Failed({ reference }: { reference: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <div role="alert" className="space-y-3 text-sm text-slate-700">
-      <p>We couldn&apos;t load the timeline. Nothing was lost.</p>
-      <button type="button" disabled={pending} onClick={() => start(() => router.refresh())} className={buttonClass.secondary}>
-        {pending ? "Loading…" : "Try again"}
-      </button>
-      <p className="text-xs text-slate-500">Reference for support: {reference}</p>
-    </div>
   );
 }
 

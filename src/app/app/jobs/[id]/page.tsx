@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
-import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
+import { Badge, Card, CardTitle, Details, PageHeader, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { scoreJob } from "@/lib/job-score";
@@ -15,16 +15,14 @@ import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUS_LABEL,
   RTR_LABEL,
-  SUBMISSION_STATUSES,
-  SUBMISSION_STATUS_LABEL,
   WORK_MODE_LABEL,
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
-import { routeNames, submissionMarks } from "@/lib/submission-rules";
+import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
-import { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } from "../../submission-actions";
+import { createSubmission } from "../../submission-actions";
 import { JobFields } from "../../_components/job-fields";
 import { SubmissionFields } from "../../_components/submission-fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
@@ -35,6 +33,8 @@ import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
+import { StatusMenu } from "../../_components/status-menu";
+import { loadChoices } from "../../_components/submission-choices";
 
 export const metadata: Metadata = { title: "Job" };
 
@@ -55,20 +55,17 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!job) notFound();
 
   const timeZone = await getTimeZone();
-  const [subsRes, companiesRes, contactsRes, actsRes, tasksRes] = await Promise.all([
+  const [subsRes, { companies, contacts }, actsRes, tasksRes] = await Promise.all([
     supabase
       .from("submissions")
       .select("*, vendor:companies(id, name), recruiter:contacts(id, full_name, phone, email)")
       .eq("job_id", id)
       .order("created_at"),
-    supabase.from("companies").select("id, name, kind").order("name"),
-    supabase.from("contacts").select("id, full_name, company_id").order("full_name"),
+    loadChoices(supabase),
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
   ]);
   const submissions = must(subsRes) as SubRow[];
-  const companies = must(companiesRes) as Company[];
-  const contacts = must(contactsRes) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
   const sent = submissions.some((s) => s.submitted_at);
   const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
@@ -222,40 +219,14 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={s.status} />
-                    <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError>
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="$status_before" value={s.status} />
-                      <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
-                      <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
-                        {SUBMISSION_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {SUBMISSION_STATUS_LABEL[st]}
-                          </option>
-                        ))}
-                      </AutoSubmitSelect>
-                      <DuplicateQuestion />
-                      <noscript><button type="submit">Update</button></noscript>
-                    </ActionForm>
+                    <StatusMenu submission={s} />
                   </div>
                 </div>
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-indigo-700">Edit submission</summary>
-                  <div className="mt-3 space-y-3">
-                    <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="$status_before" value={s.status} />
-                      <input type="hidden" name="$version" value={s.updated_at} />
-                      <SubmissionFields used={usedVendors} value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
-                      <DuplicateQuestion />
-                      <SubmitButton>Save submission</SubmitButton>
-                    </ActionForm>
-                    {s.submitted_at ? (
-                      <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
-                    ) : (
-                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission? The calls, emails, meetings and notes logged on the job stay." />
-                    )}
-                  </div>
-                </details>
+                <p className="mt-3">
+                  <Link href={submissionHref(s, `/app/jobs/${id}`)} className={buttonClass.secondary}>
+                    Open submission<span className="sr-only"> {s.vendor ? `through ${s.vendor.name}` : "without a vendor"}</span>
+                  </Link>
+                </p>
               </li>
             ))}
           </ul>

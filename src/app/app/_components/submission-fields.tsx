@@ -1,12 +1,10 @@
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import { dayKey } from "@/lib/timezone";
-import type { Company, Contact, Submission } from "@/lib/types";
+import type { Submission } from "@/lib/types";
 import { CompanyOptions } from "./options";
 import { RecruiterSelect } from "./recruiter-select";
-
-type CompanyRef = Pick<Company, "id" | "name" | "kind">;
-type ContactRef = Pick<Contact, "id" | "full_name" | "company_id">;
+import type { CompanyChoice, ContactChoice } from "./submission-choices";
 
 export function SubmissionFields({
   value,
@@ -26,24 +24,27 @@ export function SubmissionFields({
   resumes?: { id: string; label: string; archived: boolean }[];
   suggested?: string;
   jobId: string;
-  companies: CompanyRef[];
-  contacts: ContactRef[];
+  companies: CompanyChoice[];
+  contacts: ContactChoice[];
 }) {
   const p = value?.id ?? "new-sub";
   const known = (vendor: string | null) => (used.has(vendor) && !(value && value.vendor_id === vendor) ? " (already on this job)" : "");
+  // Archived ones are not offered, but what is saved stays.
+  const vendors = companies.filter((c) => !c.archived_at || c.id === value?.vendor_id);
+  const people = contacts.filter((c) => !c.archived_at || c.id === value?.recruiter_id);
   // The keys: a saved value can change outside this form, and the field could keep showing the old one, which the next save
   // would bring back. A field that the other tab also changed shows the other tab's value. Everything else the person typed stays.
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="group/submission grid gap-4 sm:grid-cols-2">
       {value ? null : <input type="hidden" name="job_id" value={jobId} />}
       <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
         <Select key={value?.vendor_id} id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
           <option value="">Direct application{known(null)}</option>
-          <CompanyOptions companies={companies.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
+          <CompanyOptions companies={vendors.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
         </Select>
       </Field>
       <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>
-        <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={companies} contacts={contacts} />
+        <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={vendors} contacts={people} />
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
         <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
@@ -62,6 +63,18 @@ export function SubmissionFields({
             </option>
           ))}
         </Select>
+      </Field>
+      {/* Shown while RTR is Signed, also before the page's scripts have loaded. The server empties it for any other answer. */}
+      <Field
+        label="RTR expires on"
+        htmlFor={`${p}-rtr_expires_on`}
+        hint="Leave empty if it has no end date."
+        className="hidden group-has-[option[value=signed]:checked]/submission:block has-[[data-field-error]]:block"
+      >
+        <Input key={value?.rtr_expires_on} id={`${p}-rtr_expires_on`} name="rtr_expires_on" type="date" defaultValue={value?.rtr_expires_on ?? ""} />
+      </Field>
+      <Field label="Vendor contacted on" htmlFor={`${p}-contacted_on`} hint="The first contact about this job.">
+        <Input key={value?.contacted_at} id={`${p}-contacted_on`} name="contacted_on" type="date" defaultValue={value?.contacted_at ? dayKey(new Date(value.contacted_at), timeZone) : ""} />
       </Field>
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <Field label="Rate (USD)" htmlFor={`${p}-rate`}>
