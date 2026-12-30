@@ -8,8 +8,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import "./local-only.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const unknown = process.argv.slice(2).filter((a) => a !== "--check" && !/^--(skip|to)=./.test(a));
+if (unknown.length) throw new Error(`Unknown: ${unknown.join(" ")}. Use nothing, --check, or --skip=<versions> --to=<folder>.`);
 const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const check = process.argv.includes("--check");
 const skip = option("skip")?.split(",") ?? [];

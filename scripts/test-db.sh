@@ -4,6 +4,7 @@
 # Connects with the standard PG* environment variables (PGHOST, PGPORT, PGUSER, ...)
 # as a superuser, e.g. PGHOST=/tmp PGPORT=5433 PGUSER=postgres npm run test:db
 set -euo pipefail
+node scripts/local-only.mjs
 
 # A release script is one comment, "begin;", the migrations without their own begin and commit lines, and an end. The end of a trial run
 # must stop with an error before "commit;", so that nothing is saved.
