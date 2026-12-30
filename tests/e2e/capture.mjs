@@ -28,7 +28,7 @@ await runInBrowser(
     const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
     const start = async () => {
       await ann.goto(`${base}/app/jobs/new`);
-      await button("Read the posting").waitFor();
+      await ann.locator("button:enabled", { hasText: "Read the posting" }).waitFor(); // Enter does nothing before the scripts are there
     };
     const readLink = async (address) => {
       await start();
