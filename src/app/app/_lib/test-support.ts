@@ -58,7 +58,7 @@ export function from(table: string) {
     delete: () => ((change = "delete"), query),
     eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), query),
     is: (k: string, v: null) => (filters.push((r) => r[k] === v), query),
-    not: (k: string, _: "is", v: null) => (filters.push((r) => r[k] !== v), query),
+    not: (k: string, op: "is" | "in", v: string | null) => (filters.push((r) => (op === "in" ? !v!.slice(1, -1).split(",").includes(String(r[k])) : r[k] !== v)), query),
     in: (k: string, v: unknown[]) => ((db.longestList = Math.max(db.longestList, v.length)), filters.push((r) => v.includes(r[k])), query),
     // Understands only "a.not.is.null,b.not.is.null".
     or: (any: string) => (filters.push((r) => any.split(",").some((x) => r[x.replace(/\.not\.is\.null$/, "")] != null)), query),

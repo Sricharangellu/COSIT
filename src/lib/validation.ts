@@ -13,6 +13,7 @@ import {
 import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
 import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
 import { INTERVIEW_KINDS, INTERVIEW_STATUSES } from "@/lib/recruiting";
+import { RELATIONSHIPS } from "@/lib/vendors";
 
 /** Optional text: trims, turns "" into null, caps length. */
 export const optText = (max: number) =>
@@ -107,6 +108,14 @@ export const companySchema = z.object({
   website: optUrl(300),
   location: optText(120),
   notes: optText(5000),
+  // Left alone when the form does not have them, such as one that was open before they existed.
+  relationship: z
+    .enum(RELATIONSHIPS)
+    .or(z.literal("").transform(() => null))
+    .optional(),
+  address: optText(300).optional(),
+  email: optEmail.optional(),
+  phone: optText(40).optional(),
 });
 
 export const contactSchema = z.object({
@@ -395,7 +404,10 @@ export type FormState = {
   conflict?: SubmissionConflict;
   /** A question to answer before saving. */
   confirm?: string;
-  similar?: SimilarRecord[];
+  similar?: (SimilarRecord & {
+    /** The id of an archived record, which can be brought back. */
+    archivedId?: string;
+  })[];
   skipped?: string[];
 };
 

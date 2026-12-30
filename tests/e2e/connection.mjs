@@ -27,7 +27,8 @@ await runInBrowser("Connection test", async ({ api, base, create, person, shot, 
   assert.deepEqual(await saved(), [note]);
   step("a long note survives a lost connection, and is saved once afterwards");
 
-  await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await ann.getByText("Edit contact details").click();
+  await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
   const confirm = ann.locator("form").filter({ hasText: "Delete Rita Recruiter" });
   await ann.context().setOffline(true);
   await confirm.getByRole("button", { name: "Delete" }).click();
@@ -37,7 +38,7 @@ await runInBrowser("Connection test", async ({ api, base, create, person, shot, 
 
   await ann.getByRole("button", { name: "Cancel" }).click();
   const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
-  const remove = ann.getByRole("button", { name: "Delete", exact: true }).first();
+  const remove = ann.getByRole("button", { name: "Delete", exact: true }).last();
   assert(await focused(remove), "cancelling returns to the button");
   await ann.keyboard.press("Enter");
   assert(await focused(ann.getByRole("button", { name: "Cancel" })), "the question gets the focus");

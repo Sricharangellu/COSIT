@@ -30,6 +30,19 @@ describe("parseForm", () => {
   });
 });
 
+describe("companySchema", () => {
+  const vendor = { name: "X", kind: "vendor" };
+  it("leaves alone what the form does not have, and empties what is empty", () => {
+    expect(Object.keys(parseForm(companySchema, fd(vendor)).data!)).toEqual(["name", "kind", "website", "location", "notes"]);
+    expect(parseForm(companySchema, fd({ ...vendor, relationship: "", address: "", email: "", phone: "" })).data).toMatchObject({ relationship: null, address: null, email: null, phone: null });
+  });
+  it("knows four relationships, and checks the email address", () => {
+    expect(parseForm(companySchema, fd({ ...vendor, relationship: "avoid" })).data?.relationship).toBe("avoid");
+    expect(parseForm(companySchema, fd({ ...vendor, relationship: "friend" })).error?.fieldErrors).toHaveProperty("relationship");
+    expect(parseForm(companySchema, fd({ ...vendor, email: "nobody" })).error?.fieldErrors).toHaveProperty("email");
+  });
+});
+
 describe("contactSchema", () => {
   it("validates email and links", () => {
     expect(parseForm(contactSchema, fd({ full_name: "John", email: "not-an-email" })).error?.error).toMatch(/email/i);

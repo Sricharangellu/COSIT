@@ -175,7 +175,7 @@ export function SubmitButton({
   );
 }
 
-/** A one-button form for destructive actions, confirmed in place. */
+/** A one-button form for actions to confirm first, in place. Most of them delete. */
 export function ConfirmButton({
   action,
   fields,
@@ -183,6 +183,7 @@ export function ConfirmButton({
   confirmText,
   pendingText = "Deleting…",
   ariaLabel,
+  variant = "danger",
 }: {
   action: Action;
   fields: Record<string, string>;
@@ -190,11 +191,12 @@ export function ConfirmButton({
   confirmText: string;
   pendingText?: string;
   ariaLabel?: string;
+  variant?: "danger" | "secondary";
 }) {
   const [asking, setAsking] = useState<boolean>(); // undefined until the first click
   if (!asking) {
     return (
-      <button type="button" aria-label={ariaLabel} autoFocus={asking === false} onClick={() => setAsking(true)} className={buttonClass.danger}>
+      <button type="button" aria-label={ariaLabel} autoFocus={asking === false} onClick={() => setAsking(true)} className={buttonClass[variant]}>
         {label}
       </button>
     );
@@ -207,7 +209,7 @@ export function ConfirmButton({
       <span role="alert" className="text-sm text-slate-700">
         {confirmText}
       </span>
-      <SubmitButton variant="danger" pendingText={pendingText}>
+      <SubmitButton variant={variant} pendingText={pendingText}>
         {label}
       </SubmitButton>
       <button type="button" autoFocus onClick={() => setAsking(false)} className={buttonClass.ghost}>

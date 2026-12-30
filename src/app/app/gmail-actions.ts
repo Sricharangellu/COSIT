@@ -109,11 +109,14 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
   if (dupe?.length) return { error: "You already have a contact with that email." };
 
   let companyId: string | null = null;
+  let archived = "";
   if (company_name) {
-    const { data: found, error: unread } = await supabase.from("companies").select("id").ilike("name", exact(company_name)).limit(1);
+    const { data: found, error: unread } = await supabase.from("companies").select("id, name, archived_at").ilike("name", exact(company_name)).order("archived_at", { nullsFirst: true }).limit(1);
     if (unread) return failure(new ReadError(unread));
     if (found?.length) {
+      // One in use comes first. An archived one is still better than none, and the same name cannot be added again.
       companyId = found[0]!.id;
+      if (found[0]!.archived_at) archived = ` Their company, ${found[0]!.name}, is archived and stays so.`;
     } else {
       // Not for gmail.com and the like: that is not the company's website.
       const website = `https://${email.split("@")[1]}`;
@@ -155,7 +158,7 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
   return {
     ok: true,
     link: `/app/contacts/${contact.id}`,
-    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${rest}`,
+    message: `${full_name} saved${logged ? ` with ${logged} email${logged === 1 ? "" : "s"} logged` : ""}.${archived}${rest}`,
   };
 }
 

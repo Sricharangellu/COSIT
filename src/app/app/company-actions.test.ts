@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { requireUser } = await import("@/lib/auth");
-const { deleteCompany } = await import("./company-actions");
+const { archiveCompany, createCompany, deleteCompany, updateCompany } = await import("./company-actions");
 
 startEachTest();
 
@@ -93,5 +93,67 @@ describe("deleteCompany", () => {
     } as never);
     expect((await remove()).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
     expect(real.companies).toHaveLength(1);
+  });
+});
+
+describe("saving a company", () => {
+  let found: Row[] | null;
+  const rpc = vi.fn<(name: string, values: Row) => Promise<Answer>>(async () => (found ? { data: found, error: null } : { data: null, error: { code: "57014", message: "x" } }));
+  const match = (more: Row = {}) => ({ id: VENDOR, name: "TechStaff", kind: "vendor", archived: false, reason: "Same name", ...more });
+  const vendor = { name: "Tech Staff, Inc.", kind: "vendor", website: "" };
+  beforeEach(() => {
+    found = [];
+    rpc.mockClear();
+    db.tables.companies = [{ id: VENDOR, name: "TechStaff", kind: "vendor", website: null, archived_at: null }];
+    db.tables.company_list = [{ id: VENDOR, location: "Dallas, TX", submission_count: 5 }];
+    vi.mocked(requireUser).mockResolvedValue({ supabase: { from, rpc }, user: { id: "u1" } } as never);
+  });
+
+  it("shows a similar one with its reason, and saves only when told to", async () => {
+    found = [match()];
+    const result = await createCompany({}, form(vendor));
+    expect(result.fieldErrors).not.toHaveProperty("name");
+    expect(result.similar).toEqual([{ href: `/app/companies/${VENDOR}`, label: "TechStaff", reasons: ["same name"], lines: ["Dallas, TX", "5 submissions"], strong: false }]);
+    expect(db.tables.companies).toHaveLength(1);
+    expect(await createCompany({}, form({ ...vendor, $allowDuplicate: "1" }))).toEqual({ ok: true });
+    expect(db.tables.companies).toHaveLength(2);
+  });
+  it("never saves the same name and type twice, and links to the one there is", async () => {
+    found = [match({ archived: true })];
+    const result = await createCompany({}, form({ name: "techstaff", kind: "vendor", $allowDuplicate: "1" }));
+    expect(result).toMatchObject({ error: "You already have a company with that name and type.", similar: [{ href: `/app/companies/${VENDOR}`, archivedId: VENDOR }] });
+    expect(result.fieldErrors).toHaveProperty("name");
+    expect(db.tables.companies).toHaveLength(1);
+  });
+  it("explains the same when another tab was faster", async () => {
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    found = [match()];
+    db.refuse = (table, change) => (table === "companies" && change === "insert" ? "23505" : null);
+    expect(await createCompany({}, form({ name: "TechStaff", kind: "vendor" }))).toMatchObject({ error: "You already have a company with that name and type.", similar: [{ label: "TechStaff" }] });
+  });
+  it("saves nothing when it cannot be checked", async () => {
+    found = null;
+    expect((await createCompany({}, form(vendor))).error).toMatch(/^We couldn't check for a similar company\. Nothing was saved\..*Reference: abcd1234/);
+    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).error).toMatch(/Nothing was saved/);
+    expect(db.tables.companies).toMatchObject([{ name: "TechStaff" }]);
+  });
+  it("asks when renaming, only about what changed", async () => {
+    found = [match({ id: ID, name: "Tech Staff" })];
+    await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", website: "https://x.invalid" }))).similar).toHaveLength(1);
+    expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "", p_website: "https://x.invalid", p_except: VENDOR });
+    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).similar).toHaveLength(1);
+    expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "Tech Staff, Inc.", p_website: null, p_except: VENDOR });
+    expect(db.tables.companies).toMatchObject([{ name: "TechStaff", location: "Plano" }]);
+    expect(await updateCompany({}, form({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
+  });
+  it("is archived, and brought back from the question", async () => {
+    await archiveCompany({}, form({ id: VENDOR, $archive: "1" }));
+    expect(db.tables.companies![0]!.archived_at).toMatch(/^\d{4}-/);
+    await expect(createCompany({}, form({ ...vendor, $bringBack: VENDOR }))).rejects.toThrow(`redirect /app/companies/${VENDOR}`);
+    expect(db.tables.companies![0]!.archived_at).toBeNull();
+    db.refuse = (table, change) => (table === "companies" && change === "update" ? "57014" : null);
+    expect((await archiveCompany({}, form({ id: VENDOR, $archive: "1" }))).error).toBe("Nothing was changed. Please try again. Reference: abcd1234");
   });
 });

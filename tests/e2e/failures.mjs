@@ -72,10 +72,11 @@ await runInBrowser(
     ]) {
       const press = async () => {
         await ann.goto(base + path);
-        if (table === "submissions") await ann.getByText("Edit submission").click();
+        const details = { submissions: "Edit submission", contacts: "Edit contact details", companies: "Edit company details" }[table];
+        if (details) await ann.getByText(details).click();
         const name = { submissions: "Remove submission", jobs: "Delete job", tasks: 'Delete "Call Rita"' }[table] ?? "Delete";
         const buttons = ann.getByRole("button", { name, exact: true });
-        await (table === "activities" ? buttons.last() : buttons.first()).click();
+        await buttons.last().click();
         await ann.locator("form").filter({ hasText: button }).getByRole("button", { name: /^(Delete|Remove)/ }).click();
       };
       api.refuse((call) => call.startsWith("DELETE"));
@@ -156,11 +157,14 @@ await runInBrowser(
 
     const deleteVendor = async (id, name) => {
       await ann.goto(`${base}/app/companies/${id}`);
-      await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+      await ann.getByText("Edit company details").click();
+      await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
       await ann.locator("form").filter({ hasText: `Delete ${name}?` }).getByRole("button", { name: "Delete", exact: true }).click();
     };
-    await deleteVendor(company, "Vendor A");
-    await alert(/You were sent to a job through this company/);
+    await ann.goto(`${base}/app/companies/${company}`);
+    await ann.getByText("Edit company details").click();
+    await ann.getByText(/^Used in \d+ submissions?, so it cannot be deleted\. Archive it instead\.$/).waitFor();
+    assert.equal(await ann.getByRole("button", { name: "Delete", exact: true }).count(), 0);
     assert(await exists("companies", company));
     // One unsent submission through Vendor B, on a job that also has a direct application.
     await api.pool.query("update public.submissions set vendor_id = $2 where id = $1", [raced, unused]);

@@ -136,7 +136,8 @@ await runInBrowser(
       const kept = async () => (await sql("select id, company_id from public.activities where id = any($1)", [[onContact.id, onCompany.id, onJob]])).map((a) => [a.id, a.company_id]).sort();
       const press = async () => {
         await open(`/app/companies/${company}`);
-        await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+        await ann.getByText("Edit company details").click();
+        await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
         const question = ann.locator("form").filter({ hasText: "Delete Acme Inc?" });
         assert.match(await question.innerText(), /logged only on this company.*deleted.*contacts, jobs and follow-ups stay, with everything logged on them/s);
         await shot(ann, "records-2-delete-company");
@@ -173,7 +174,8 @@ await runInBrowser(
         const before = await entries();
         const press = async () => {
           await open(`${path}/${id}`);
-          await ann.getByRole("button", { name, exact: true }).first().click();
+          if (column === "contact_id") await ann.getByText("Edit contact details").click();
+          await ann.getByRole("button", { name, exact: true }).last().click();
           const question = ann.locator("form").filter({ hasText: asks });
           await question.waitFor();
           await shot(ann, `records-7-delete-${column}`);
