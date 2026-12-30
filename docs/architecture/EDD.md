@@ -59,7 +59,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | `src/app/w/[id]/_finance/actions.ts` | Rates, hours, invoices, payments, splits | `finance.write` |
 
 Route handlers: `/auth/confirm`, `/auth/signout`, `/auth/google/start`, and `/auth/google/callback`, which saves the Gmail connection.
-`/app/contacts/export` downloads the personal contacts as CSV. `/api/health` tells everyone whether COSIT works, without details.
+`/app/contacts/export` downloads the personal contacts as CSV, `/app/submissions/export` and `/app/jobs/export` what the address of the page finds. `/api/health` tells everyone whether COSIT works, without details.
 
 Database errors become messages by code: `23505` duplicate, `23503` missing link, `42501` not allowed, `P0001` a message
 written for the user.

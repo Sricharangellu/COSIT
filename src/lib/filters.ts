@@ -402,12 +402,13 @@ function inWords(field: Field, { op, value }: Filter, names: ReadonlyMap<string,
   }
 }
 
-const list = (field: Field, value: string, names: ReadonlyMap<string, string>) =>
-  readChoices(value).map((v) => {
-    if (v === null) return field.none!;
-    if (field.from) return names.get(v) ?? "a record that no longer exists";
-    return field.options?.find((o) => o.value === v)?.label ?? v;
-  });
+function list(field: Field, value: string, names: ReadonlyMap<string, string>): string[] {
+  const chosen = readChoices(value);
+  const words = chosen.filter((v) => v !== null).map((v) => (field.from ? (names.get(v) ?? "a record that no longer exists") : (field.options?.find((o) => o.value === v)?.label ?? v)));
+  // The address sorts records by their id, which says nothing to a person.
+  if (field.from) words.sort((a, b) => a.localeCompare(b, "en"));
+  return chosen.includes(null) ? [...words, field.none!] : words;
+}
 
 function periodInWords(p: Period): string {
   if (p.type === "last") return `in the last ${p.days} days`;

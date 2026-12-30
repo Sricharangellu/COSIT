@@ -48,7 +48,7 @@ await runInBrowser(
     const task = await insert("tasks", { title: "Call Rita", contact_id: contact });
     const activity = await insert("activities", { kind: "note", summary: "Talked", contact_id: contact });
 
-    const paths = ["/app", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/pipeline", "/app/tasks", "/app/contacts", `/app/contacts/${contact}`, "/app/companies", `/app/companies/${company}`, "/app/settings"];
+    const paths = ["/app", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/submissions", "/app/submissions?stage=in:submitted", "/app/pipeline", "/app/tasks", "/app/contacts", `/app/contacts/${contact}`, "/app/companies", `/app/companies/${company}`, "/app/settings"];
     const refused = await refuseEveryRead({ api, base, page: ann, paths });
     await shot(ann, "failures-1-page");
     step(`${refused} reads on ${paths.length} pages: each one that fails shows the error page`);

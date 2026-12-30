@@ -169,6 +169,10 @@ describe("a rate and its unit", () => {
 });
 
 describe("chips", () => {
+  it("names records in the order of the alphabet, whatever their ids are", () => {
+    const named = new Map([[A, "Zeta"], [B, "Alpha"]]);
+    expect(chipsOf(SUBMISSION_LIST, parse(`vendor=in:none,${A},${B}`), named)[0]!.label).toBe("Vendor: Alpha or Zeta or Direct application");
+  });
   const names = new Map([[A, "Vendor A"], [B, "Vendor B"]]);
   const chips = (address: string) => chipsOf(SUBMISSION_LIST, parse(address), names).map((c) => c.label);
   it.each([
