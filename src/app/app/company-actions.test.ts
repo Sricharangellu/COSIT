@@ -18,7 +18,7 @@ describe("deleteCompany", () => {
 
   it("refuses while a submission was sent through it, and says what to do", async () => {
     submission().submitted_at = SENT_AT;
-    expect((await remove()).error).toMatch(/^Nothing was deleted\. You were sent to a job through this company.*Keep it.*change the vendor of that submission first/);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. You were sent to a job through this company.*Archive it instead.*change the vendor of that submission first/);
     expect(db.tables.companies).toHaveLength(1);
   });
   it("explains the clash with a direct application that was added at the same moment", async () => {
