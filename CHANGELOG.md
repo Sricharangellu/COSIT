@@ -55,7 +55,7 @@ rename the heading to the date.
 **Fixed**
 - The rates on the wider dashboard leave out applications that still wait for an answer, or ended without a known result, and say how many.
   Without any answer they say "Not enough data"
-- In the submission form, a rejection without a date is no longer given today's date as the day it was sent
+- In the submission form and the status lists, a rejection without a date is no longer given today's date as the day it was sent
 - The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays

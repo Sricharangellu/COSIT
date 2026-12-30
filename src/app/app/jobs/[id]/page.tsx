@@ -21,7 +21,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
-import { submissionMarks } from "@/lib/submission-rules";
+import { routeNames, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
 import { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } from "../../submission-actions";
@@ -152,7 +152,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <p className="font-semibold">Duplicate submission risk</p>
           <p className="mt-1">
             Your profile has been sent to {job.end_client?.name ?? "this client"} by{" "}
-            {[...new Set(duplicates.map((s) => s.vendor?.name ?? "you directly"))].join(" and ")}. Many clients reject candidates
+            {routeNames(duplicates, "you directly").join(" and ")}. Many clients reject candidates
             who arrive through more than one vendor. Confirm which vendor holds your right to represent, and withdraw the
             other.
           </p>

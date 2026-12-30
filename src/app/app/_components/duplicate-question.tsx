@@ -30,7 +30,8 @@ export function DuplicateQuestion() {
   const { duplicate, duplicateStatus } = fieldErrors;
   if (!duplicate || asked) return null;
   return (
-    <div role="alert" className="mt-3 text-sm text-red-700">
+    <div role="alert" className="relative mt-3 text-sm text-red-700">
+      <EnterAsksAgain />
       <p data-field-error>{duplicate}</p>
       {/* Carries the chosen status: a list that saves at once already shows the old one again. */}
       <button type="submit" name="$allowDuplicate" value={duplicateStatus} className={`mt-2 ${buttonClass.secondary}`}>
@@ -39,6 +40,9 @@ export function DuplicateQuestion() {
     </div>
   );
 }
+
+/** Enter in a field presses the first button of a form. This one, before those that answer, says nothing: the question comes again. */
+const EnterAsksAgain = () => <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />;
 
 const primary = cn(buttonClass.primary, "w-full text-center sm:w-auto");
 const secondary = cn(buttonClass.secondary, "w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:w-auto");
@@ -93,14 +97,13 @@ function ConflictQuestion({ conflict, current, close }: { conflict: SubmissionCo
 
   return (
     <div ref={group} role="group" aria-labelledby={`${id}-title`} className="relative mt-2 max-w-2xl rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-      {/* Enter in a field presses the first button of a form. This one answers nothing, so the question comes again. */}
-      <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
+      <EnterAsksAgain />
       <h3 ref={heading} id={`${id}-title`} tabIndex={-1} className="font-semibold outline-none">
         {!closed ? "Possible duplicate submission" : vendor ? "Submitted through this vendor before" : "You applied directly before"}
       </h3>
       <p data-field-error={current ? "" : undefined} className="mt-1">
         {closed
-          ? `This job had ${vendor ? `a submission through ${vendor}` : "a direct application"}. It was ${was}. `
+          ? `This job had ${vendor ? `a submission through ${vendor}` : "a direct application"}. It was ${was}${conflict.closedOn ? ` on ${conflict.closedOn}` : ""}. `
           : `This job already has ${vendor ? "a submission through this vendor" : "a direct application"}. `}
         {closed ? "Nothing was saved yet." : mode === "create" ? "Review the existing submission before creating another one." : "Nothing was saved. Review the existing submission first."}
       </p>

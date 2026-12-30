@@ -167,15 +167,65 @@ for (const jobSearch of [false, true]) await runInBrowser(
     assert.equal(await ann.getByRole("button", { name: "Save anyway" }).count(), 0, "it does not ask a second time");
     step("the warning about the other vendor comes with the first question, and both are answered once");
 
+    // Only the other vendor's question. Enter asks again, in the form for a new one and in that for a saved one.
+    const other = await newJob("Other vendor");
+    await insert("submissions", { job_id: other, vendor_id: b, status: "submitted", submitted_at: "2026-01-02T18:00:00Z" });
+    const enterTwice = async (field) => {
+      await field.press("Enter");
+      const anyway = ann.getByRole("button", { name: "Save anyway" });
+      await anyway.evaluate((button) => button.setAttribute("data-first-time", ""));
+      await field.press("Enter");
+      await ann.locator("button[data-first-time]").waitFor({ state: "detached" }); // sent again
+      await anyway.waitFor();
+      await ann.getByText(/Already sent by Vendor B/).waitFor();
+    };
+    await open(ann, other);
+    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Status").selectOption("submitted");
+    await form.getByLabel("Next step").fill("Typed");
+    await enterTwice(form.getByLabel("Next step"));
+    assert.equal((await rowsOf(other)).length, 1);
+    const unsent = await insert("submissions", { job_id: other, vendor_id: a, status: "prospect" });
+    await open(ann, other);
+    const unsentItem = ann.locator(`#submission-${unsent}`);
+    await unsentItem.getByText("Edit submission").click();
+    await unsentItem.getByLabel("Status", { exact: true }).selectOption("submitted");
+    await enterTwice(unsentItem.getByLabel("Next step"));
+    assert.equal((await rowsOf(other)).find((r) => r.id === unsent).status, "prospect");
+    await ann.getByRole("button", { name: "Save anyway" }).click();
+    await until(async () => (await rowsOf(other)).find((r) => r.id === unsent).status === "submitted", "saved by its own button");
+    step("Enter never answers the question about another vendor, only its button does");
+
+    // The mark and the names on the other pages.
+    const page = async (path) => {
+      await ann.goto(base + path);
+      await ann.locator("main h1").first().waitFor();
+    };
+    await sql("update public.submissions set status = 'submitted', submitted_at = now(), recruiter_id = $2 where job_id = $1 and duplicate_reason is not null", [job, rita]);
+    for (const path of ["/app/pipeline", `/app/companies/${a}`, `/app/contacts/${rita}`]) {
+      await page(path);
+      assert.equal(await ann.locator("main li").filter({ hasText: "Data Engineer" }).getByText("Exception", { exact: true }).count(), 1, path);
+    }
+    await page("/app/jobs");
+    const listed = (title) => ann.locator("main li").filter({ hasText: title });
+    await listed("Data Engineer").getByText("1 vendor: Vendor A", { exact: true }).or(listed("Data Engineer").getByText(/· 1 vendor: Vendor A$/)).waitFor();
+    assert.equal(await listed("Data Engineer").getByText("Duplicate risk").count(), 0);
+    await listed("Both questions").getByText(/2 vendors: (Vendor A, Vendor B|Vendor B, Vendor A)$/).waitFor();
+    await page("/app");
+    await ann.getByRole("alert").getByRole("listitem").filter({ hasText: "Both questions" }).getByText(/was sent by Vendor [AB] and Vendor [AB]\.$/).waitFor();
+    step("the other pages mark an exception, and name each vendor once");
+
     // After a closed one: a warning, no reason.
     const closed = await newJob("Closed before");
-    const old = await insert("submissions", { job_id: closed, vendor_id: a, status: "withdrawn", submitted_at: "2026-01-02T18:00:00Z" });
+    const old = await insert("submissions", { job_id: closed, vendor_id: a, status: "submitted", submitted_at: "2026-01-02T18:00:00Z" });
+    await sql("update public.submissions set status = 'withdrawn' where id = $1", [old]);
+    const today = new Date().toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
     await open(ann, closed);
     await form.getByLabel("Vendor").selectOption(a);
     await fill(ann);
     await add(ann);
     const before = warning(ann, "Submitted through this vendor before");
-    await before.getByText("This job had a submission through Vendor A. It was withdrawn.").waitFor();
+    await before.getByText(`This job had a submission through Vendor A. It was withdrawn on ${today}.`).waitFor();
     assert.equal(await before.getByLabel("Why do you need a second one?").count(), 0);
     assert.equal((await rowsOf(closed)).length, 1);
     await shot(ann, `submissions-4-closed${jobSearch ? "-js" : ""}`);

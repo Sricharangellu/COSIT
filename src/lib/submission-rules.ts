@@ -50,5 +50,10 @@ export function submissionMarks(rows: (RouteRow & { duplicate_reason: string | n
   return marks;
 }
 
+/** The name of every vendor, once however often it was used. `direct` stands for an application without one. */
+export function routeNames(rows: { vendor_id: string | null; vendor: { name: string } | null }[], direct: string): string[] {
+  return [...new Map(rows.map((r) => [r.vendor_id, r.vendor?.name ?? direct])).values()];
+}
+
 /** Where a submission is shown. */
 export const submissionHref = (s: { id: string; job_id: string }) => `/app/jobs/${s.job_id}#submission-${s.id}`;

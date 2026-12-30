@@ -8,7 +8,7 @@ import { logError } from "@/lib/log";
 import { getTimeZone } from "@/lib/request-timezone";
 import { duplicateReasonSchema, isActive, onRoute, sameRoute, type RouteRow } from "@/lib/submission-rules";
 import { localToIso } from "@/lib/timezone";
-import type { FormState, SubmissionConflict } from "@/lib/validation";
+import type { FormState } from "@/lib/validation";
 
 // What the actions in src/app/app share. Never add "use server" here: every function exported from such a file can be called by
 // anyone over the network, and these trust that the action has already called requireUser().
@@ -84,26 +84,48 @@ type JobRoute = RouteRow & {
 type Next = { id?: string; job_id: string; vendor_id: string | null; status: SubmissionStatus };
 type Before = { status: SubmissionStatus; vendor_id: string | null };
 
+const cannotCheck = (error: DbError): FormState => ({
+  error: `We couldn't check for an existing submission. Nothing was saved. Try again. Reference: ${logError("personal records", error)}`,
+});
+
 /** Every submission of the job, as the questions before saving need them. */
 async function routesOf(supabase: Supabase, jobId: string): Promise<{ rows: JobRoute[]; refused?: undefined } | { rows?: undefined; refused: FormState }> {
   const { data, error } = await supabase
     .from("submissions")
     .select("id, status, vendor_id, created_at, submitted_at, rate, rate_unit, rtr, duplicate_reason, vendor:companies(name), recruiter:contacts(full_name), job:jobs(title)")
     .eq("job_id", jobId);
-  if (error) return { refused: { error: `We couldn't check for an existing submission. Nothing was saved. Try again. Reference: ${logError("personal records", error)}` } };
+  if (error) return { refused: cannotCheck(error) };
   return { rows: data as unknown as JobRoute[] };
 }
 
+/** One that was sent another way. An exception through the same vendor is no second route. */
+const sentAnotherWay = (rows: JobRoute[], next: Next) => wouldDuplicate(rows.filter((r) => r.vendor_id !== next.vendor_id), next.id ?? "", next.status);
 const willBeSent = (next: Next, before?: Before) => SENT_TO_CLIENT.has(next.status) && !(before && SENT_TO_CLIENT.has(before.status));
 
 /** The warning about a submission that this job already has through the same vendor. */
-async function conflictWith(rows: JobRoute[], next: Next, before: Before | undefined): Promise<FormState & { conflict: SubmissionConflict }> {
+async function conflictWith(supabase: Supabase, rows: JobRoute[], next: Next, before: Before | undefined): Promise<FormState> {
   const [found, ...others] = onRoute(rows, next) as [JobRoute, ...JobRoute[]];
   const timeZone = await getTimeZone();
   const day = (value: string) => formatDate(value, false, timeZone);
   const mode = before ? "update" : "create";
   const kind = isActive(found) ? "active" : "closed";
-  const sent = willBeSent(next, before) ? wouldDuplicate(rows.filter((r) => r.vendor_id !== next.vendor_id), next.id ?? "", next.status) : null;
+  const sent = willBeSent(next, before) ? sentAnotherWay(rows, next) : null;
+  let closedOn: string | null = null;
+  if (kind === "closed") {
+    // Without an old value it was added like this, and the day it was closed is not known.
+    const { data, error } = await supabase
+      .from("job_events")
+      .select("created_at")
+      .eq("submission_id", found.id)
+      .eq("kind", "status")
+      .eq("new_value", found.status)
+      .not("old_value", "is", null)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ created_at: string }>();
+    if (error) return cannotCheck(error);
+    closedOn = data && day(data.created_at);
+  }
   const twice = "Many clients reject candidates who arrive twice.";
   const error = `Nothing was saved. This job already has ${next.vendor_id ? "a submission through this vendor" : "a direct application"}.`;
   return {
@@ -123,6 +145,7 @@ async function conflictWith(rows: JobRoute[], next: Next, before: Before | undef
         { label: "RTR", value: `RTR ${RTR_LABEL[found.rtr].toLowerCase()}` },
         ...(found.recruiter ? [{ label: "Recruiter", value: `Recruiter ${found.recruiter.full_name}` }] : []),
       ],
+      ...(closedOn ? { closedOn } : {}),
       ...(others.length ? { others: others.map((o) => ({ id: o.id, label: `${SUBMISSION_STATUS_LABEL[o.status]}, ${day(o.submitted_at ?? o.created_at)}` })) } : {}),
       // Only with a way to go on. Otherwise there is nothing to decide about the other vendor yet.
       ...(sent && (mode === "create" || kind === "closed")
@@ -154,7 +177,8 @@ export async function askBeforeSaving(
   const found = checkRoute ? sameRoute(rows, next) : null;
   const mayReopen = !moved && (found?.kind === "closed" || rows.some((r) => r.id === next.id && r.duplicate_reason)); // its reason was given
   if (found && !mayReopen) {
-    const question = await conflictWith(rows, next, before);
+    const question = await conflictWith(supabase, rows, next, before);
+    if (!question.conflict) return { ask: question }; // the check failed
     const chosen = found.kind === "closed" ? formData.get("$again") === found.row.id : !before && formData.get("$duplicateOf") === found.row.id;
     if (!chosen) return { ask: question };
     let exception = {};
@@ -169,7 +193,7 @@ export async function askBeforeSaving(
     return question.conflict.alsoSent && !formData.get("$allowDuplicate") ? { ask: question } : { exception };
   }
 
-  const sent = sends && !formData.get("$allowDuplicate") ? wouldDuplicate(rows, next.id ?? "", next.status) : null;
+  const sent = sends && !formData.get("$allowDuplicate") ? sentAnotherWay(rows, next) : null;
   if (!sent) return { exception: {} };
   const who = sent.vendor_id ? `Already sent by ${sent.vendor?.name ?? "another vendor"}.` : "You already applied directly.";
   const duplicate = `${who} Many clients reject candidates who arrive twice. Nothing was saved yet.`;
@@ -180,7 +204,7 @@ export async function askBeforeSaving(
 export async function explainConflict(supabase: Supabase, next: Next, before?: Before): Promise<FormState> {
   const { rows, refused } = await routesOf(supabase, next.job_id);
   if (refused) return refused;
-  if (sameRoute(rows, next)?.kind === "active") return conflictWith(rows, next, before);
+  if (sameRoute(rows, next)?.kind === "active") return conflictWith(supabase, rows, next, before);
   return { error: "Nothing was saved: the submissions of this job changed at the same moment. Try again." };
 }
 

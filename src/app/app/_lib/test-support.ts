@@ -52,6 +52,7 @@ export function from(table: string) {
   const query = {
     select: () => query,
     limit: () => query,
+    order: () => query,
     insert: (v: Row) => ((change = "insert"), (values = v), query),
     update: (v: Row) => ((change = "update"), (values = v), query),
     delete: () => ((change = "delete"), query),
@@ -83,7 +84,7 @@ export function startEachTest() {
     db.meanwhile = null;
     db.longestList = 0;
     db.refuse = () => null;
-    db.tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null, created_at: SEEN_AT, updated_at: SEEN_AT }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [] };
+    db.tables = { submissions: [{ id: ID, job_id: JOB, vendor_id: VENDOR, status: "prospect", submitted_at: null, notes: null, created_at: SEEN_AT, updated_at: SEEN_AT }], companies: [{ id: VENDOR, name: "Vendor A" }], activities: [], job_events: [] };
   });
 }
 

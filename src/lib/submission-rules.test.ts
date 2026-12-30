@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SubmissionStatus } from "./domain";
-import { ACTIVE_STATUSES, duplicateReasonSchema, isActive, sameRoute, submissionMarks } from "./submission-rules";
+import { ACTIVE_STATUSES, duplicateReasonSchema, isActive, routeNames, sameRoute, submissionMarks } from "./submission-rules";
 
 const row = (id: string, status: SubmissionStatus, day: number, vendor_id: string | null = "a", duplicate_reason: string | null = null) => ({
   id, status, vendor_id, duplicate_reason, created_at: `2026-01-0${day}T10:00:00+00:00`,
@@ -55,5 +55,12 @@ describe("submissionMarks", () => {
     const rows = Array.from({ length: 23 }, (_, i) => ({ ...row(`s${i + 1}`, "withdrawn", 1), created_at: `2026-01-${String(i + 1).padStart(2, "0")}T10:00:00+00:00` }));
     const marks = submissionMarks(rows);
     expect([4, 11, 12, 13, 21, 22, 23].map((n) => marks.get(`s${n}`))).toEqual(["4th", "11th", "12th", "13th", "21st", "22nd", "23rd"].map((n) => `${n} submission`));
+  });
+});
+
+describe("routeNames", () => {
+  const named = (id: string, vendor_id: string | null, name?: string) => ({ ...row(id, "submitted", 1, vendor_id), vendor: name ? { name } : null });
+  it("names every vendor once, however often it was used, and two vendors with one name twice", () => {
+    expect(routeNames([named("1", "a", "Apex"), named("2", "b", "Best"), named("3", "a", "Apex"), named("4", null), named("5", null), named("6", "c", "Apex")], "direct")).toEqual(["Apex", "Best", "direct", "Apex"]);
   });
 });
