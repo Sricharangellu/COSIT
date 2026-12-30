@@ -20,6 +20,8 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   status: [
     [null, "submitted", ["Submission added as Submitted"]],
     ["submitted", "rejected", ["Status changed from Submitted to Rejected"]],
+    ["prospect", "screening", ["Status changed from New opportunity to Submitted: screening"]],
+    ["interviewing", "accepted", ["Status changed from Interview to Hired"]],
   ],
   resume: [
     [null, "a", ["Resume chosen: ", { version: "a" }]],
@@ -71,7 +73,7 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   ],
   notes: [[null, null, ["Notes updated"]]],
   override: [[null, "The first one expired", ["Added although a submission existed. Reason: The first one expired"]]],
-  deleted: [["Acme", "prospect", ["Submission deleted: Acme, last status Prospect"]]],
+  deleted: [["Acme", "prospect", ["Submission deleted: Acme, last status New opportunity"]]],
   interview: [
     [null, "scheduled 2026-12-30T15:00:00Z", ["Interview scheduled for ", { at: "2026-12-30T15:00:00Z" }]],
     ["scheduled 2026-12-30T15:00:00Z", "scheduled 2026-12-31T15:00:00Z", ["Interview moved from ", { at: "2026-12-30T15:00:00Z" }, " to ", { at: "2026-12-31T15:00:00Z" }]],
@@ -140,9 +142,9 @@ describe("jobHistory", () => {
   const own = { submission_id: null };
   it("holds the changes of the job and of its submissions, newest first, each with its submission and person", () => {
     expect(lines(event("stage", null, "discovered", own), event("status", null, "prospect", { submission_id: "a" }), event("status", null, "submitted", { submission_id: "b", actor_id: null }), event("deleted", "Apex", "prospect", own))).toEqual([
-      ["Submission deleted: Apex, last status Prospect", null, "you"],
+      ["Submission deleted: Apex, last status New opportunity", null, "you"],
       ["Submission added as Submitted", "direct application", "unknown"],
-      ["Submission added as Prospect", "Acme", "you"],
+      ["Submission added as New opportunity", "Acme", "you"],
       ["Job added", null, "you"],
     ]);
   });

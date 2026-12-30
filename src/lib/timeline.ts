@@ -1,5 +1,6 @@
 import type { INTERVIEW_STATUSES } from "@/lib/recruiting";
-import { RTR_LABEL, SUBMISSION_STATUS_LABEL, formatRate, type ActivityKind, type RateUnit, type RtrStatus } from "@/lib/domain";
+import { RTR_LABEL, formatRate, type ActivityKind, type RateUnit, type RtrStatus } from "@/lib/domain";
+import { statusLabel } from "@/lib/stages";
 import { JOB_STAGE_LABEL, type JobEvent } from "@/lib/job-search";
 import type { Activity } from "@/lib/types";
 
@@ -81,8 +82,8 @@ export function describeEvent(e: JobEvent): Part[] {
     case "status":
       return [
         e.old_value === null
-          ? `Submission added as ${SUBMISSION_STATUS_LABEL[e.new_value]}`
-          : `Status changed from ${SUBMISSION_STATUS_LABEL[e.old_value]} to ${SUBMISSION_STATUS_LABEL[e.new_value]}`,
+          ? `Submission added as ${statusLabel(e.new_value)}`
+          : `Status changed from ${statusLabel(e.old_value)} to ${statusLabel(e.new_value)}`,
       ];
     case "resume":
       if (e.old_value && e.new_value) return ["Resume changed from ", { version: e.old_value }, " to ", { version: e.new_value }];
@@ -110,7 +111,7 @@ export function describeEvent(e: JobEvent): Part[] {
     case "override":
       return [`Added although a submission existed. Reason: ${e.new_value}`];
     case "deleted":
-      return [`Submission deleted: ${e.old_value}, last status ${SUBMISSION_STATUS_LABEL[e.new_value]}`];
+      return [`Submission deleted: ${e.old_value}, last status ${statusLabel(e.new_value)}`];
     case "interview":
       return interview(e.old_value, e.new_value);
     default:

@@ -64,7 +64,7 @@ The date a job was discovered is its `created_at`.
 - Versions are added only through `add_resume_version()`, which looks at the file itself: PDF or Word without macros, 1 MB, 20 MB per person.
 - A resume cannot be deleted, only archived. Deleting the account removes everything.
 - A submission that was sent cannot be deleted, nor its job. Withdraw it instead. If it was marked as sent by mistake, set it back to
-  Prospect first. The history keeps both changes until the record is deleted.
+  "New opportunity" first. The history keeps both changes until the record is deleted.
 - An application can point to another resume version later, for example to correct a mistake. The history keeps the old one.
 - A suggestion from AI cannot be saved as already confirmed.
 - `similar_jobs()` warns about the same link (without tracking codes) or a similar title at the same company. It never blocks.
@@ -72,7 +72,7 @@ The date a job was discovered is its `created_at`.
 ## Dates of an application
 
 - `submitted_at` is the day the person gives, saved as noon in their time zone, or the moment the status changed. Not in the future.
-- `confirmed_on` is never before the date sent. Setting an application back to Prospect empties both.
+- `confirmed_on` is never before the date sent. Setting an application back to "New opportunity" empties both.
 - The history shows when something was recorded in COSIT, which can be later than the day it happened.
 
 ## Export

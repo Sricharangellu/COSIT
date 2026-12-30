@@ -21,7 +21,9 @@ rename the heading to the date.
   that matches, and one change for several submissions. The pipeline has the same filters
 - Saved views for submissions with the pipeline, jobs, vendors and contacts, with one that opens first from the menu. A link with a filter always
   opens what it says
-- Jobs, vendors and recruiters have the same kind of filters, sorting and pages. Jobs can be downloaded as CSV
+- Jobs, vendors and recruiters have the same kind of filters, sorting and pages. Jobs can be downloaded as CSV,
+  in the order of the page. "Sort by" and "Show" load with "Go". When all are archived, the list says so with a link to them
+- A submission has the same status words on every personal page: "New opportunity" for Prospect, "Interview" for Interviewing, "Hired" for Accepted
 - Search over everything on every personal page: jobs, submissions, vendors, companies, recruiters and contacts, also by phone number in any
   format, reference ID, link or note. Ctrl K or Cmd K goes to the field
 - Archive vendors and contacts and bring them back, with their submissions and history kept. The recruiter of a submission that was sent can only

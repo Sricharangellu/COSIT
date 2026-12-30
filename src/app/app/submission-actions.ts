@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import type { SubmissionStatus } from "@/lib/domain";
+import type { Stage } from "@/lib/stages";
 import { addDays, sentDates } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
 import { submissionHref } from "@/lib/submission-rules";
@@ -17,6 +18,7 @@ import { askBeforeSaving, dbFailure, edited, explainConflict, finish, getId, kee
 
 type Current = {
   status: SubmissionStatus;
+  pipeline_stage: Stage;
   submitted_at: string | null;
   confirmed_on: string | null;
   vendor_id: string | null;
@@ -85,13 +87,13 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (parsed.error) return parsed.error;
   const { data: current, error: missing } = await supabase
     .from("submissions")
-    .select("submitted_at, status, confirmed_on, vendor_id, job_id, resume_version_id, contacted_at, updated_at")
+    .select("submitted_at, status, pipeline_stage, confirmed_on, vendor_id, job_id, resume_version_id, contacted_at, updated_at")
     .eq("id", id)
     .single<Current>();
   // Without the date it was sent, saving could replace it with today.
   if (missing) return missing.code === "PGRST116" ? { error: "That no longer exists. Refresh and try again." } : dbFailure(missing);
   // An old form still holds old values. Saving those could turn a sent submission into one that was never sent.
-  if (current.status !== formData.get("$status_before")) return statusChanged(current.status);
+  if (current.status !== formData.get("$status_before")) return statusChanged(current);
   if (current.updated_at !== formData.get("$version")) return submissionChanged();
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;

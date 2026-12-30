@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RtrStatus, SubmissionStatus } from "./domain";
-import { MOVES, moveLabel, moveOf, moveQuestion, movesFor, moveSummary, onlyStage, stageChange, stagesNamed, stagesShown, STAGES, STAGE_LABEL, type Movable, type Move } from "./stages";
+import { furthestSubmission, MOVES, moveLabel, moveOf, moveQuestion, movesFor, moveSummary, onlyStage, stageChange, stagesNamed, stagesShown, statusLabel, STAGES, STAGE_LABEL, type Movable, type Move } from "./stages";
 
 describe("stages", () => {
   it("have ten labels, all different", () => {
@@ -186,5 +186,41 @@ describe("onlyStage", () => {
     expect(only("submitted", { op: "in", value: "screening,offer" })).toEqual(["in:screening"]);
     expect(only("submitted", { op: "in", value: "submitted,screening" })).toEqual(["in:submitted"]);
     expect(only("submitted", { op: "out", value: "screening,hired" })).toEqual(["out:screening,hired", "in:submitted"]);
+  });
+});
+
+describe("statusLabel", () => {
+  it("says a stored status in the words of the personal pages", () => {
+    expect((["prospect", "submitted", "screening", "interviewing", "offer", "accepted", "rejected", "withdrawn"] as const).map((s) => statusLabel(s))).toEqual([
+      "New opportunity", "Submitted", "Submitted: screening", "Interview", "Offer", "Hired", "Rejected", "Withdrawn",
+    ]);
+  });
+  it("says where a submission stands, like its badge, and only for the status it has", () => {
+    const signed = { status: "prospect", pipeline_stage: "rtr_signed" } as const;
+    expect(statusLabel("prospect", signed)).toBe("RTR signed");
+    expect(statusLabel("submitted", signed)).toBe("Submitted");
+    expect(statusLabel("prospect", { status: "submitted", pipeline_stage: "submitted" })).toBe("New opportunity");
+  });
+});
+
+describe("furthestSubmission", () => {
+  const at = (move: Move) => (move === "screening" ? { status: "screening" as const, pipeline_stage: "submitted" as const } : { status: "submitted" as const, pipeline_stage: move });
+  const furthest = (...all: Move[]) => {
+    const found = furthestSubmission(all.map(at));
+    return found && moveOf(found);
+  };
+  it("prefers the one that got furthest, whatever the order", () => {
+    expect(furthest("rejected", "interview", "submitted")).toBe("interview");
+    expect(furthest("submitted", "offer", "withdrawn")).toBe("offer");
+    expect(furthest("rejected", "new")).toBe("new");
+    expect(furthest("submitted", "screening")).toBe("screening");
+  });
+  it("tells apart those that were not sent yet", () => {
+    expect(furthest("new", "rtr_signed", "vendor_contacted")).toBe("rtr_signed");
+  });
+  it("shows a closed one only when nothing else is left", () => {
+    expect(furthest("withdrawn", "rejected")).toBe("rejected");
+    expect(furthest("withdrawn")).toBe("withdrawn");
+    expect(furthest()).toBeUndefined();
   });
 });

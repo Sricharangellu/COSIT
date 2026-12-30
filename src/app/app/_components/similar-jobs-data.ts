@@ -1,13 +1,15 @@
 import "server-only";
 import type { requireUser } from "@/lib/auth";
-import { JOB_STATUS_LABEL, SUBMISSION_STATUS_LABEL, type JobStatus, type SubmissionStatus } from "@/lib/domain";
+import { JOB_STATUS_LABEL, type JobStatus } from "@/lib/domain";
 import { must } from "@/lib/query";
+import { statusLabel } from "@/lib/stages";
+import type { Submission } from "@/lib/types";
 import type { SimilarRecord } from "@/lib/validation";
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 type Asked = { link: string | null; reference: string | null; title: string; company: string | null; description: string | null; location?: string | null };
 type Match = { id: string; title: string; company: string | null; status: JobStatus; score: number; reasons: string[] };
-type Known = { id: string; location: string | null; reference_id: string | null; submissions: { status: SubmissionStatus; vendor: { name: string } | null }[] };
+type Known = { id: string; location: string | null; reference_id: string | null; submissions: (Pick<Submission, "status" | "pipeline_stage"> & { vendor: { name: string } | null })[] };
 
 /** From this score on it is very likely the same job. The weights are at match_jobs() in the database. */
 const STRONG = 80;
@@ -23,7 +25,7 @@ export async function findSimilarJobs(supabase: Supabase, job: Asked, except?: s
   const known = must<Known[]>(
     await supabase
       .from("jobs")
-      .select("id, location, reference_id, submissions(status, vendor:companies(name))")
+      .select("id, location, reference_id, submissions(status, pipeline_stage, vendor:companies(name))")
       .in("id", matches.map((m) => m.id))
       .order("created_at", { referencedTable: "submissions" }),
   );
@@ -36,7 +38,7 @@ export async function findSimilarJobs(supabase: Supabase, job: Asked, except?: s
       label: [m.title, m.company, JOB_STATUS_LABEL[m.status]].filter(Boolean).join(" · "),
       reasons: m.reasons.map((r) => (r === "Same reference ID" && k?.reference_id ? `same reference ID (${k.reference_id})` : r[0].toLowerCase() + r.slice(1))),
       differs: elsewhere ? `Different location: ${k.location}` : undefined,
-      lines: (k?.submissions ?? []).map((s) => `${s.vendor?.name ?? "Direct application"}: ${SUBMISSION_STATUS_LABEL[s.status]}`),
+      lines: (k?.submissions ?? []).map((s) => `${s.vendor?.name ?? "Direct application"}: ${statusLabel(s.status, s)}`),
       strong: m.score >= STRONG,
       addLinkTo: job.link && !sameLink && !except ? m.id : undefined,
     };

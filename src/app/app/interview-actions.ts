@@ -1,8 +1,9 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import type { SubmissionStatus } from "@/lib/domain";
 import { interviewTime, noInterviewReason, showInterviewTime } from "@/lib/interviews";
+import { statusLabel } from "@/lib/stages";
 import { getTimeZone } from "@/lib/request-timezone";
 import { isTimeZone } from "@/lib/timezone";
 import { interviewEditSchema, interviewSchema, parseForm, type FormState } from "@/lib/validation";
@@ -50,7 +51,7 @@ export async function addInterview(_: FormState, formData: FormData): Promise<Fo
   const moved = !after.error && after.data && after.data.status !== before.status;
   return {
     ok: true,
-    message: `Interview added for ${showInterviewTime(starts_at, timeZone)}.${moved ? ` The status is now ${SUBMISSION_STATUS_LABEL[after.data!.status]}.` : ""}`,
+    message: `Interview added for ${showInterviewTime(starts_at, timeZone)}.${moved ? ` The status is now ${statusLabel(after.data!.status)}.` : ""}`,
   };
 }
 

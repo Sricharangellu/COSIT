@@ -90,7 +90,7 @@ roles. Personal workspaces keep the job search under `/app`.
     eligibility confirmed for that job. A new rate or vendor needs a new agreement;
   - a placement needs an accepted offer and checks that are still valid on that day.
 - What was sent, offered or placed cannot be deleted or rewritten. Decisions are in the audit log.
-- An application is a submission in the Prospect stage: linked to the job, not sent yet.
+- An application is a submission with the status "New opportunity" (stored as `prospect`): linked to the job, not sent yet.
 - Not built yet: resume and document files, and candidate or employer logins.
 - Rollback: the migration adds to what exists, and the app version before it keeps working. To remove it, restore a backup
   from before it ran.

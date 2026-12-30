@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { requireUser } from "@/lib/auth";
 import { formatDate } from "@/components/ui";
-import { RTR_LABEL, SENT_TO_CLIENT, SUBMISSION_STATUS_LABEL, formatRate, wouldDuplicate, type RateUnit, type RtrStatus, type SubmissionStatus } from "@/lib/domain";
+import { RTR_LABEL, SENT_TO_CLIENT, formatRate, wouldDuplicate, type RateUnit, type RtrStatus, type SubmissionStatus } from "@/lib/domain";
+import { statusLabel } from "@/lib/stages";
+import type { Submission } from "@/lib/types";
 import { logError } from "@/lib/log";
 import { getTimeZone } from "@/lib/request-timezone";
 import { duplicateReasonSchema, isActive, onRoute, sameRoute, type RouteRow } from "@/lib/submission-rules";
@@ -71,7 +73,7 @@ export function keepSharedActivities(supabase: Supabase, column: "company_id" | 
   return supabase.from("activities").update({ [column]: null }).in(column, ids).or(others.map((c) => `${c}.not.is.null`).join(","));
 }
 
-type JobRoute = RouteRow & {
+type JobRoute = RouteRow & Pick<Submission, "status" | "pipeline_stage"> & {
   submitted_at: string | null;
   rate: number | null;
   rate_unit: RateUnit;
@@ -92,7 +94,7 @@ const cannotCheck = (error: DbError): FormState => ({
 async function routesOf(supabase: Supabase, jobId: string): Promise<{ rows: JobRoute[]; refused?: undefined } | { rows?: undefined; refused: FormState }> {
   const { data, error } = await supabase
     .from("submissions")
-    .select("id, status, vendor_id, created_at, submitted_at, rate, rate_unit, rtr, duplicate_reason, vendor:companies(name), recruiter:contacts(full_name), job:jobs(title)")
+    .select("id, status, pipeline_stage, vendor_id, created_at, submitted_at, rate, rate_unit, rtr, duplicate_reason, vendor:companies(name), recruiter:contacts(full_name), job:jobs(title)")
     .eq("job_id", jobId);
   if (error) return { refused: cannotCheck(error) };
   return { rows: data as unknown as JobRoute[] };
@@ -139,14 +141,14 @@ async function conflictWith(supabase: Supabase, rows: JobRoute[], next: Next, be
       title: found.job?.title ?? "This job",
       vendor: next.vendor_id ? (found.vendor?.name ?? "This vendor") : null,
       facts: [
-        { label: "Status", value: SUBMISSION_STATUS_LABEL[found.status] },
+        { label: "Status", value: statusLabel(found.status, found) },
         { label: "Rate", value: found.rate === null ? "No rate" : formatRate(found.rate, found.rate_unit) },
         found.submitted_at ? { label: "Submitted", value: `Submitted ${day(found.submitted_at)}` } : { label: "Added", value: `Not sent yet, added ${day(found.created_at)}` },
         { label: "RTR", value: `RTR ${RTR_LABEL[found.rtr].toLowerCase()}` },
         ...(found.recruiter ? [{ label: "Recruiter", value: `Recruiter ${found.recruiter.full_name}` }] : []),
       ],
       ...(closedOn ? { closedOn } : {}),
-      ...(others.length ? { others: others.map((o) => ({ id: o.id, label: `${SUBMISSION_STATUS_LABEL[o.status]}, ${day(o.submitted_at ?? o.created_at)}` })) } : {}),
+      ...(others.length ? { others: others.map((o) => ({ id: o.id, label: `${statusLabel(o.status, o)}, ${day(o.submitted_at ?? o.created_at)}` })) } : {}),
       // Only with a way to go on. Otherwise there is nothing to decide about the other vendor yet.
       ...(sent && (mode === "create" || kind === "closed")
         ? { alsoSent: `${sent.vendor_id ? `${sent.vendor?.name ?? "Another vendor"} has also sent you to this job.` : "You also applied directly to this job."} ${twice}` }
@@ -212,7 +214,7 @@ const changedElsewhere = (what: string): FormState => {
   refresh(); // the form shows what was saved elsewhere; what was typed in other fields stays
   return { error: `Nothing was saved: ${what} after you opened this form. Check the form, then save again.` };
 };
-export const statusChanged = (now: SubmissionStatus) => changedElsewhere(`the status changed to ${SUBMISSION_STATUS_LABEL[now]}`);
+export const statusChanged = (now: Pick<Submission, "status" | "pipeline_stage">) => changedElsewhere(`the status changed to ${statusLabel(now.status, now)}`);
 export const submissionChanged = () => changedElsewhere("this submission changed");
 
 /**
@@ -223,8 +225,8 @@ export async function saveIfUnchanged(supabase: Supabase, id: string, seen: { st
   const update = supabase.from("submissions").update(values).eq("id", id).eq("status", seen.status);
   const saved = await (seen.updated_at === undefined ? update : update.eq("updated_at", seen.updated_at)).select("id");
   if (saved.error || saved.data.length) return { saved };
-  const now = await supabase.from("submissions").select("status").eq("id", id).maybeSingle<{ status: SubmissionStatus }>();
+  const now = await supabase.from("submissions").select("status, pipeline_stage").eq("id", id).maybeSingle<Pick<Submission, "status" | "pipeline_stage">>();
   if (now.error) return { saved, refused: dbFailure(now.error) };
   if (!now.data) return { saved };
-  return { saved, refused: now.data.status === seen.status ? submissionChanged() : statusChanged(now.data.status) };
+  return { saved, refused: now.data.status === seen.status ? submissionChanged() : statusChanged(now.data) };
 }

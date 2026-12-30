@@ -42,7 +42,7 @@ describe("saving a job", () => {
     found();
     db.tables.jobs = [
       { id: JOB, title: "Developer", end_client_id: null, source_url: null, reference_id: null, description: "One\nTwo", more_links: [] },
-      { id: OWNER, title: "Data Engineer", location: "Austin, TX", reference_id: "JR-1042", source_url: "https://a.test/1", more_links: [], submissions: [{ status: "interviewing", vendor: { name: "Vendor A" } }, { status: "prospect", vendor: null }] },
+      { id: OWNER, title: "Data Engineer", location: "Austin, TX", reference_id: "JR-1042", source_url: "https://a.test/1", more_links: [], submissions: [{ status: "interviewing", pipeline_stage: "interview", vendor: { name: "Vendor A" } }, { status: "prospect", pipeline_stage: "rtr_signed", vendor: null }] },
     ];
     db.tables.companies = [{ id: ID, name: "Example Labs, Inc.", kind: "client" }];
     const table = (name: string) => {
@@ -94,7 +94,7 @@ describe("saving a job", () => {
     expect(state.similar).toEqual([
       {
         href: `/app/jobs/${OWNER}`, label: "Data Engineer · Acme · Open", reasons: ["same reference ID (JR-1042)", "same company"], differs: "Different location: Austin, TX",
-        lines: ["Vendor A: Interviewing", "Direct application: Prospect"], strong: true, addLinkTo: OWNER,
+        lines: ["Vendor A: Interview", "Direct application: RTR signed"], strong: true, addLinkTo: OWNER,
       },
       { href: `/app/jobs/${JOB}`, label: "Data Engineer · Closed", reasons: ["same link"], differs: undefined, lines: [], strong: false, addLinkTo: undefined },
     ]);

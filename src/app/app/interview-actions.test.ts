@@ -37,7 +37,7 @@ describe("addInterview", () => {
   });
   it("says that the status moved, but only when it did", async () => {
     advance();
-    expect((await add()).message).toMatch(/^Interview added for Jan 5, 2027, 2:30\sPM CST\. The status is now Interviewing\.$/);
+    expect((await add()).message).toMatch(/^Interview added for Jan 5, 2027, 2:30\sPM CST\. The status is now Interview\.$/);
     expect((await add()).message).toMatch(/2:30\sPM CST\.$/);
     submission().status = "offer";
     expect((await add()).message).toMatch(/2:30\sPM CST\.$/);

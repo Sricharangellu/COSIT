@@ -5,25 +5,26 @@ import { routeNames } from "@/lib/submission-rules";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { chipsOf, cleared, ignoredText, listHref, sortOptions, without, type ListState } from "@/lib/filters";
-import { scoreJob, type Posting } from "@/lib/job-score";
+import { withScores } from "@/lib/job-score";
 import { JOB_STAGES, JOB_STAGE_LABEL } from "@/lib/job-search";
-import { EMPLOYMENT_TYPE_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, findDuplicateSubmissions, furthestSubmission, type SubmissionStatus } from "@/lib/domain";
+import { EMPLOYMENT_TYPE_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, findDuplicateSubmissions, type SubmissionStatus } from "@/lib/domain";
 import { JOB_LIST_MATCHED, JOB_LIST_PLAIN, JOB_READ, VIEW_LISTS, type JobRow } from "@/lib/list-defs";
+import { furthestSubmission, type Stage } from "@/lib/stages";
 import { viewQuery } from "@/lib/views";
+import { byMatch, loadBest, loadPostings } from "../_components/job-list-data";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadAll, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ExportLink, ListCount, ListFrame, ListLink, ListPages, ListRows, SortSelect } from "../_components/list-nav";
-import { POSTING, all, loadMe } from "../_components/search-data";
-import { ScoreBadge, StageBadge, StatusBadge } from "../_components/status";
+import { all, loadMe } from "../_components/search-data";
+import { PipelineBadge, ScoreBadge, StageBadge } from "../_components/status";
 import { ViewBar } from "../_components/view-bar";
 
 export const metadata: Metadata = { title: "Jobs" };
 
 const PATH = "/app/jobs";
 const number = (n: number) => n.toLocaleString("en-US");
-type Scored = Posting & { id: string };
-type Route = { id: string; job_id: string; status: SubmissionStatus; vendor_id: string | null; vendor: { name: string } | null };
+type Route = { id: string; job_id: string; status: SubmissionStatus; pipeline_stage: Stage; vendor_id: string | null; vendor: { name: string } | null };
 
 export default async function JobsPage({ searchParams }: { searchParams: SearchParams }) {
   const { supabase } = await requireUser();
@@ -31,33 +32,21 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
   const def = stages ? JOB_LIST_MATCHED : JOB_LIST_PLAIN;
   const list = stages ? "jobs_matched" : "jobs";
   const { state: asked, view, changed, own } = await openList(supabase, def, toParams(await searchParams));
-  const postings = (ids?: string[]) =>
-    all<Scored>((from, to) => {
-      const query = supabase.from("jobs").select(`id, ${POSTING}`);
-      return (ids ? query.in("id", ids) : query).order("id").range(from, to);
-    });
-
   /** The best match is worked out here, so that sorting reads every job that fits. All others are sorted and paged in the database. */
   const load = async () => {
     const me = stages ? await loadMe(supabase) : null;
-    // Once an application is sent, its status counts and the match does not.
-    const score = (rows: JobRow[], from: Scored[]) => {
-      const posting = new Map(from.map((p) => [p.id, p]));
-      return rows.map((j) => ({ ...j, score: me && !j.sent_count && posting.has(j.id) ? scoreJob(posting.get(j.id)!, me).score : null }));
-    };
-    if (me && asked.sort.replace("-", "") === "match") {
-      const [rows, from] = await Promise.all([loadAll<JobRow>(supabase, def, { ...asked, sort: "-match" }, JOB_READ.join()), postings()]);
+    if (me && byMatch(asked)) {
+      const rows = await loadBest<JobRow>(supabase, def, asked, JOB_READ.join(), me);
       const page = Math.min(asked.page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-      const best = score(rows, from).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-      return { rows: best.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: rows.length, page };
+      return { rows: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: rows.length, page };
     }
     const found = await loadList<JobRow>(supabase, def, asked, JOB_READ.join());
-    return { ...found, rows: score(found.rows, me && found.rows.length ? await postings(found.rows.map((j) => j.id)) : []) };
+    return { ...found, rows: withScores(found.rows, me && found.rows.length ? await loadPostings(supabase, found.rows.map((j) => j.id)) : [], me) };
   };
   const [found, everything, { choices, names }] = await Promise.all([load(), countList(supabase, def), loadChoices(supabase, def, asked)]);
   const ids = found.rows.filter((j) => j.submission_count).map((j) => j.id);
   const routes = ids.length
-    ? await all<Route>((from, to) => supabase.from("submissions").select("id, job_id, status, vendor_id, vendor:companies(name)").in("job_id", ids).order("created_at").order("id").range(from, to))
+    ? await all<Route>((from, to) => supabase.from("submissions").select("id, job_id, status, pipeline_stage, vendor_id, vendor:companies(name)").in("job_id", ids).order("created_at").order("id").range(from, to))
     : [];
 
   const state: ListState = { ...asked, page: found.page };
@@ -165,7 +154,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
                       <div className="flex items-center gap-2">
                         {dupes.length > 0 ? <Badge tone="amber">Duplicate risk</Badge> : null}
                         {j.score === null ? null : <ScoreBadge score={j.score} />}
-                        {stages && !j.sent_count ? <StageBadge stage={j.stage} /> : lead ? <StatusBadge status={lead.status} /> : null}
+                        {stages && !j.sent_count ? <StageBadge stage={j.stage} /> : lead ? <PipelineBadge of={lead} /> : null}
                         {j.status !== "open" ? <Badge>{JOB_STATUS_LABEL[j.status]}</Badge> : null}
                       </div>
                     </Link>

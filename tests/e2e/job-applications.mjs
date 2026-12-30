@@ -112,13 +112,13 @@ try {
       assert.equal((await saved()).submitted_at.getTime(), before.getTime(), "an unchanged day keeps its time");
       // On the page of the submission, with its edit form open.
       await moveTo(ann.locator("main"), "interview");
-      await card(ann, "Timeline").getByText("Status changed from Submitted to Interviewing").waitFor();
+      await card(ann, "Timeline").getByText("Status changed from Submitted to Interview").waitFor();
       await open(jobTab, jobUrl);
       const lines = (page = ann) => card(page, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
       const [year, month, date] = day(8).split("-").map(Number);
       const sentOn = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: year === new Date().getFullYear() ? undefined : "numeric" }).format(Date.UTC(year, month - 1, date));
       const expected = [
-        "Status changed from Submitted to Interviewing",
+        "Status changed from Submitted to Interview",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
         `Date sent set to ${sentOn}`, // it was sent on an earlier day than it was added
         "Resume chosen: Résumé: Ann/2026, version 1",
@@ -148,12 +148,12 @@ try {
 
       // Set back to correct a mistake: neither date stays.
       await moveTo(ann.locator("main"), "new", { asks: true });
-      await card(ann, "Timeline").getByText("Status changed from Interviewing to Prospect").waitFor();
+      await card(ann, "Timeline").getByText("Status changed from Interview to New opportunity").waitFor();
       const cleared = await saved();
       assert.deepEqual([cleared.submitted_at, cleared.confirmed_on, cleared.portal], [null, null, "careers.example.com"]);
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
       await moveTo(ann.locator("main"), "submitted", { asks: true });
-      await card(ann, "Timeline").getByText("Status changed from Prospect to Submitted").waitFor();
+      await card(ann, "Timeline").getByText("Status changed from New opportunity to Submitted").waitFor();
       // The vendor is deleted: the history does not turn the submission into a direct application.
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
       await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);

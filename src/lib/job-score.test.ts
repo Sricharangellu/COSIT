@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_WEIGHTS, levelOf, roleMatch, scoreJob, skillKey, understand, type Me, type Posting } from "./job-score";
+import { bestFirst, DEFAULT_WEIGHTS, levelOf, roleMatch, scoreJob, skillKey, understand, type Me, type Posting, withScores } from "./job-score";
 
 // Invented data. The same cases as the discovery tool, so both give the same results.
 const ROLES = ["AI Engineer", "Machine Learning Engineer", "LLM Engineer", "Python Backend Engineer"];
@@ -69,5 +69,21 @@ describe("scoreJob", () => {
     const start = performance.now();
     expect(scoreJob(job({ description: `${"a ".repeat(9900)}security clearance` }), me).warnings).toHaveLength(1);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("a list of jobs", () => {
+  const rows = [{ id: "sent", sent_count: 1 }, { id: "low", sent_count: 0 }, { id: "gone", sent_count: 0 }, { id: "high", sent_count: 0 }, { id: "high too", sent_count: 0 }];
+  const good = job();
+  const postings = [{ id: "sent", ...good }, { id: "low", ...job({ title: "Accountant", skills: ["Excel"], min_years: 20, work_mode: "onsite" }) }, { id: "high", ...good }, { id: "high too", ...good }];
+  it("scores what was not sent and could be read", () => {
+    const scored = withScores(rows, postings, me);
+    expect(scored.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(scored.map((r) => r.score === null)).toEqual([true, false, true, false, false]);
+    expect(scored[3]!.score).toBe(scoreJob(good, me).score);
+    expect(withScores(rows, postings, null).every((r) => r.score === null)).toBe(true);
+  });
+  it("puts the best first, those without a match last, and keeps the order of equal ones", () => {
+    expect(bestFirst(withScores(rows, postings, me)).map((r) => r.id)).toEqual(["high", "high too", "low", "sent", "gone"]);
   });
 });

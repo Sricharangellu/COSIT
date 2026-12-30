@@ -42,5 +42,6 @@ it("says why a submission cannot get an interview, for the statuses the database
   // Mirrors guard_step() in the migrations.
   expect(SUBMISSION_STATUSES.filter((s) => noInterviewReason(s) === null)).toEqual(["submitted", "screening", "interviewing", "offer"]);
   expect(noInterviewReason("prospect")).toBe("Interviews need a submission that was sent. Set its status to Submitted first.");
+  expect(noInterviewReason("accepted")).toContain("closed (Hired)");
   expect(noInterviewReason("withdrawn")).toBe("This submission is closed (Withdrawn), so it cannot get a new interview. Change its status first.");
 });

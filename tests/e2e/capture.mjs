@@ -122,7 +122,7 @@ await runInBrowser(
     await button("Save job").click();
     await question.waitFor();
     assert(await focused(question.getByRole("heading")), "the question gets the focus");
-    for (const words of ["Very likely the same job", "Senior Data Engineer · Acme Analytics · Open", /Matches: same link, same reference ID \(JR-1042\), same company, same title/, "Submissions: Vendor A: Interviewing"]) await question.getByText(words).first().waitFor();
+    for (const words of ["Very likely the same job", "Senior Data Engineer · Acme Analytics · Open", /Matches: same link, same reference ID \(JR-1042\), same company, same title/, /^Submissions: Vendor A: Interview\b(?!ing)/]) await question.getByText(words).first().waitFor();
     assert.equal(await question.getByRole("link", { name: /^Open this job/ }).getAttribute("target"), "_blank");
     assert.equal(await question.getByRole("button", { name: /add the link/ }).count(), 0, "it has this link already");
     await shot(ann, "capture-3-similar");

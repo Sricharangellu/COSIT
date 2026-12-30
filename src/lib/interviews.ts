@@ -1,4 +1,5 @@
-import { CLOSED_STATUSES, SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
+import { CLOSED_STATUSES, type SubmissionStatus } from "@/lib/domain";
+import { statusLabel } from "@/lib/stages";
 import type { INTERVIEW_KINDS, INTERVIEW_STATUSES } from "@/lib/recruiting";
 
 // Interviews of one person's submissions. No I/O here. The database enforces the rules with guard_step() and advance_submission() in
@@ -24,7 +25,7 @@ export const INTERVIEW_RESULT_LABEL: Record<InterviewStatus, string> = { schedul
 export function noInterviewReason(status: SubmissionStatus): string | null {
   if (status === "prospect") return "Interviews need a submission that was sent. Set its status to Submitted first.";
   if (status === "accepted" || CLOSED_STATUSES.includes(status))
-    return `This submission is closed (${SUBMISSION_STATUS_LABEL[status]}), so it cannot get a new interview. Change its status first.`;
+    return `This submission is closed (${statusLabel(status)}), so it cannot get a new interview. Change its status first.`;
   return null;
 }
 

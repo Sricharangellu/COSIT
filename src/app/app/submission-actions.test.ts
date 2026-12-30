@@ -123,7 +123,7 @@ describe("the same job through the same vendor again", () => {
   });
   it("says what is missing on the existing one", async () => {
     Object.assign(submission(), { status: "prospect", submitted_at: null, rate: null, rtr: "not_requested", recruiter: null });
-    expect((await again()).conflict!.facts.map((f) => f.value)).toEqual(["Prospect", "No rate", expect.stringMatching(/^Not sent yet, added Jan 1\b/), "RTR not requested"]);
+    expect((await again()).conflict!.facts.map((f) => f.value)).toEqual(["New opportunity", "No rate", expect.stringMatching(/^Not sent yet, added Jan 1\b/), "RTR not requested"]);
   });
   it("treats a direct application the same way", async () => {
     Object.assign(submission(), { vendor_id: null, vendor: null });

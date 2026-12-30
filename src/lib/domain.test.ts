@@ -4,7 +4,6 @@ import {
   containsText,
   findDuplicateSubmissions,
   formatRate,
-  furthestSubmission,
   needsFollowUp,
   taskState,
   wouldDuplicate,
@@ -41,20 +40,6 @@ describe("wouldDuplicate", () => {
   it("is quiet for non-sent statuses and for the same submission", () => {
     expect(wouldDuplicate(subs, "b", "withdrawn")).toBeNull();
     expect(wouldDuplicate(subs, "a", "interviewing")).toBeNull();
-  });
-});
-
-describe("furthestSubmission", () => {
-  const furthest = (...all: SubmissionStatus[]) => furthestSubmission(all.map((status) => ({ status })))?.status;
-  it("prefers the one that got furthest, whatever the order", () => {
-    expect(furthest("rejected", "interviewing", "submitted")).toBe("interviewing");
-    expect(furthest("submitted", "offer", "withdrawn")).toBe("offer");
-    expect(furthest("rejected", "prospect")).toBe("prospect");
-  });
-  it("shows a closed one only when nothing else is left", () => {
-    expect(furthest("withdrawn", "rejected")).toBe("rejected");
-    expect(furthest("withdrawn")).toBe("withdrawn");
-    expect(furthest()).toBeUndefined();
   });
 });
 

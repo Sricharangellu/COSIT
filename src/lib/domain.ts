@@ -56,15 +56,6 @@ export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
-/** Those that are not closed, in order. */
-export const PIPELINE_COLUMNS: SubmissionStatus[] = [
-  "prospect",
-  "submitted",
-  "screening",
-  "interviewing",
-  "offer",
-  "accepted",
-];
 export const CLOSED_STATUSES: SubmissionStatus[] = ["rejected", "withdrawn"];
 
 /** Statuses meaning the candidate's profile has actually gone to the client via this vendor. */
@@ -124,12 +115,6 @@ export function wouldDuplicate<T extends SubmissionLike>(
 ): T | null {
   if (!SENT_TO_CLIENT.has(nextStatus)) return null;
   return submissions.find((s) => s.id !== submissionId && SENT_TO_CLIENT.has(s.status)) ?? null;
-}
-
-/** The submission that got furthest. A closed one only when no other is left. */
-export function furthestSubmission<T extends { status: SubmissionStatus }>(submissions: T[]): T | undefined {
-  const order: SubmissionStatus[] = ["withdrawn", "rejected", ...PIPELINE_COLUMNS];
-  return submissions.toSorted((a, b) => order.indexOf(b.status) - order.indexOf(a.status))[0];
 }
 
 /**

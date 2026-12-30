@@ -317,7 +317,8 @@ for (const jobSearch of [false, true]) await runInBrowser(
     assert(!(await page.locator("table").isVisible()));
     const fits = async (what) => assert((await page.evaluate(() => document.documentElement.scrollWidth)) <= 320, `${what} fits on 320 px`);
     await fits("the list");
-    await page.getByLabel("Sort by").selectOption({ label: "Job title, A to Z" });
+    await page.getByLabel("Sort by", { exact: true }).selectOption({ label: "Job title, A to Z" });
+    await page.getByRole("button", { name: "Go: Sort by" }).click();
     await until(async () => (await phone.getByRole("link").first().innerText()) === "Data Engineer", "sorted on a phone");
     await phone.getByRole("checkbox").first().check();
     await bar.waitFor();
@@ -340,7 +341,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await open("/app/jobs");
     await count("1,247 of 1,248 jobs");
     await page.getByRole("navigation", { name: "Pages" }).getByText("1 to 50 of 1,247").waitFor();
-    if (jobSearch) assert.equal(await page.getByLabel("Sort by").locator("option:checked").innerText().then((t) => t.startsWith("Best match")), true);
+    if (jobSearch) assert.equal(await page.getByLabel("Sort by", { exact: true }).locator("option:checked").innerText().then((t) => t.startsWith("Best match")), true);
     await page.getByRole("button", { name: /^Filters/ }).click();
     await panel.getByRole("button", { name: "Clear all" }).click();
     await count("1,248 jobs");
@@ -355,6 +356,26 @@ for (const jobSearch of [false, true]) await runInBrowser(
     assert.equal(/Stage|Best match/.test(jobs.lines[0]), jobSearch && !jobs.lines[0].includes("Best match"));
     await shot(page, `filters-6-jobs${jobSearch ? "-js" : ""}`);
     step("jobs have the same filters, count, pages and file");
+
+    if (jobSearch) {
+      const before = page.url().replace(base, "");
+      const { workspace_id } = ann.me;
+      await sql("insert into public.search_preferences (workspace_id, roles, years_experience) values ($1, '{Data Engineer}', 6) on conflict (workspace_id) do update set roles = excluded.roles, years_experience = 6", [workspace_id]);
+      await sql("insert into public.profile_facts (workspace_id, kind, title, confirmed_at) values ($1, 'skill', 'Python', now())", [workspace_id]);
+      for (const [title, skills, min_years, created_at] of [["Data Engineer", ["Python"], 5, "2026-01-01"], ["Accountant", ["Excel"], 20, "2026-01-02"], ["Senior Data Engineer", ["Python", "Excel"], 5, "2026-01-03"]])
+        await insert("jobs", { title, skills, min_years, created_at, location: "Boston" });
+      const shown = () => page.locator("main ul.grid > li").allInnerTexts().then((x) => x.map((t) => t.split("\n")[0]));
+      await open("/app/jobs?location=has:boston");
+      const best = await shown();
+      assert.deepEqual([best.length, best[2]], [3, "Accountant"], "the page starts with the best match, not the newest");
+      assert.deepEqual((await download(page.getByRole("link", { name: "Export CSV" }))).lines.slice(1).map((l) => l.split(",")[0].replaceAll(`"`, "")), best);
+      await open("/app/jobs?location=has:boston&sort=title");
+      assert.deepEqual(await shown(), ["Accountant", "Data Engineer", "Senior Data Engineer"]);
+      assert.deepEqual((await download(page.getByRole("link", { name: "Export CSV" }))).lines.slice(1).map((l) => l.split(",")[0].replaceAll(`"`, "")), await shown());
+      await sql("delete from public.jobs where location = 'Boston'");
+      await open(before);
+      step("the file of jobs has the order of the page, also by best match");
+    }
 
     const shownView = () => page.getByLabel("View", { exact: true }).locator("option:checked").innerText();
     const menu = (name) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();

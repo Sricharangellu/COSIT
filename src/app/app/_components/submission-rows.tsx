@@ -4,13 +4,13 @@ import { Badge } from "@/components/ui";
 import { formatRate } from "@/lib/domain";
 import type { SubmissionListRow } from "@/lib/types";
 import { submissionMark } from "@/lib/submission-rules";
-import { StatusBadge } from "./status";
+import { PipelineBadge } from "./status";
 
 /** What the rows need, for the select of submission_list. */
-export const SUBMISSION_ROW = "id, job_id, job_title, company_name, vendor_id, vendor_name, recruiter_id, recruiter_name, status, rate, rate_unit, submitted_at, submission_number, duplicate_reason";
+export const SUBMISSION_ROW = "id, job_id, job_title, company_name, vendor_id, vendor_name, recruiter_id, recruiter_name, status, pipeline_stage, rate, rate_unit, submitted_at, submission_number, duplicate_reason";
 export type SubmissionRow = Pick<
   SubmissionListRow,
-  "id" | "job_id" | "job_title" | "company_name" | "vendor_id" | "vendor_name" | "recruiter_id" | "recruiter_name" | "status" | "rate" | "rate_unit" | "submitted_at" | "submission_number" | "duplicate_reason"
+  "id" | "job_id" | "job_title" | "company_name" | "vendor_id" | "vendor_name" | "recruiter_id" | "recruiter_name" | "status" | "pipeline_stage" | "rate" | "rate_unit" | "submitted_at" | "submission_number" | "duplicate_reason"
 >;
 
 /** The submissions of a company or a person. `detail` says what differs on that page: who handled it, or through which vendor it went. */
@@ -35,7 +35,7 @@ export function SubmissionRows({ rows, detail }: { rows: SubmissionRow[]; detail
                 </p>
               ) : null}
             </div>
-            <StatusBadge status={s.status} />
+            <PipelineBadge of={s} />
           </li>
         );
       })}

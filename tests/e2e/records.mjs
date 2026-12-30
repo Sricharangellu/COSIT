@@ -225,10 +225,10 @@ await runInBrowser(
       await moveTo(ann.locator(`#submission-${sent}`), "interview");
       const history = ann.locator("section").filter({ has: ann.getByRole("heading", { name: "History", exact: true }) });
       const line = (text) => history.getByRole("listitem").filter({ hasText: text });
-      await line("Status changed from Submitted to Interviewing").waitFor();
+      await line("Status changed from Submitted to Interview").waitFor();
       assert.match(await line("Status changed").innerText(), /[AP]M · Past Vendor · you$/);
       await line("Job added").waitFor();
-      await line("Submission deleted: Direct application, last status Prospect").waitFor();
+      await line("Submission deleted: Direct application, last status New opportunity").waitFor();
       await ann.getByText(/^· Added Jan 5\b/).waitFor();
       // What an older or newer version wrote: a resume while resumes are off, and a kind this app does not know.
       await sql("alter table public.job_events drop constraint job_events_kind_check");
@@ -427,7 +427,7 @@ await runInBrowser(
         await insert("submissions", { job_id: job, vendor_id: await insert("companies", { name: `Route ${status}`, kind: "vendor" }), status, submitted_at: "2026-01-02T10:00:00Z" });
       }
       await open("/app/jobs");
-      await ann.locator("main li").filter({ hasText: "Three routes" }).getByText("Interviewing", { exact: true }).waitFor();
+      await ann.locator("main li").filter({ hasText: "Three routes" }).getByText("Interview", { exact: true }).waitFor();
     });
 
     await part("searching contacts finds _ , ( ) % \" and \\ as typed", async () => {

@@ -1,5 +1,6 @@
 import { Field, Input, Select, Textarea } from "@/components/ui";
-import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
+import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES } from "@/lib/domain";
+import { statusLabel } from "@/lib/stages";
 import { dayKey } from "@/lib/timezone";
 import type { Submission } from "@/lib/types";
 import { DoNotUseNote } from "./choice-note";
@@ -51,7 +52,7 @@ export function SubmissionFields({
         <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>
           {SUBMISSION_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {SUBMISSION_STATUS_LABEL[s]}
+              {statusLabel(s, value)}
             </option>
           ))}
         </Select>

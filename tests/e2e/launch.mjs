@@ -174,7 +174,7 @@ await runInBrowser(
     await ann.getByRole("button", { name: "Delete job" }).click();
     await ann.locator("form").filter({ hasText: "Delete this job" }).getByRole("button", { name: "Delete job" }).click();
     await ann.waitForURL(`${base}/app/jobs`);
-    step("a submission marked as sent by mistake can be set back to Prospect and removed");
+    step("a submission marked as sent by mistake can be set back to New opportunity and removed");
 
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");

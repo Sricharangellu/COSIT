@@ -49,6 +49,20 @@ const STATUS: Record<Move, SubmissionStatus> = {
   submitted: "submitted", screening: "screening", interview: "interviewing", offer: "offer", hired: "accepted", rejected: "rejected", withdrawn: "withdrawn",
 };
 
+type Stand = Pick<Submission, "status" | "pipeline_stage">;
+/**
+ * A stored status in the words of the personal pages. "prospect" is every stage before sending: with the submission that has it, `now`, the
+ * label says which one, and in a history, which stores only the status, it is the first.
+ */
+export const statusLabel = (status: SubmissionStatus, now?: Partial<Stand>): string =>
+  moveLabel(now?.status === status && now.pipeline_stage ? moveOf({ status, pipeline_stage: now.pipeline_stage }) : MOVES.find((m) => STATUS[m] === status)!);
+
+/** The submission that got furthest. A closed one only when nothing else is left. */
+export function furthestSubmission<T extends Stand>(submissions: T[]): T | undefined {
+  const order: Move[] = ["withdrawn", "rejected", ...MOVES.filter((m) => m !== "withdrawn" && m !== "rejected")];
+  return submissions.toSorted((a, b) => order.indexOf(moveOf(b)) - order.indexOf(moveOf(a)))[0];
+}
+
 /** What the menu offers: a direct application has no contact with a vendor and no RTR. Where it stands now is always there. */
 export const movesFor = (s: Pick<Submission, "status" | "pipeline_stage" | "vendor_id">): Move[] => MOVES.filter((m) => s.vendor_id || !NEEDS_VENDOR.includes(m) || m === moveOf(s));
 
