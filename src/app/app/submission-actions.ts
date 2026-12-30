@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import type { SubmissionStatus } from "@/lib/domain";
 import { addDays, sentDates } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
+import { submissionHref } from "@/lib/submission-rules";
 import { dayKey, localToIso } from "@/lib/timezone";
 import { nextStepSchema, parseForm, submissionEditSchema, submissionNotesSchema, submissionSchema, submissionStatusSchema, type FormState } from "@/lib/validation";
 import { askBeforeSaving, dbFailure, edited, explainConflict, finish, getId, keepSharedActivities, refresh, saveIfUnchanged, statusChanged, submissionChanged, submittedAt } from "./_lib/action-helpers";
@@ -71,10 +72,10 @@ export async function createSubmission(_: FormState, formData: FormData): Promis
   if (refused) return refused;
   const { ask, exception } = await askBeforeSaving(supabase, formData, parsed.data);
   if (ask) return ask;
-  const { error } = await supabase.from("submissions").insert({ ...row, ...exception, user_id: user.id });
+  const { data, error } = await supabase.from("submissions").insert({ ...row, ...exception, user_id: user.id }).select("id").single<{ id: string }>();
   if (error) return error.code === "23505" ? explainConflict(supabase, parsed.data) : dbFailure(error);
   refresh();
-  return { ok: true };
+  return { ok: true, open: submissionHref(data, `/app/jobs/${parsed.data.job_id}`) };
 }
 
 export async function updateSubmission(_: FormState, formData: FormData): Promise<FormState> {

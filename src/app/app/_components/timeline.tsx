@@ -13,7 +13,7 @@ import type { VersionOption } from "./resume-data";
 const PAGE = 50;
 
 /**
- * The timeline of one submission, from loadTimeline(). `children`: the form to log an activity, shown above the list. Recorded changes
+ * The timeline of one submission, from loadTimeline(). `children`: the form to log an activity, shown above the list, folded. Recorded changes
  * cannot be deleted; logged activities can.
  */
 export function Timeline({ timeline, versions, timeZone, children }: { timeline: LoadedTimeline; versions: VersionOption[]; timeZone: string; children?: ReactNode }) {

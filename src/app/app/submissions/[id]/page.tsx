@@ -11,7 +11,8 @@ import { getTimeZone } from "@/lib/request-timezone";
 import { backTo, firstOnRoute, onRoute, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import { wasDeleted } from "@/lib/timeline";
 import { dayKey } from "@/lib/timezone";
-import type { Company, Submission } from "@/lib/types";
+import type { Submission } from "@/lib/types";
+import { RELATIONSHIP_LABEL, RELATIONSHIP_TONE } from "@/lib/vendors";
 import { deleteSubmission, followedUp, saveNextStep, saveNotes, updateSubmission } from "../../submission-actions";
 import { ActivityForm } from "../../_components/activity-log";
 import { alertsOf } from "../../_components/alerts";
@@ -27,8 +28,6 @@ import { Timeline } from "../../_components/timeline";
 import { loadParts, loadSubmission } from "./data";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> };
-
-const RELATIONSHIP_LABEL: Record<NonNullable<Company["relationship"]>, string> = { active: "Active", preferred: "Preferred", paused: "Paused", avoid: "Do not use" };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -161,7 +160,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               {s.vendor ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <Link href={`/app/companies/${s.vendor.id}`} className="text-indigo-600 hover:underline">{s.vendor.name}</Link>
-                  {s.vendor.relationship ? <Badge tone={s.vendor.relationship === "avoid" ? "red" : "slate"}>{RELATIONSHIP_LABEL[s.vendor.relationship]}</Badge> : null}
+                  {s.vendor.relationship ? <Badge tone={RELATIONSHIP_TONE[s.vendor.relationship]}>{RELATIONSHIP_LABEL[s.vendor.relationship]}</Badge> : null}
                   {s.vendor.archived_at ? <Badge>Archived</Badge> : null}
                 </span>
               ) : (
@@ -230,7 +229,9 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
       </div>
 
       <Timeline timeline={timeline} versions={resumes.value ?? []} timeZone={timeZone}>
-        <ActivityForm links={{ submission_id: id, job_id: s.job_id }} contacts={choices.value?.contacts} likely={[s.recruiter_id]} />
+        <Details plain summary="Log a call, email or note">
+          <ActivityForm links={{ submission_id: id, job_id: s.job_id }} contacts={choices.value?.contacts} likely={[s.recruiter_id]} />
+        </Details>
       </Timeline>
 
       <Details summary="Edit submission">

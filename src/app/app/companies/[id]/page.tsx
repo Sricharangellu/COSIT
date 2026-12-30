@@ -104,7 +104,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             </ul>
           )}
           <div className="mt-4">
-            <Details summary="Add a contact here">
+            <Details plain summary="Add a contact here">
               <ActionForm action={createContact} className="space-y-4" successMessage="Contact added.">
                 <ContactFields companies={choices} defaultCompanyId={id} />
                 <SubmitButton>Save contact</SubmitButton>

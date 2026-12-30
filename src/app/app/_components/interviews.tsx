@@ -42,7 +42,7 @@ export function Interviews({ submission, interviews, timeZone }: { submission: {
       {refused ? (
         <p className="text-slate-600">{refused}</p>
       ) : (
-        <Details summary="Add an interview">
+        <Details plain summary="Add an interview">
           <ActionForm action={addInterview} className="space-y-4">
             <input type="hidden" name="submission_id" value={submission.id} />
             <InterviewFields timeZone={timeZone} />

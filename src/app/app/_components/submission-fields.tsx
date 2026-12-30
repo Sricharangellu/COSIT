@@ -2,6 +2,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
 import { dayKey } from "@/lib/timezone";
 import type { Submission } from "@/lib/types";
+import { DoNotUseNote } from "./choice-note";
 import { CompanyOptions } from "./options";
 import { RecruiterSelect } from "./recruiter-select";
 import type { CompanyChoice, ContactChoice } from "./submission-choices";
@@ -29,22 +30,22 @@ export function SubmissionFields({
 }) {
   const p = value?.id ?? "new-sub";
   const known = (vendor: string | null) => (used.has(vendor) && !(value && value.vendor_id === vendor) ? " (already on this job)" : "");
-  // Archived ones are not offered, but what is saved stays.
-  const vendors = companies.filter((c) => !c.archived_at || c.id === value?.vendor_id);
-  const people = contacts.filter((c) => !c.archived_at || c.id === value?.recruiter_id);
   // The keys: a saved value can change outside this form, and the field could keep showing the old one, which the next save
   // would bring back. A field that the other tab also changed shows the other tab's value. Everything else the person typed stays.
   return (
     <div className="group/submission grid gap-4 sm:grid-cols-2">
       {value ? null : <input type="hidden" name="job_id" value={jobId} />}
+      <div className="min-w-0">
       <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
         <Select key={value?.vendor_id} id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
           <option value="">Direct application{known(null)}</option>
-          <CompanyOptions companies={vendors.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
+          <CompanyOptions companies={companies.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
         </Select>
       </Field>
+      <DoNotUseNote key={value?.vendor_id} field="vendor_id" saved={value?.vendor_id} companies={companies} />
+      </div>
       <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>
-        <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={vendors} contacts={people} />
+        <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={companies} contacts={contacts} />
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
         <Select key={value?.status} id={`${p}-status`} name="status" defaultValue={value?.status ?? "prospect"}>

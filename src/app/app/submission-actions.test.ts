@@ -114,6 +114,12 @@ const rows = () => db.tables.submissions!;
 describe("the same job through the same vendor again", () => {
   beforeEach(() => Object.assign(submission(), { vendor: { name: "Vendor A" }, recruiter: { full_name: "Rita" }, job: { title: "Data Engineer" }, rate: 65, rate_unit: "hourly", rtr: "signed", status: "submitted", submitted_at: "2026-01-02T10:00:00+00:00" }));
 
+  it("says where the new one is", async () => {
+    rows().length = 0;
+    const saved = await again();
+    expect(saved).toEqual({ ok: true, open: `/app/submissions/${rows()[0]!.id}?from=${encodeURIComponent(`/app/jobs/${JOB}`)}` });
+  });
+
   it("asks first, shows the existing one and saves nothing", async () => {
     const state = await again();
     expect(state.error).toBe("Nothing was saved. This job already has a submission through this vendor.");
@@ -146,7 +152,7 @@ describe("the same job through the same vendor again", () => {
   });
   it("saves an exception with its reason, and leaves the first one as it is", async () => {
     const before = { ...submission() };
-    expect(await again({ $duplicateOf: ID, duplicate_reason: " Another team " })).toEqual({ ok: true });
+    expect(await again({ $duplicateOf: ID, duplicate_reason: " Another team " })).toEqual({ ok: true, open: expect.any(String) });
     expect(rows()[1]).toMatchObject({ duplicate_of: ID, duplicate_reason: "Another team", notes: "Typed", vendor_id: VENDOR });
     expect(submission()).toEqual(before);
   });
@@ -161,7 +167,7 @@ describe("the same job through the same vendor again", () => {
     const state = await again();
     expect(state.conflict).toMatchObject({ kind: "closed", id: ID });
     expect(rows()).toHaveLength(1);
-    expect(await again({ $again: ID })).toEqual({ ok: true });
+    expect(await again({ $again: ID })).toEqual({ ok: true, open: expect.any(String) });
     expect(rows()[1]).not.toHaveProperty("duplicate_reason");
   });
   it("says when it was closed, if the history knows", async () => {
@@ -187,7 +193,7 @@ describe("the same job through the same vendor again", () => {
     const reason = { status: "submitted", $duplicateOf: ID, duplicate_reason: "Another team" };
     expect((await again(reason)).conflict?.alsoSent).toBe(also); // the status changed while the first question was open
     expect(rows()).toHaveLength(2);
-    expect(await again({ ...reason, $allowDuplicate: "submitted" })).toEqual({ ok: true });
+    expect(await again({ ...reason, $allowDuplicate: "submitted" })).toEqual({ ok: true, open: expect.any(String) });
   });
   it("shows the one that another tab saved at the same moment", async () => {
     const saved = rows().pop()!;
@@ -343,7 +349,7 @@ describe("first contact and the end of a right to represent", () => {
     expect(submission()).not.toHaveProperty("contacted_on");
   });
   it("saves today as now, also for a new submission", async () => {
-    expect(await add({ contacted_on: today })).toEqual({ ok: true });
+    expect(await add({ contacted_on: today })).toEqual({ ok: true, open: expect.any(String) });
     expect(Math.abs(Date.parse(String(submission().contacted_at)) - Date.now())).toBeLessThan(5000);
   });
   it("refuses a day in the future and a contact without a vendor", async () => {
@@ -364,7 +370,7 @@ describe("first contact and the end of a right to represent", () => {
       expect(await save({ rtr, rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
       expect(submission().rtr_expires_on).toBeNull();
     }
-    expect(await add({ rtr: "pending", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+    expect(await add({ rtr: "pending", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true, open: expect.any(String) });
     expect(submission().rtr_expires_on).toBeNull();
   });
   it("leaves both alone when the form does not have them", async () => {

@@ -140,7 +140,10 @@ export function ActionForm({
       ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (
         <div role="status" className="mt-3 text-sm">
-          <p className="text-green-700">{state.message ?? successMessage}</p>
+          <p className="text-green-700">
+            {state.message ?? successMessage}
+            {state.open ? <>{" "}<Link href={state.open} className="text-indigo-600 underline">Open it</Link></> : null}
+          </p>
           {state.skipped?.length ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
               {state.skipped.map((s) => (
