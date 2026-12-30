@@ -114,9 +114,12 @@ try {
       await card(ann, "Timeline").getByText("Status changed from Submitted to Interviewing").waitFor();
       await open(jobTab, jobUrl);
       const lines = (page = ann) => card(page, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
+      const [year, month, date] = day(8).split("-").map(Number);
+      const sentOn = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: year === new Date().getFullYear() ? undefined : "numeric" }).format(Date.UTC(year, month - 1, date));
       const expected = [
         "Status changed from Submitted to Interviewing",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
+        `Date sent set to ${sentOn}`, // it was sent on an earlier day than it was added
         "Resume chosen: Résumé: Ann/2026, version 1",
         "Submission added as Submitted",
         "Job added",
