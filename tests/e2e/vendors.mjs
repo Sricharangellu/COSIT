@@ -141,6 +141,7 @@ await runInBrowser(
     await ann.getByText("Submissions through TechStaff (3)").waitFor();
     await ann.getByText("2 jobs", { exact: true }).waitFor();
     assert.match(await row(ann, sent).innerText(), /Rita Verma \(now at NewStaff\)/);
+    await row(ann, exception).getByText("New opportunity", { exact: true }).waitFor();
     await row(ann, old).getByText("Rejected").waitFor();
     await ann.getByText("Rita Verma moved from TechStaff to NewStaff.").waitFor();
     await ann.getByText(/· with Rita Verma/).waitFor();
@@ -220,11 +221,25 @@ await runInBrowser(
     await until(() => focused(button("Bring back")), "the focus is at Bring back");
     await open("/app/companies?kind=vendor");
     assert.deepEqual(await names(), ["NewStaff", "TECHSTAFF LLC"]);
+    // A closed menu changes with each arrow key, so nothing loads before the button.
+    await ann.getByLabel("Show", { exact: true }).focus();
     await ann.getByLabel("Show", { exact: true }).selectOption("Archived");
+    await ann.waitForTimeout(600);
+    assert(!ann.url().includes("show="), "choosing alone loads nothing");
+    assert.deepEqual(await names(), ["NewStaff", "TECHSTAFF LLC"]);
+    await ann.keyboard.press("Tab");
+    await ann.keyboard.press("Enter");
     await ann.getByRole("heading", { name: "Vendors (1)" }).waitFor();
     assert.deepEqual(await names(), ["TechStaff"]);
     await ann.locator("tbody").getByText("Archived", { exact: true }).waitFor();
+    await until(() => ann.evaluate(() => document.activeElement?.id === "show"), "the focus is back at the menu");
     await ann.getByLabel("Show", { exact: true }).selectOption("All");
+    await button("Go: Show").click();
+    await ann.getByRole("heading", { name: "Vendors (3)" }).waitFor();
+    await ann.goBack();
+    await ann.getByRole("heading", { name: "Vendors (1)" }).waitFor();
+    assert.equal(await ann.getByLabel("Show", { exact: true }).locator("option:checked").innerText(), "Archived", "after going back the menu says what is shown");
+    await ann.goForward();
     await ann.getByRole("heading", { name: "Vendors (3)" }).waitFor();
     await shot(ann, "vendors-5-all");
     step("a vendor is archived after a question with the counts, a failure says so, and the list shows in use, archived or all");
@@ -326,7 +341,8 @@ await runInBrowser(
     assert.equal((await names()).at(-1), "TechStaff");
     await open("/app/contacts?who=recruiters");
     await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
-    await ann.getByLabel("Sort by").selectOption({ label: "Name, Z to A" });
+    await ann.getByLabel("Sort by", { exact: true }).selectOption({ label: "Name, Z to A" });
+    await button("Go: Sort by").click();
     await until(async () => (await names())[0] === "Rita Verma", "sorted in the database");
     await ann.getByRole("searchbox", { name: "Search contacts" }).fill("person 0777");
     await ann.keyboard.press("Enter");
@@ -338,6 +354,27 @@ await runInBrowser(
     await button("Filters").click();
     const panel = ann.getByRole("form", { name: "Filters" });
     assert.equal(await panel.getByText("Show", { exact: true }).count(), 0, "what the page has its own control for is not there twice");
+    // 1,103 companies: the first 100 and "No company", and the search reaches the rest.
+    const companies = panel.getByRole("group", { name: "Company" });
+    const boxes = () => companies.getByRole("checkbox").count();
+    assert.equal(await boxes(), 100);
+    await companies.getByText(/^1,0\d\d more\. Type in Find to see them\.$/).waitFor();
+    await shot(ann, "vendors-9-choices");
+    await companies.getByRole("searchbox", { name: "Find in Company" }).fill("bulk 1099");
+    assert.equal(await boxes(), 1);
+    await companies.getByRole("checkbox", { name: "Bulk 1099" }).check();
+    await companies.getByRole("searchbox", { name: "Find in Company" }).fill("");
+    assert.equal(await boxes(), 101);
+    assert(await companies.getByRole("checkbox", { name: "Bulk 1099" }).isChecked(), "a ticked one stays there");
+    await panel.getByRole("button", { name: "Apply" }).click();
+    await ann.getByText("0 of 1,102 recruiters").waitFor();
+    // Before the scripts run the page has it too, ticked, and the search keeps the condition.
+    const plain = await (await ann.request.get(ann.url())).text();
+    assert.equal(plain.split('type="checkbox"').length - 1 < 130, true, "few checkboxes in the page itself");
+    assert.match(plain, /<input[^>]*checked=""[^>]*>\s*<span[^>]*>Bulk 1099/);
+    assert.match(plain, /<input type="hidden" name="company" value="in:[0-9a-f-]{36}"/);
+    await ann.getByRole("list", { name: "Filters in use" }).getByRole("button", { name: /^Remove filter: Company/ }).click();
+    await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
     await panel.getByLabel("Phone", { exact: true }).selectOption("filled");
     await panel.getByRole("button", { name: "Apply" }).click();
     await ann.getByRole("heading", { name: "Recruiters (1)" }).waitFor();
@@ -419,7 +456,7 @@ await runInBrowser(
     await menu("Recruiters");
     await heading("Recruiters (2)");
     assert.equal(await shownView(), "Newest recruiters (opens first)");
-    assert.equal(await ann.getByLabel("Sort by").inputValue(), "-added");
+    assert.equal(await ann.getByLabel("Sort by", { exact: true }).inputValue(), "-added");
     await open("/app/contacts?view=all");
     await heading("All contacts (3)");
     await ann.getByLabel("View", { exact: true }).focus();
@@ -469,6 +506,28 @@ await runInBrowser(
     await first.getByLabel("Name", { exact: true }).fill("NewStaff");
     await bob.getByRole("button", { name: "Save company" }).click();
     await bob.waitForURL(/companies\/[0-9a-f-]{36}/);
+
+    const [mine] = await sql("select workspace_id, user_id from public.companies where id = $1", [bob.url().match(/companies\/([0-9a-f-]{36})/)[1]]);
+    await sql("insert into public.contacts (workspace_id, user_id, full_name) values ($1, $2, 'Bo Only')", [mine.workspace_id, mine.user_id]);
+    await sql("update public.companies set archived_at = now() where workspace_id = $1", [mine.workspace_id]);
+    await sql("update public.contacts set archived_at = now() where workspace_id = $1", [mine.workspace_id]);
+    const archived = bob.getByRole("main").getByText("All are archived", { exact: true });
+    // Also from a tab without any: there is an archived record, only of another kind.
+    for (const [path, title] of [["/app/companies", "All companies (1)"], ["/app/companies?kind=vendor", /^(Vendors|All companies) \(1\)$/], ["/app/companies?kind=employer", "All companies (1)"], ["/app/contacts?view=all", "All contacts (1)"], ["/app/contacts?who=recruiters", "All contacts (1)"]]) {
+      await open(path, bob);
+      await archived.waitFor().catch(async () => assert.fail(`${path}: ${await bob.getByRole("main").innerText()}`));
+      assert.equal(await bob.getByText(/^No (companies|contacts) yet$/).count(), 0);
+      await bob.setViewportSize({ width: 320, height: 700 });
+      assert((await bob.evaluate(() => document.documentElement.scrollWidth)) <= 320, `${path} fits on 320 px`);
+      if (path === "/app/companies") await shot(bob, "vendors-10-all-archived");
+      await bob.setViewportSize({ width: 1200, height: 900 });
+      await bob.getByRole("link", { name: "Show the archived one" }).click();
+      await bob.getByRole("heading", { name: title }).waitFor();
+    }
+    await open("/app/companies?q=nothing-like-it", bob);
+    await bob.getByText("No matches", { exact: true }).waitFor();
+    assert.equal(await archived.count(), 0, "a search that finds nothing says so");
+    step("when everything is archived the lists say so, with a link, and do not claim there is nothing");
     step("another person sees none of it, and is not told about it either");
   },
   { companies: false },

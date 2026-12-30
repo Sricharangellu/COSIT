@@ -16,9 +16,9 @@ import { loadCompanyChoices } from "../_components/company-data";
 import { ContactFields } from "../_components/contact-fields";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadArchived, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ListCount, ListFrame, ListLink, ListPages, ListRows, ListSearch, SortSelect } from "../_components/list-nav";
-import { LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
+import { AllArchived, LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
 import { defaultFilter, loadPageFilter, type PageFilter } from "../_components/page-filter";
 import { ViewBar } from "../_components/view-bar";
 import { ContactsFilter } from "./contacts-filter";
@@ -65,6 +65,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
   const clear = listHref(PATH, def, cleared(state, def));
   const sorts = sortOptions(def);
   const everything = recruiters ? inRecruiters : inAll;
+  // The date filter stays on in the archive, so with it the list says that instead.
+  const archived = list.rows.length || chips.length || show.length || dates.always ? null : await loadArchived(supabase, CONTACT_LIST, recruiters ? withOnly([], "who", "recruiters") : [], inAll > 0);
   const others = inAll - inRecruiters;
 
   return (
@@ -74,7 +76,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
         description={recruiters ? "People at your vendors, and everyone who handles a submission." : "Recruiters, account managers and hiring managers."}
         action={
           <div className="flex flex-wrap gap-2">
-            {inAll > 0 || show.length ? (
+            {inAll > 0 || archived || show.length ? (
               <a href="/app/contacts/export" download className={buttonClass.secondary}>
                 Export all (CSV)
               </a>
@@ -86,7 +88,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
         }
       />
       <div className="space-y-4">
-        <Details summary={`Add a ${recruiters ? "recruiter" : "contact"}`} open={!inAll && !show.length}>
+        <Details summary={`Add a ${recruiters ? "recruiter" : "contact"}`} open={!inAll && !archived && !show.length}>
           <ActionForm action={createContact} className="space-y-4">
             <input type="hidden" name="$redirect" value="detail" />
             <ContactFields companies={companies} />
@@ -94,7 +96,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
           </ActionForm>
         </Details>
 
-        {inAll || show.length || own.length ? (
+        {inAll || archived || show.length || own.length ? (
           <ViewBar
             page={def.page}
             path={PATH}
@@ -178,6 +180,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
                 </tbody>
               </table>
             </div>
+          ) : archived ? (
+            <AllArchived total={archived.total} href={href({ filters: archived.filters, page: 1 })} />
           ) : (
             <EmptyState title={chips.length || dates.always || show.length || inAll ? "No matches" : "No contacts yet"}>
               {dates.always ? (

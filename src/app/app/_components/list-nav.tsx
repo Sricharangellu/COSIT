@@ -70,22 +70,38 @@ export function ListRows({ children }: { children: ReactNode }) {
 }
 
 type JumpProps = { options: { value: string; label: string }[]; value: string; hrefs: Record<string, string>; className?: string };
-/** Changes the list as soon as something is chosen. `hrefs`: where each choice leads. */
+/** Changes the list when "Go" is pressed: the arrow keys change a closed menu, and each step would load a page. `hrefs`: where each choice leads. */
 export function JumpSelect({ id, label, options, value, hrefs, className }: JumpProps & { id: string; label: string }) {
-  const { go } = useList();
+  const { go, pending } = useList();
+  const [choice, setChoice] = useState(value);
+  const [before, setBefore] = useState(value);
+  // The list changed, also by going back or by a link: the menu says what it shows.
+  if (value !== before) {
+    setBefore(value);
+    setChoice(value);
+  }
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <form
+      className={cn("flex min-w-0 items-center gap-2", className)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (choice !== value) go(hrefs[choice]!, { focus: id });
+      }}
+    >
       <label htmlFor={id} className="shrink-0 text-sm text-slate-600">
         {label}
       </label>
-      <Select id={id} value={value} onChange={(e) => go(hrefs[e.target.value]!)}>
+      <Select id={id} value={choice} onChange={(e) => setChoice(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
       </Select>
-    </div>
+      <button type="submit" aria-label={`Go: ${label}`} disabled={pending} className={buttonClass.secondary}>
+        Go
+      </button>
+    </form>
   );
 }
 

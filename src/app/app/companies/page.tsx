@@ -13,9 +13,9 @@ import { createCompany } from "../company-actions";
 import { CompanyFields } from "../_components/company-fields";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadArchived, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ListCount, ListFrame, ListLink, ListPages, ListRows, ListSearch, SortSelect } from "../_components/list-nav";
-import { LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
+import { AllArchived, LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
 import { ViewBar } from "../_components/view-bar";
 
 const PATH = "/app/companies";
@@ -54,6 +54,9 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
   const sorts = sortOptions(def);
 
   const { kinds, kind, title } = kindOf(state);
+  // A tab is a filter too. Any other one, or a search, may be why nothing is there.
+  const narrowed = Boolean(state.q) || state.filters.length > kinds.length;
+  const archived = list.rows.length || narrowed ? null : await loadArchived(supabase, def, kinds, everything > 0);
   const vendors = kind === "vendor";
   const what = vendors ? "vendor" : "company";
   const people = vendors ? "recruiter" : "contact";
@@ -66,7 +69,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
         description={vendors ? "The staffing vendors you work with." : "Staffing vendors, end clients and direct employers."}
       />
       <div className="space-y-4">
-        <Details summary={`Add a ${what}`} open={!everything && !show.length && (!kind || vendors)}>
+        <Details summary={`Add a ${what}`} open={!everything && !archived && !show.length && (!kind || vendors)}>
           <ActionForm key={what} action={createCompany} className="space-y-4">
             <input type="hidden" name="$redirect" value="detail" />
             <CompanyFields defaultKind={kind ?? "vendor"} />
@@ -74,7 +77,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
           </ActionForm>
         </Details>
 
-        {everything || show.length || own.length ? <ViewBar page={def.page} path={PATH} view={{ id: view.id, name: view.name, query: view.query }} changed={changed} own={own} query={viewQuery(def, state)} /> : null}
+        {everything || archived || show.length || own.length ? <ViewBar page={def.page} path={PATH} view={{ id: view.id, name: view.name, query: view.query }} changed={changed} own={own} query={viewQuery(def, state)} /> : null}
         <nav aria-label="Types of companies" className="flex flex-wrap gap-1">
           {[...COMPANY_KINDS, null].map((k) => {
             const current = k ? kind === k : !kinds.length;
@@ -145,6 +148,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
                 </tbody>
               </table>
             </div>
+          ) : archived ? (
+            <AllArchived total={archived.total} href={href({ filters: archived.filters, page: 1 })} />
           ) : (
             <EmptyState title={chips.length || show.length ? "No matches" : "No companies yet"}>
               {chips.length ? (

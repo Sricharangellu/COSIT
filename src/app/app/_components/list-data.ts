@@ -2,11 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyFilters, applySort, type QueryContext } from "@/lib/filter-query";
 import { choiceKey } from "@/lib/filter-form";
-import { idsIn, readChoices, type ListDef, type ListPage, type ListState } from "@/lib/filters";
+import { idsIn, readChoices, type Filter, type ListDef, type ListPage, type ListState } from "@/lib/filters";
 import { must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import type { Stage } from "@/lib/stages";
 import { openPage, openView, type OwnView, type View } from "@/lib/views";
+import { withOnly } from "./list-parts";
 import { all } from "./search-data";
 
 // How the pages with filters read: the table, the board, the jobs, vendors and contacts, and their files. Everything is filtered, sorted,
@@ -46,6 +47,19 @@ export async function countList(supabase: SupabaseClient, def: ListDef, state?: 
   const result = narrow ? await query(supabase, def, state, "id", await context(), { count: "exact", head: true }) : await supabase.from(def.page).select("id", { count: "exact", head: true });
   must({ ...result, data: true });
   return result.count ?? 0;
+}
+
+/**
+ * For a list that is empty without a search or a filter: the archived records that it leaves out, and the filters that show them. null: there
+ * are none. `tab`: the filters of the tab. `inUse`: whether other tabs have records in use; if not, archived ones of any kind count.
+ */
+export async function loadArchived(supabase: SupabaseClient, def: ListDef, tab: Filter[], inUse: boolean): Promise<{ total: number; filters: Filter[] } | null> {
+  for (const from of inUse ? [tab] : [tab, []]) {
+    const filters = withOnly(from, "show", "archived");
+    const total = await countList(supabase, def, { q: "", filters });
+    if (total) return { total, filters };
+  }
+  return null;
 }
 
 /**
