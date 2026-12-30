@@ -80,8 +80,9 @@ export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
     { key: "vendor", label: "Vendor", shown: true, sort: ["vendor_name"], text: (r) => (r.vendor_id ? r.vendor_name : "Direct application") },
     { key: "recruiter", label: "Recruiter", shown: true, sort: ["recruiter_name"], text: (r) => r.recruiter_name },
     { key: "rate", label: "Rate", shown: true, sort: ["rate"], ends: SIZE, text: (r) => (r.rate === null ? null : formatRate(r.rate, r.rate_unit)) },
-    // Both are lists with an order in the database, which is close to that of the board. The name of the stage has none.
-    { key: "stage", label: "Status", shown: true, sort: ["status", "rtr"], ends: STEPS, text: (r) => (r.status === "screening" ? "Submitted: screening" : STAGE_LABEL[r.pipeline_stage]) },
+    // The first two are lists with an order in the database, which is close to that of the board. The name of the stage only parts new ones from those
+    // with a first contact.
+    { key: "stage", label: "Status", shown: true, sort: ["status", "rtr", "pipeline_stage"], ends: STEPS, text: (r) => (r.status === "screening" ? "Submitted: screening" : STAGE_LABEL[r.pipeline_stage]) },
     { key: "rtr", label: "RTR", shown: true, sort: ["rtr", "rtr_expires_on"], ends: STEPS, text: (r) => (r.rtr_expires_on ? `${RTR_LABEL[r.rtr]}, until ${r.rtr_expires_on}` : RTR_LABEL[r.rtr]) },
     { key: "submitted", label: "Submitted", shown: true, sort: ["submitted_at"], newest: true, text: (r, zone) => day(r.submitted_at, zone) },
     { key: "follow_up", label: "Follow-up", shown: true, sort: ["follow_up_on"], newest: true, text: (r) => r.follow_up_on },

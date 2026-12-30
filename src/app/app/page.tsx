@@ -14,19 +14,19 @@ import type { Contact, Submission, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
 import { all, loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
-import { PipelineBadge } from "./_components/status";
+import { ExceptionBadge, PipelineBadge } from "./_components/status";
 import { byStage, loadFigures, loadInterviews, stageHref, type Figure } from "./_components/dashboard-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 type Light = Pick<Submission, "id" | "job_id" | "vendor_id" | "status" | "pipeline_stage">;
-type Named = Light & Pick<Submission, "next_step"> & {
+type Named = Light & Pick<Submission, "next_step" | "duplicate_reason"> & {
   job: { title: string; end_client: { name: string } | null } | null;
   vendor: { name: string } | null;
 };
 const number = (n: number) => n.toLocaleString("en-US");
 const NAMED_DUPLICATES = 20;
-const NAMED = "id, job_id, vendor_id, status, pipeline_stage, next_step, job:jobs(title, end_client:companies(name)), vendor:companies(name)";
+const NAMED = "id, job_id, vendor_id, status, pipeline_stage, next_step, duplicate_reason, job:jobs(title, end_client:companies(name)), vendor:companies(name)";
 
 export default async function Dashboard() {
   const { supabase } = await requireUser();
@@ -142,7 +142,7 @@ export default async function Dashboard() {
                       {s.next_step ? ` · Next: ${s.next_step}` : ""}
                     </p>
                   </div>
-                  <span className="shrink-0"><PipelineBadge of={s} /></span>
+                  <span className="flex shrink-0 flex-wrap justify-end gap-1"><ExceptionBadge of={s} /><PipelineBadge of={s} /></span>
                 </li>
               ))}
             </ul>

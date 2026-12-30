@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "./csv";
 import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, JOB_LIST_MATCHED, JOB_LIST_PLAIN, LISTS, listCsv, SUBMISSION_LIST } from "./list-defs";
-import { parseList, sortOptions, tableColumns } from "./filters";
+import { parseList, sortOptions, tableColumns, type ListDef } from "./filters";
 import type { SubmissionListRow } from "./types";
 
 const row: SubmissionListRow = {
@@ -26,6 +26,30 @@ describe("the file", () => {
 describe("the lists", () => {
   it("read the flat views, which hold the names and counts", () => {
     expect([SUBMISSION_LIST, JOB_LIST, COMPANY_LIST, CONTACT_LIST].map((d) => d.source)).toEqual(["submission_list", "job_list", "company_list", "contact_list"]);
+  });
+  // A wrong column still gives a list, only with the wrong records. So each is written down here a second time.
+  const JOB_DETAILS = "company:company_name reference:reference_id link:source_url location:location work_mode:work_mode type:employment_type";
+  it.each([
+    ["submissions", SUBMISSION_LIST,
+      `title:job_title ${JOB_DETAILS} vendor:vendor_id relationship:vendor_relationship recruiter:recruiter_id recruiter_name:recruiter_name recruiter_email:recruiter_email recruiter_phone:recruiter_phone stage:pipeline_stage rate:rate rate_unit:rate_unit exception:duplicate_reason rtr:rtr rtr_expires:rtr_expires_on added:created_at submitted:submitted_at follow_up:follow_up_on last_activity:last_activity_at activity:activity_kinds source:source platform:platform`,
+      "title:job_title company:company_name vendor:vendor_name recruiter:recruiter_name rate:rate stage:status,rtr,pipeline_stage rtr:rtr,rtr_expires_on submitted:submitted_at follow_up:follow_up_on last_activity:last_activity_at location:location work_mode:work_mode type:employment_type reference:reference_id source:source next_step:next_step added:created_at"],
+    ["companies", COMPANY_LIST,
+      "name:name kind:kind relationship:relationship location:location show:archived_at last_activity:last_activity_at added:created_at",
+      "name:name kind:kind relationship:relationship recruiters:recruiter_count submissions:submission_count open:open_submission_count last_activity:last_activity_at location:location email:email added:created_at"],
+    ["contacts", CONTACT_LIST,
+      "who:company_kind show:archived_at name:full_name email:email phone:phone company:company_id last_contact:last_contacted_at last_activity:last_activity_at added:created_at",
+      "name:full_name company:company_name title:title email:email submissions:submission_count last_contact:last_contacted_at last_activity:last_activity_at added:created_at"],
+    ["jobs", JOB_LIST,
+      `title:title ${JOB_DETAILS} status:status stage:stage has_submissions:submission_count added:created_at posted:posted_on source:source platform:platform`,
+      "title:title company:company_name status:status stage:stage submissions:submission_count sent:sent_count location:location work_mode:work_mode type:employment_type reference:reference_id source:source posted:posted_on added:created_at"],
+  ] as [string, ListDef, string, string][])("%s filter and sort by the right columns", (_, def, fields, sorts) => {
+    expect(def.fields.map((f) => `${f.key}:${f.column}`)).toEqual(fields.split(" "));
+    expect(def.columns.filter((c) => c.sort).map((c) => `${c.key}:${c.sort!.join(",")}`)).toEqual(sorts.split(" "));
+  });
+  it("nothing is expired or overdue once a submission is over", () => {
+    const late = SUBMISSION_LIST.fields.flatMap((f) => (f.late ? [[f.key, f.late.word, f.late.column, f.late.over]] : []));
+    const over = ["hired", "rejected", "withdrawn"];
+    expect(late).toEqual([["rtr_expires", "Expired", "pipeline_stage", over], ["follow_up", "Overdue", "pipeline_stage", over]]);
   });
   it("open with a sorting that exists, and every key is used once", () => {
     for (const [name, def] of Object.entries(LISTS)) {

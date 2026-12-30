@@ -7,7 +7,7 @@ with expected(n, part, before, after) as (values
     (5, 'view definitions', '0', '4 069611478c15'),
     (6, 'policies', '23 fd28276a2af7', '46 0a014ed423f6'),
     (7, 'triggers', '19 9d5b88d23692', '36 d5a3e033cc29'),
-    (8, 'functions', '2 0705128059c3', '28 394a8e588e4a'),
+    (8, 'functions', '2 0705128059c3', '28 75c579a1062a'),
     (9, 'rights of signed-in people', '267 0aad2953ec62', '661 5b50277ad400'),
     (10, 'rights of visitors (anon)', '1 c6e2bb4053e0', '1 c6e2bb4053e0')
   ), found as (select part, count(*)::int as items, left(md5(string_agg(item, E'\n' order by item collate "C")), 12) as print from (

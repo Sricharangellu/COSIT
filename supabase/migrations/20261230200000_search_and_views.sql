@@ -130,7 +130,7 @@ language sql stable set search_path = '' as $$
     from q join public.contacts p on p.workspace_id = q.ws left join public.companies c on c.id = p.company_id
     where concat_ws(E'\n', p.full_name, p.email, p.title, c.name, p.linkedin_url, p.notes) ilike all (q.words) or regexp_replace(p.phone, '\D', '', 'g') like q.digits
     union all
-    select 'submission', s.id, j.title, concat_ws(' · ', coalesce('via ' || v.name, 'Direct application'), e.name),
+    select 'submission', s.id, j.title, concat_ws(' · ', coalesce('via ' || v.name, 'Direct application'), e.name, case when s.duplicate_reason is not null then 'Exception' end),
       case when concat_ws(E'\n', j.title, v.name, e.name, r.full_name) ilike all (q.words) then null when s.pipeline_stage = any (p_stages) then 'Stage'
            when s.confirmation_ref ilike all (q.words) then 'Confirmation' when concat_ws(E'\n', s.next_step, s.notes) ilike all (q.words) then 'Notes' else 'Details' end,
       s.pipeline_stage, j.title ilike q.first, s.updated_at

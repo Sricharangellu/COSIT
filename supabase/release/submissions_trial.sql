@@ -45,7 +45,7 @@ do $$ declare bad text; begin
     (5, 'view definitions', '0', '4 069611478c15'),
     (6, 'policies', '23 fd28276a2af7', '46 0a014ed423f6'),
     (7, 'triggers', '19 9d5b88d23692', '36 d5a3e033cc29'),
-    (8, 'functions', '2 0705128059c3', '28 394a8e588e4a'),
+    (8, 'functions', '2 0705128059c3', '28 75c579a1062a'),
     (9, 'rights of signed-in people', '267 0aad2953ec62', '661 5b50277ad400'),
     (10, 'rights of visitors (anon)', '1 c6e2bb4053e0', '1 c6e2bb4053e0')
   ), found as (select part, count(*)::int as items, left(md5(string_agg(item, E'\n' order by item collate "C")), 12) as print from (
@@ -1106,7 +1106,7 @@ language sql stable set search_path = '' as $$
     from q join public.contacts p on p.workspace_id = q.ws left join public.companies c on c.id = p.company_id
     where concat_ws(E'\n', p.full_name, p.email, p.title, c.name, p.linkedin_url, p.notes) ilike all (q.words) or regexp_replace(p.phone, '\D', '', 'g') like q.digits
     union all
-    select 'submission', s.id, j.title, concat_ws(' · ', coalesce('via ' || v.name, 'Direct application'), e.name),
+    select 'submission', s.id, j.title, concat_ws(' · ', coalesce('via ' || v.name, 'Direct application'), e.name, case when s.duplicate_reason is not null then 'Exception' end),
       case when concat_ws(E'\n', j.title, v.name, e.name, r.full_name) ilike all (q.words) then null when s.pipeline_stage = any (p_stages) then 'Stage'
            when s.confirmation_ref ilike all (q.words) then 'Confirmation' when concat_ws(E'\n', s.next_step, s.notes) ilike all (q.words) then 'Notes' else 'Details' end,
       s.pipeline_stage, j.title ilike q.first, s.updated_at
@@ -1178,7 +1178,7 @@ do $$ declare bad text; begin
     (5, 'view definitions', '0', '4 069611478c15'),
     (6, 'policies', '23 fd28276a2af7', '46 0a014ed423f6'),
     (7, 'triggers', '19 9d5b88d23692', '36 d5a3e033cc29'),
-    (8, 'functions', '2 0705128059c3', '28 394a8e588e4a'),
+    (8, 'functions', '2 0705128059c3', '28 75c579a1062a'),
     (9, 'rights of signed-in people', '267 0aad2953ec62', '661 5b50277ad400'),
     (10, 'rights of visitors (anon)', '1 c6e2bb4053e0', '1 c6e2bb4053e0')
   ), found as (select part, count(*)::int as items, left(md5(string_agg(item, E'\n' order by item collate "C")), 12) as print from (
