@@ -198,7 +198,8 @@ await runInBrowser(
       await open(ann, `/app${path}`);
       // The date filters offer the day "Today". Nothing else may say it.
       const days = await ann.locator('#filter-panel option[value="next:0"]').count();
-      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), days, `no sign of the unfinished job search pages on /app${path}`);
+      assert.equal(await ann.getByText("History", { exact: true }).count(), path === jobPath ? 1 : 0, `only a job has a history, not /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Jobs discovered|Last 8 weeks|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), days, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
     assert.equal(await ann.getByText(/resume/i).count(), 0, "the privacy page does not mention resumes yet");

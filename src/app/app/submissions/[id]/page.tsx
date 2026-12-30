@@ -226,7 +226,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
         </Card>
       </div>
 
-      <Timeline timeline={timeline} versions={resumes.value ?? []} timeZone={timeZone}>
+      <Timeline timeline={timeline} versions={search ? (resumes.value ?? null) : null} timeZone={timeZone}>
         <Details plain summary="Log a call, email or note">
           <ActivityForm links={{ submission_id: id, job_id: s.job_id }} contacts={choices.value?.contacts} likely={[s.recruiter_id]} />
         </Details>

@@ -215,6 +215,43 @@ await runInBrowser(
       }
     });
 
+    await part("a job shows the day it was added and its history, to its owner only", async () => {
+      const job = await insert("jobs", { title: "Job with a past", created_at: "2026-01-05T18:00:00Z" });
+      const vendor = await insert("companies", { name: "Past Vendor", kind: "vendor" });
+      const sent = await insert("submissions", { job_id: job, vendor_id: vendor, status: "submitted", submitted_at: "2026-01-06T18:00:00Z" });
+      const gone = await insert("submissions", { job_id: job, status: "prospect" });
+      await sql("delete from public.submissions where id = $1", [gone]);
+      await open(`/app/jobs/${job}`);
+      await moveTo(ann.locator(`#submission-${sent}`), "interview");
+      const history = ann.locator("section").filter({ has: ann.getByRole("heading", { name: "History", exact: true }) });
+      const line = (text) => history.getByRole("listitem").filter({ hasText: text });
+      await line("Status changed from Submitted to Interviewing").waitFor();
+      assert.match(await line("Status changed").innerText(), /[AP]M · Past Vendor · you$/);
+      await line("Job added").waitFor();
+      await line("Submission deleted: Direct application, last status Prospect").waitFor();
+      await ann.getByText(/^· Added Jan 5\b/).waitFor();
+      // What an older or newer version wrote: a resume while resumes are off, and a kind this app does not know.
+      await sql("alter table public.job_events drop constraint job_events_kind_check");
+      await sql("insert into public.job_events (workspace_id, job_id, submission_id, kind, new_value) values ($1, $2, $3, 'resume', gen_random_uuid()::text), ($1, $2, null, 'later', 'x')", [workspace, job, sent]);
+      await open(`/app/jobs/${job}`);
+      await line("Resume chosen: a saved version").waitFor();
+      await line("Something changed").waitFor();
+      await shot(ann, "records-8-history");
+      await ann.setViewportSize({ width: 320, height: 800 });
+      assert.equal(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "fits 320 px");
+      await shot(ann, "records-8-history-phone");
+      await ann.setViewportSize({ width: 1200, height: 900 });
+      await sql("delete from public.job_events where job_id = $1", [job]);
+      await open(`/app/jobs/${job}`);
+      await shows("This job is older than its history. Earlier changes were not recorded.");
+      const bob = await person();
+      await bob.goto(`${base}/signup`);
+      await signUp(bob, "Bob");
+      await bob.getByRole("heading", { name: /^Welcome/ }).waitFor();
+      await bob.goto(`${base}/app/jobs/${job}`);
+      await bob.getByRole("heading", { name: "Not found" }).waitFor();
+    });
+
     await part("a vendor or end client stays linked after its type changed", async () => {
       const turned = await insert("companies", { name: "Turned Client", kind: "client" }); // was a vendor
       const client = await insert("companies", { name: "Turned Vendor", kind: "vendor" }); // was an end client

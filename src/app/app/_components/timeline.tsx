@@ -13,20 +13,21 @@ import type { VersionOption } from "./resume-data";
 const PAGE = 50;
 
 /**
- * The timeline of one submission, from loadTimeline(). `children`: the form to log an activity, shown above the list, folded. Recorded changes
- * cannot be deleted; logged activities can.
+ * The timeline of one submission, from loadTimeline(), or the history of a job, from jobHistory(). `versions`: null when the resumes were not
+ * read. `children`: the form to log an activity, shown above the list, folded. Recorded changes cannot be deleted; logged activities can.
  */
-export function Timeline({ timeline, versions, timeZone, children }: { timeline: LoadedTimeline; versions: VersionOption[]; timeZone: string; children?: ReactNode }) {
+export function Timeline({ of = "submission", timeline, versions, timeZone, children }: { of?: "submission" | "job"; timeline: LoadedTimeline; versions: VersionOption[] | null; timeZone: string; children?: ReactNode }) {
+  const title = of === "job" ? "History" : "Timeline";
   return (
     <Card>
-      <CardTitle>Timeline</CardTitle>
+      <CardTitle>{title}</CardTitle>
       {children ? <div className="mb-6 border-b border-slate-100 pb-4">{children}</div> : null}
-      {"failed" in timeline ? <PartFailed what="the timeline" reference={timeline.failed} /> : <Entries {...timeline} versions={versions} timeZone={timeZone} />}
+      {"failed" in timeline ? <PartFailed what={`the ${title.toLowerCase()}`} reference={timeline.failed} /> : <Entries {...timeline} of={of} versions={versions} timeZone={timeZone} />}
     </Card>
   );
 }
 
-function Entries({ entries, complete, versions, timeZone }: { entries: TimelineEntry[]; complete: boolean; versions: VersionOption[]; timeZone: string }) {
+function Entries({ of, entries, complete, versions, timeZone }: { of: "submission" | "job"; entries: TimelineEntry[]; complete: boolean; versions: VersionOption[] | null; timeZone: string }) {
   const [shown, setShown] = useState(PAGE);
   const list = useRef<HTMLOListElement>(null);
   // The button may be gone after the last entries, so the keyboard goes on at the first new one.
@@ -47,6 +48,7 @@ function Entries({ entries, complete, versions, timeZone }: { entries: TimelineE
                 </p>
                 <p className="mt-0.5 text-xs wrap-anywhere text-slate-500">
                   <time dateTime={e.at}>{formatDate(e.at, true, timeZone)}</time>
+                  {e.about ? ` · ${e.about}` : null}
                   {` · ${ACTOR_LABEL[e.by]}`}
                   {e.source === "activity" && e.with ? ` · with ${e.with}` : null}
                   {e.source === "activity" && e.link ? (
@@ -77,7 +79,7 @@ function Entries({ entries, complete, versions, timeZone }: { entries: TimelineE
           Show older ({older})
         </button>
       ) : null}
-      {complete ? null : <p className="text-sm text-slate-500">This submission is older than its history. Earlier changes were not recorded.</p>}
+      {complete ? null : <p className="text-sm text-slate-500">This {of} is older than its history. Earlier changes were not recorded.</p>}
     </div>
   );
 }

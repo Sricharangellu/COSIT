@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JobEvent } from "@/lib/job-search";
-import { describeEvent, historyComplete, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
+import { describeEvent, historyComplete, jobHistory, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
 
 const ME = "me";
 let n = 0;
@@ -131,6 +131,30 @@ it("historyComplete looks for the first event of its kind", () => {
   expect(historyComplete([event("status", "prospect", "submitted"), added])).toBe(true);
   expect(historyComplete([event("status", "prospect", "submitted"), event("rate", null, "65.00 hourly")])).toBe(false);
   expect([historyComplete([]), historyComplete([added], "stage"), historyComplete([event("stage", null, "discovered")], "stage")]).toEqual([false, false, true]);
+});
+
+describe("jobHistory", () => {
+  const vendors = new Map([["a", "Acme"], ["b", "direct application"], ["c", "direct application"]]);
+  const of = (...events: JobEvent[]) => jobHistory(events, vendors, ME);
+  const lines = (...events: JobEvent[]) => of(...events).entries.map((e) => [e.text.join(""), e.about, e.by]);
+  const own = { submission_id: null };
+  it("holds the changes of the job and of its submissions, newest first, each with its submission and person", () => {
+    expect(lines(event("stage", null, "discovered", own), event("status", null, "prospect", { submission_id: "a" }), event("status", null, "submitted", { submission_id: "b", actor_id: null }), event("deleted", "Apex", "prospect", own))).toEqual([
+      ["Submission deleted: Apex, last status Prospect", null, "you"],
+      ["Submission added as Submitted", "direct application", "unknown"],
+      ["Submission added as Prospect", "Acme", "you"],
+      ["Job added", null, "you"],
+    ]);
+  });
+  it("does not call a submission direct when its vendor was removed, in whatever order it was read", () => {
+    const events = [event("vendor", "Acme", null, { submission_id: "c" }), event("notes", null, null, { submission_id: "c" })];
+    for (const read of [events, events.toReversed()]) expect(lines(...read).map((l) => l[1])).toEqual(["vendor was removed", "vendor was removed"]);
+    expect(lines(event("vendor", "Acme", null, { submission_id: "a" }), event("vendor", null, "Acme", { submission_id: "a" }))[0]![1]).toBe("Acme");
+  });
+  it("shows a kind it does not know, and says whether it is complete", () => {
+    expect(lines(event("later", "x", "y", own))).toEqual([["Something changed", null, "you"]]);
+    expect([of().complete, of(event("stage", null, "discovered", own)).complete]).toEqual([false, true]);
+  });
 });
 
 describe("wasDeleted", () => {

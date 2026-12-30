@@ -19,6 +19,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
+import { jobHistory } from "@/lib/timeline";
 import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
@@ -28,7 +29,7 @@ import { SubmissionFields } from "../../_components/submission-fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
 import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
-import { JobHistory } from "../../_components/job-history";
+import { Timeline } from "../../_components/timeline";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
@@ -47,7 +48,7 @@ type SubRow = Submission & {
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const job = maybe(await supabase
     .from("jobs")
     .select("*, end_client:companies(id, name)")
@@ -56,7 +57,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!job) notFound();
 
   const timeZone = await getTimeZone();
-  const [subsRes, { companies, contacts }, actsRes, tasksRes] = await Promise.all([
+  const [subsRes, { companies, contacts }, actsRes, tasksRes, events] = await Promise.all([
     supabase
       .from("submissions")
       .select("*, vendor:companies(id, name), recruiter:contacts(id, full_name, phone, email)")
@@ -65,6 +66,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     loadChoices(supabase),
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
+    // Oldest first: what is added while this reads comes at the end, and no page is shifted.
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", id).order("id").range(from, to)),
   ]);
   const submissions = must(subsRes) as SubRow[];
   const duplicates = findDuplicateSubmissions(submissions);
@@ -94,6 +97,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {search && job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
             {search && job.source ? <span>· {job.source}</span> : null}
             {job.duration ? <span>· {job.duration}</span> : null}
+            <span>· Added {formatDate(job.created_at, false, timeZone)}</span>
             {job.status !== "open" ? <Badge>{JOB_STATUS_LABEL[job.status]}</Badge> : null}
             {job.source_url ? (
               <a href={job.source_url} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
@@ -248,7 +252,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
-              Vendor not listed? <Link href="/app/companies" className="text-indigo-600 hover:underline">Add it under Vendors &amp; companies</Link>.
+              Vendor not listed? <Link href="/app/companies?kind=vendor" className="text-indigo-600 hover:underline">Add it under Vendors</Link>.
             </p>
           </Details>
         </div>
@@ -265,7 +269,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </Card>
       </div>
 
-      {search ? <JobHistory events={search.events} versions={search.resumes} vendors={new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"]))} timeZone={timeZone} /> : null}
+      <Timeline of="job" timeline={jobHistory(events, new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"])), user.id)} versions={search?.resumes ?? null} timeZone={timeZone} />
 
       {job.description ? (
         <Card>
@@ -286,17 +290,16 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
-  const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
+  const [me, saved, similar, resumes, suggestion, files] = await Promise.all([
     loadMe(supabase),
     supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle<SavedScore>(),
     findSimilarJobs(supabase, { link: job.source_url, reference: job.reference_id, title: job.title, company: job.end_client?.name ?? null, description: job.description, location: job.location }, job.id),
     loadVersionOptions(supabase),
     suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
     supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
-    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
   ]);
   const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
-  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: maybe(saved), similar };
+  return { resumes, suggestion, withFile, match: scoreJob(job, me), saved: maybe(saved), similar };
 }
 
 /** Where an application went, and whether it was received. */

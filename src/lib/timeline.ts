@@ -11,7 +11,8 @@ export type Part = string | { version: string } | { at: string } | { dayOf: stri
 export type Actor = "you" | "other" | "gmail" | "unknown";
 export const ACTOR_LABEL: Record<Actor, string> = { you: "you", other: "someone else", gmail: "Gmail sync", unknown: "person not recorded" };
 
-export type TimelineEntry = { key: string; at: string; by: Actor; text: Part[] } & (
+/** `about`: on the page of a job, the submission it happened to. */
+export type TimelineEntry = { key: string; at: string; by: Actor; text: Part[]; about?: string | null } & (
   | { source: "event"; kind: JobEvent["kind"] }
   | { source: "activity"; kind: ActivityKind; id: string; with: string | null; link: string | null } // `id`: to delete it
 );
@@ -123,6 +124,17 @@ export function describeEvent(e: JobEvent): Part[] {
 export const historyComplete = (events: JobEvent[], first: "status" | "stage" = "status") => events.some((e) => e.kind === first && e.old_value === null);
 
 const actor = (id: string | null | undefined, userId: string): Actor => (!id ? "unknown" : id === userId ? "you" : "other");
+
+/**
+ * What was recorded about a job and its submissions, newest first. Logged activities have their own card on that page. `vendors`: the name for
+ * each submission. One without a vendor either never had one, or lost it.
+ */
+export function jobHistory(events: JobEvent[], vendors: ReadonlyMap<string, string>, userId: string): Exclude<LoadedTimeline, { failed: string }> {
+  const lastVendor = new Map(events.filter((e) => e.kind === "vendor").toSorted((a, b) => a.id - b.id).map((e) => [e.submission_id, e.new_value]));
+  const about = (e: JobEvent) => (!e.submission_id ? null : lastVendor.get(e.submission_id) === null ? "vendor was removed" : (vendors.get(e.submission_id) ?? "a submission"));
+  const of = new Map(events.map((e) => [`event-${e.id}`, about(e)]));
+  return { entries: mergeTimeline(events, [], userId).map((e) => ({ ...e, about: of.get(e.key) })), complete: historyComplete(events, "stage") };
+}
 
 /** Recorded changes and logged activities together, newest first. Changes of one save have the same time: the later one comes first. */
 export function mergeTimeline(events: JobEvent[], activities: TimelineActivity[], userId: string): TimelineEntry[] {

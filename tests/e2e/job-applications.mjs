@@ -129,7 +129,7 @@ try {
       assert.deepEqual(await lines(jobTab), expected);
       assert.match(await card(jobTab, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
       assert.equal(await card(jobTab, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
-      assert.equal(await jobTab.getByText("older than the history").count(), 0);
+      assert.equal(await jobTab.getByText("older than its history").count(), 0);
       await shot(jobTab, "job-applications-job");
       step("the history shows every change once, newest first");
 
@@ -166,7 +166,7 @@ try {
       const [old] = await sql("insert into public.jobs (workspace_id, user_id, title) values ($1, $2, 'Older job') returning id", [ws, uid]);
       await sql("delete from public.job_events where job_id = $1", [old.id]);
       await open(ann, `/app/jobs/${old.id}`);
-      await ann.getByText("This job is older than the history. Earlier changes were not recorded.").waitFor();
+      await ann.getByText("This job is older than its history. Earlier changes were not recorded.").waitFor();
       step("a status set back clears the dates, and an old job says that its history is not complete");
 
       // One record of every other kind, more than one page of tasks, and what must stay out.
