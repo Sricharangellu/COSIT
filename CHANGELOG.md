@@ -18,6 +18,10 @@ rename the heading to the date.
 - Export all personal contacts to a CSV file that can be imported again
 - A support address on the privacy page, the terms and the landing page
 - A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
+- Search over everything on every personal page: jobs, submissions, vendors, companies, recruiters and contacts, also by phone number in any
+  format, reference ID, link or note. Ctrl K or Cmd K goes to the field. Needs the migration `20261230200000`
+- A shorter menu on a phone: the main pages stay in view, the others are in "Menu". "Skip to content" for the keyboard. "Vendors & companies"
+  is now "Vendors" in the menu, and "Profile" is "Settings"
 - Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
   dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
 - Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your

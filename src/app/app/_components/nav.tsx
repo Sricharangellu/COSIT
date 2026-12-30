@@ -2,51 +2,83 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/components/ui";
+import { isCurrent, type NavEntry } from "./nav-entries";
 
-/** `short` is shown on a phone, so that the whole menu fits in few rows. */
-type Item = { href: string; label: string; short?: string };
-const items: Item[] = [
-  { href: "/app", label: "Dashboard" },
-  { href: "/app/today", label: "Today" },
-  { href: "/app/pipeline", label: "Pipeline" },
-  { href: "/app/jobs", label: "Jobs" },
-  { href: "/app/resumes", label: "Resumes" },
-  { href: "/app/companies", label: "Vendors & companies", short: "Companies" },
-  { href: "/app/contacts", label: "Contacts" },
-  { href: "/app/tasks", label: "Tasks" },
-  { href: "/app/settings", label: "Profile" },
-];
-const workspaces: Item = { href: "/workspaces", label: "Workspaces" };
-
-export function Nav({ showWorkspaces, showJobSearch }: { showWorkspaces: boolean; showJobSearch: boolean }) {
-  const pathname = usePathname();
-  const shown = items.filter((i) => showJobSearch || (i.href !== "/app/today" && i.href !== "/app/resumes"));
+function Entry({ entry, name, onClick, className }: { entry: NavEntry; name?: string; onClick?: () => void; className?: string }) {
+  const current = isCurrent(entry.href, usePathname());
   return (
-    <nav aria-label="Main" className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
-      {(showWorkspaces ? [...shown, workspaces] : shown).map((item) => {
-        const active = item.href === "/app" ? pathname === "/app" : pathname.startsWith(item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "rounded-md px-2 py-2 text-sm font-medium whitespace-nowrap md:px-3",
-              active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-            )}
-          >
-            {item.short ? (
-              <>
-                <span className="md:hidden">{item.short}</span>
-                <span className="hidden md:inline">{item.label}</span>
-              </>
-            ) : (
-              item.label
-            )}
-          </Link>
-        );
-      })}
+    <Link
+      href={entry.href}
+      onClick={onClick}
+      aria-current={current ? "page" : undefined}
+      className={cn(
+        "rounded-md text-sm whitespace-nowrap",
+        current ? "bg-indigo-50 font-semibold text-indigo-700" : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+        className,
+      )}
+    >
+      {name ?? entry.label}
+    </Link>
+  );
+}
+
+/** The list at the side, from 768 px. */
+export function SideNav({ entries }: { entries: NavEntry[] }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-1">
+      {entries.map((e) => <Entry key={e.href} entry={e} className="px-3 py-2" />)}
     </nav>
+  );
+}
+
+/** The entries that a phone always shows. */
+export function PhoneRow({ entries }: { entries: NavEntry[] }) {
+  return (
+    <nav aria-label="Main" className="flex flex-wrap gap-x-1 border-b border-slate-200 bg-white px-2 py-1 md:hidden">
+      {entries.map((e) => e.phone && <Entry key={e.href} entry={e} name={e.phone} className="flex min-h-11 items-center px-2" />)}
+    </nav>
+  );
+}
+
+/** Everything else on a phone. A plain <details>, so that it opens before the scripts are there. `children` come below the entries. */
+export function PhoneMenu({ entries, children }: { entries: NavEntry[]; children: ReactNode }) {
+  const path = usePathname();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const others = entries.filter((e) => !e.phone);
+  const here = others.find((e) => isCurrent(e.href, path));
+
+  const close = (focus: boolean) => {
+    if (!menu.current?.open) return;
+    menu.current.open = false;
+    if (focus) menu.current.querySelector("summary")?.focus();
+  };
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (menu.current?.open && !menu.current.contains(e.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
+
+  return (
+    <details
+      ref={menu}
+      onKeyDown={(e) => e.key === "Escape" && close(true)}
+      // Nobody may move on below the open menu, where they cannot see what they are at.
+      onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && close(false)}
+      className="group min-w-0"
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md px-2 text-sm font-medium text-slate-700 select-none group-open:bg-slate-100 hover:bg-slate-100 [&::-webkit-details-marker]:hidden">
+        <span className="truncate">{here ? `Menu: ${here.label}` : "Menu"}</span>
+      </summary>
+      <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-slate-200 bg-white p-2 shadow-lg">
+        <nav aria-label="More pages" className="flex flex-col">
+          {others.map((e) => <Entry key={e.href} entry={e} onClick={() => close(true)} className="flex min-h-11 items-center px-3" />)}
+        </nav>
+        {children}
+      </div>
+    </details>
   );
 }

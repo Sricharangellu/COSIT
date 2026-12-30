@@ -32,21 +32,30 @@ async function addData(pool) {
 
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** Menu items that a person cannot see and tap as the page opens, and the height of the menu area. */
-const menu = (page) => page.evaluate(() => {
-  const links = [...document.querySelectorAll('nav[aria-label="Main"] a')];
-  const hidden = links.filter((a) => {
-    const r = a.getBoundingClientRect();
-    return [r.left + 1, r.right - 1].some((x) => !a.contains(document.elementFromPoint(x, r.top + r.height / 2)));
-  });
-  return {
-    names: links.map((a) => a.innerText),
-    hidden: hidden.map((a) => a.innerText),
-    current: links.filter((a) => a.ariaCurrent === "page").map((a) => new URL(a.href).pathname),
-    marked: links.filter((a) => getComputedStyle(a).backgroundColor !== "rgba(0, 0, 0, 0)").map((a) => new URL(a.href).pathname),
-    height: document.querySelector("aside").offsetHeight,
-  };
-});
+/** Menu items that a person cannot see and tap, first as the page opens and then in the open "Menu", and the height of both rows. */
+const menu = async (page) => {
+  const look = (name) => page.evaluate((name) => {
+    const links = [...document.querySelectorAll(`nav[aria-label="${name}"] a`)].filter((a) => !a.closest("aside"));
+    const hidden = links.filter((a) => {
+      const r = a.getBoundingClientRect();
+      return [r.left + 1, r.right - 1].some((x) => !a.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+    });
+    return {
+      names: links.map((a) => a.innerText),
+      hidden: hidden.map((a) => a.innerText),
+      current: links.filter((a) => a.ariaCurrent === "page").map((a) => new URL(a.href).pathname),
+      marked: links.filter((a) => getComputedStyle(a).backgroundColor !== "rgba(0, 0, 0, 0)").map((a) => new URL(a.href).pathname),
+    };
+  }, name);
+  const row = await look("Main");
+  const height = await page.evaluate(() => document.querySelector("[data-sticky-top]").offsetHeight + document.querySelector('nav[aria-label="Main"]').offsetHeight);
+  const button = page.locator("summary", { hasText: "Menu" });
+  await button.click();
+  const inside = await look("More pages");
+  const says = await button.innerText();
+  await button.click();
+  return { row: row.names, says, height, ...Object.fromEntries(["names", "hidden", "current", "marked"].map((k) => [k, [...row[k], ...inside[k]]])) };
+};
 
 /** Contrast of a color with the white behind it. */
 const contrast = (locator, property, pseudo) => locator.evaluate((el, [property, pseudo]) => {
@@ -100,9 +109,11 @@ for (const jobSearch of [false, true]) {
           const m = await menu(ann);
           const at = `${path} at ${size.width}`;
           if (m.names.length !== main.length) problems.push(`${at}: ${m.names.length} menu items`);
+          if (["Home", "Jobs", "Pipeline"].some((name) => !m.row.includes(name))) problems.push(`${at}: always visible are only ${m.row}`);
+          if (/: /.test(m.says) === ["/app", "/app/jobs", "/app/pipeline"].includes(path)) problems.push(`${at}: the button says ${m.says}`);
           if (m.hidden.length) problems.push(`${at}: cannot see ${m.hidden.join(", ")}`);
           if (`${m.current}` !== path || `${m.marked}` !== path) problems.push(`${at}: marked ${m.marked}, current ${m.current}`);
-          if (m.height > size.height / 4) problems.push(`${at}: the menu area is ${m.height} px high`);
+          if (m.height > 116) problems.push(`${at}: the menu area is ${m.height} px high`);
           await shot(ann, `phone-${jobSearch ? "js-" : ""}${path.slice(1).replace("/", "-")}-${size.width}`);
         }
       }
