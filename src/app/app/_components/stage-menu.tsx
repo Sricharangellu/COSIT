@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ComponentProps, type Ref } from "react";
+import { flushSync, useFormStatus } from "react-dom";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Field, Input, Select, buttonClass } from "@/components/ui";
 import { moveLabel, moveOf, movesFor, type Move } from "@/lib/stages";
@@ -31,6 +31,9 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
     setChoice(now);
     setAsked(null);
   }
+  const moves = movesFor(s);
+  // A card can be dropped where the menu does not lead. The server then says why not.
+  if (!moves.includes(choice)) moves.push(choice);
   const id = useId();
   const select = useRef<HTMLSelectElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,6 +53,7 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
     try {
       r = await moveSubmission(state, formData);
     } catch (error) {
+      setResult({}); // the form says it
       onResult?.(null);
       throw error;
     }
@@ -63,12 +67,17 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
   useEffect(() => {
     if (asked) heading.current?.focus();
   }, [asked]);
-  useEffect(() => {
+  const settled = () => {
     // The button that was pressed is gone or was off for a moment. A question and a wrong field take the focus themselves.
     if (!result || result.confirm || result.conflict || result.fieldErrors) return;
     const at = document.activeElement;
     if (at === document.body || (at && select.current?.form?.contains(at))) select.current?.focus();
-  }, [result]);
+  };
+  useEffect(() => {
+    // Chosen while the page was still loading: nobody was listening yet, so "Move" would never appear.
+    const early = select.current?.value as Move | undefined;
+    if (early) setChoice(early);
+  }, []);
 
   const cancel = () => {
     setAsked(null);
@@ -85,8 +94,9 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
           <label htmlFor={id} className="text-xs font-medium text-slate-600">
             Move to<span className="sr-only">: {name}</span>
           </label>
-          <Select
+          <MoveSelect
             ref={select}
+            settled={settled}
             id={id}
             name="stage"
             value={choice}
@@ -97,12 +107,12 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
             }}
             className="w-auto max-w-full flex-1 py-1.5"
           >
-            {movesFor(s).map((m) => (
+            {moves.map((m) => (
               <option key={m} value={m}>
                 {moveLabel(m)}
               </option>
             ))}
-          </Select>
+          </MoveSelect>
           {choice !== now && !asked ? <SubmitButton variant="secondary" className="py-1.5">Move</SubmitButton> : null}
         </div>
         {asked ? (
@@ -131,6 +141,16 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
       {onResult || !result?.ok ? null : <NextLink of={result} />}
     </div>
   );
+}
+
+/** Off while a move is being saved: the page then shows the submission anew, and would forget what was chosen meanwhile. */
+function MoveSelect({ settled, ...props }: ComponentProps<typeof Select> & { settled: () => void }) {
+  const { pending } = useFormStatus();
+  const after = useEffectEvent(settled);
+  useEffect(() => {
+    if (!pending) after();
+  }, [pending]);
+  return <Select disabled={pending} {...props} />;
 }
 
 /** Where to record what belongs to the new status: the time of an interview, the end of an RTR. */

@@ -21,10 +21,10 @@ Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT
 | Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`, which needs the migrations `20261227000000_job_search.sql` to `20261229000000_resume_files.sql` |
 | Resumes | Versions that never change, stored in the database, and which one went with which application. Same setting |
 | Job import and match | Import jobs from a CSV file, and see how well each one fits what you confirmed about yourself, with reasons. Same setting |
-| Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
+| Pipeline | Ten columns: new opportunity → vendor contacted → RTR pending → RTR signed → submitted (with screening) → interview → offer → hired, rejected or withdrawn |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
-| Dashboard | Submission counts, tasks due this week, contacts to check in with |
+| Dashboard | Submission counts that open their lists, upcoming interviews, tasks due this week, contacts to check in with |
 | Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted), and suggests recruiters from their signatures (no text is kept) |
 
 Not yet built (by design, see the roadmap below): Outlook sync, calendar, AI features, billing.

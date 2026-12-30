@@ -45,15 +45,15 @@ export default async function Dashboard() {
       .or(`due_at.lte.${endOfWeek},due_at.is.null`)
       .order("due_at", { ascending: true, nullsFirst: false })
       .limit(10),
-    supabase.from("contacts").select("id, full_name, title, last_contacted_at").order("last_contacted_at", { ascending: true, nullsFirst: true }).limit(50),
+    supabase.from("contacts").select("id, full_name, title, last_contacted_at, archived_at").order("archived_at", { ascending: false, nullsFirst: true }).order("last_contacted_at", { ascending: true, nullsFirst: true }).limit(50),
     supabase.from("profiles").select("full_name").maybeSingle(),
     loadInterviews(supabase, now),
   ]);
 
   const recent = must<Named[]>(recentRes);
   const tasks = must(tasksRes) as Task[];
-  const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at">[];
-  const stale = contacts.filter((c) => needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
+  const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at" | "archived_at">[];
+  const stale = contacts.filter((c) => !c.archived_at && needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
   const stages = submissions.map((s) => s.pipeline_stage);
   const figures = await loadFigures(supabase, stages);
 

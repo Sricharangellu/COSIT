@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCsv } from "../../src/lib/csv.ts";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const day = (ago) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() - ago * 86_400_000));
@@ -111,7 +111,7 @@ try {
       await jobTab.getByText(/· Confirmed [A-Z][a-z]{2} \d+/).waitFor();
       assert.equal((await saved()).submitted_at.getTime(), before.getTime(), "an unchanged day keeps its time");
       // On the page of the submission, with its edit form open.
-      await ann.getByLabel("Change status").selectOption("interviewing");
+      await moveTo(ann.locator("main"), "interview");
       await card(ann, "Timeline").getByText("Status changed from Submitted to Interviewing").waitFor();
       await open(jobTab, jobUrl);
       const lines = (page = ann) => card(page, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
@@ -147,12 +147,12 @@ try {
       step("saving an open form keeps a status that was changed outside it");
 
       // Set back to correct a mistake: neither date stays.
-      await ann.getByLabel("Change status").selectOption("prospect");
+      await moveTo(ann.locator("main"), "new", { asks: true });
       await card(ann, "Timeline").getByText("Status changed from Interviewing to Prospect").waitFor();
       const cleared = await saved();
       assert.deepEqual([cleared.submitted_at, cleared.confirmed_on, cleared.portal], [null, null, "careers.example.com"]);
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
-      await ann.getByLabel("Change status").selectOption("submitted");
+      await moveTo(ann.locator("main"), "submitted", { asks: true });
       await card(ann, "Timeline").getByText("Status changed from Prospect to Submitted").waitFor();
       // The vendor is deleted: the history does not turn the submission into a direct application.
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);

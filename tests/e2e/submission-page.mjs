@@ -1,7 +1,7 @@
 // The page of one submission: what it shows, its short forms, interviews, right to represent, timeline, and what happens when a part fails.
 // With the job search off, as at launch, and on. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 const ZONE = "America/Chicago";
 const dayIn = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(Date.now() + n * 86_400_000));
@@ -178,7 +178,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     const stored = () => sql("select id, starts_at, status, interviewer, user_id from public.interviews where submission_id = $1 order by starts_at", [main]);
     assert.deepEqual((await stored()).map((i) => [i.starts_at.toISOString(), i.status, i.interviewer, i.user_id]), [["2027-07-05T19:30:00.000Z", "scheduled", "Dana", me.user_id]]);
     assert.equal((await row(main)).status, "interviewing");
-    await ann.locator("main").getByText("Interviewing", { exact: true }).first().waitFor();
+    await ann.locator("main").getByText("Interview", { exact: true }).first().waitFor();
     await shot(ann, `submission-page-2-interview${suffix}`);
     step("an interview needs a sent submission and a time that exists, is saved once, and the page says that the status moved");
 
@@ -321,7 +321,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await sql("update public.submissions set status = 'withdrawn' where id = $1", [before]);
     await insert("submissions", { job_id: job, vendor_id: other, status: "prospect" });
     await open(ann, before);
-    await ann.getByLabel("Change status").selectOption("submitted");
+    await moveTo(ann.locator("main"), "submitted");
     const question = ann.getByRole("group", { name: "Possible duplicate submission" });
     await question.waitFor();
     assert.match(await question.getByRole("link", { name: "Open existing submission" }).getAttribute("href"), /^\/app\/submissions\/[0-9a-f-]{36}$/);

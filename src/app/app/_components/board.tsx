@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Select, buttonClass, cn } from "@/components/ui";
 import { nameOf } from "@/lib/bulk";
 import { OVER } from "@/lib/list-defs";
@@ -66,6 +66,13 @@ export function Board({ columns, from, column, narrowed, timeZone }: { columns: 
     wanted.current = { id: card.id, now: r.now, before: columns };
   };
 
+  const accept = (e: DragEvent, stage: Stage) => {
+    if (!dragged) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setOver(stage);
+  };
+
   const drop = (to: Stage) => {
     const card = dragged && columns.flatMap((c) => c.cards).find((c) => c.id === dragged.id);
     setDragged(null);
@@ -99,8 +106,9 @@ export function Board({ columns, from, column, narrowed, timeZone }: { columns: 
         </Select>
       </div>
 
-      {/* Both directions scroll in here, so that the names of the columns and the bar at the bottom stay in reach. */}
-      <div role="region" aria-label="Pipeline board" tabIndex={0} className="md:max-h-[calc(100dvh-6rem)] md:overflow-auto md:rounded-lg md:focus-visible:outline-2 md:focus-visible:outline-indigo-600">
+      {/* Both directions scroll in here, so that the names of the columns and the bar at the bottom stay in reach. "relative" keeps the hidden
+          words for screen readers in here too: without it they make the page itself scroll sideways. */}
+      <div role="region" aria-label="Pipeline board" tabIndex={0} className="relative md:max-h-[calc(100dvh-6rem)] md:overflow-auto md:rounded-lg md:focus-visible:outline-2 md:focus-visible:outline-indigo-600">
         <div className="md:flex md:w-max md:gap-3 md:p-0.5">
           {columns.map(({ stage, cards, total, all }) => {
             const open = isOpen(stage);
@@ -110,18 +118,15 @@ export function Board({ columns, from, column, narrowed, timeZone }: { columns: 
                 key={stage}
                 aria-labelledby={`column-${stage}`}
                 data-column={stage}
-                onDragOver={(e) => {
-                  if (!dragged) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  setOver(stage);
-                }}
+                // Both events: the card can be let go right after the pointer came upon something new.
+                onDragEnter={(e) => accept(e, stage)}
+                onDragOver={(e) => accept(e, stage)}
                 onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}
                 onDrop={(e) => {
                   e.preventDefault();
                   drop(stage);
                 }}
-                className={cn("rounded-lg bg-slate-100 md:block md:shrink-0", stage !== onPhone && "hidden", open ? "md:w-68" : "md:w-32", target && "outline-2 -outline-offset-2 outline-indigo-600")}
+                className={cn("rounded-lg bg-slate-100 md:block md:shrink-0", stage !== onPhone && "hidden", open ? "md:w-68" : "md:w-32", target && "outline-2 outline-indigo-600")}
               >
                 <h2 id={`column-${stage}`} className={cn("flex items-center justify-between gap-2 rounded-t-lg bg-slate-100 px-3 pt-3 pb-2 text-sm font-semibold text-slate-700 md:sticky md:top-0 md:z-10", !open && "md:flex-wrap")}>
                   {STAGE_LABEL[stage]}

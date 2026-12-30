@@ -42,6 +42,10 @@ rename the heading to the date.
   that opens first, a CSV file of everything that matches, and one change for several submissions. Jobs has the same filters, pages and file
 - Vendors and recruiters have the same search, filters, sorting and pages, and the menu opens the tab of each. "Submission added." links to the new
   one, a vendor marked "Do not use" warns in the submission form, and a job shows its reference ID, pay and skills also with `COSIT_JOB_SEARCH` off
+- The pipeline has ten columns, from new opportunity to withdrawn, with the filters, views and count of the table. "Move" works with mouse, touch
+  and keyboard, on the board, in the table, on a submission and on a job; dragging is an extra. Important moves ask first, and each one says what
+  it changed. A status chosen while the page is still loading is no longer lost
+- On the dashboard every number opens the list it counts. New: submissions by status, pending and expiring RTRs, and upcoming interviews
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use

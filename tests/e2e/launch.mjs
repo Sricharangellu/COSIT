@@ -1,7 +1,7 @@
 // What job seekers get at launch: the whole job search, and no sign of the company side. How to run: see harness.mjs.
 // The job search is in the database but switched off, as after the next release.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 const expectSoon = async (check) => {
   for (let i = 0; i < 50; i++) {
@@ -126,13 +126,13 @@ await runInBrowser(
       await tab.getByRole("button", { name: first }).click();
       oldTabs.push([tab.locator("form").filter({ hasText: confirm }), refusal]);
     }
-    const status = ann.getByLabel("Change status");
+    const main = ann.locator("main");
     const submission = async () => (await api.pool.query("select status, next_step, submitted_at from public.submissions")).rows[0];
-    await status.selectOption("withdrawn");
+    await moveTo(main, "withdrawn", { asks: true });
     await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
     await expectSoon(async () => (await submission()).status === "withdrawn");
     assert.equal((await submission()).submitted_at, null, "withdrawing something never sent does not mark it as sent");
-    await status.selectOption("submitted");
+    await moveTo(main, "submitted", { asks: true });
     await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
     assert.notEqual((await submission()).submitted_at, null);
     await open(ann, submissionPath);
@@ -148,9 +148,9 @@ await runInBrowser(
     step("a submission that was sent cannot be deleted, nor its job, not even from a tab opened before");
 
     // The edit form is still open while the status changes in the list. Saving it must not bring back the old one.
-    await status.selectOption("interviewing");
+    await moveTo(main, "interview");
     await expectSoon(async () => (await submission()).status === "interviewing");
-    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
+    await ann.getByText("Interview", { exact: true }).first().waitFor();
     const editForm = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await editForm.getByLabel("Next step").fill("Call on Monday");
     await editForm.getByRole("button", { name: "Save submission" }).click();
@@ -158,14 +158,14 @@ await runInBrowser(
     assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
     step("saving an open form keeps a status that was changed outside it");
 
-    // Marked as sent by mistake: back to Prospect clears the date, and then it can be removed.
+    // Marked as sent by mistake: back to New opportunity clears the date, and then it can be removed.
     const { rows: [mistake] } = await api.pool.query("insert into public.jobs (workspace_id, user_id, title) select workspace_id, user_id, 'Sent by mistake' from public.jobs limit 1 returning id, workspace_id, user_id");
     const { rows: [sentByMistake] } = await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now()) returning id", [mistake.workspace_id, mistake.user_id, mistake.id]);
     const sentDates = async () => (await api.pool.query("select submitted_at from public.submissions where job_id = $1", [mistake.id])).rows.map((s) => s.submitted_at);
     await open(ann, `/app/submissions/${sentByMistake.id}`);
     await ann.getByText("Edit submission").click();
-    await ann.getByText("Marked by mistake? Set it back to Prospect first.").waitFor();
-    await ann.getByLabel("Change status").selectOption("prospect");
+    await ann.getByText("Marked by mistake? Move it back to a status before Submitted first.").waitFor();
+    await moveTo(main, "new", { asks: true });
     await ann.getByRole("button", { name: "Remove submission" }).click();
     assert.deepEqual(await sentDates(), [null], "the date it was sent is cleared");
     await ann.locator("form").filter({ hasText: "Remove this submission?" }).getByRole("button", { name: "Remove submission" }).click();

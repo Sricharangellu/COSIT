@@ -169,7 +169,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
       ) : null}
       {isWide ? bar : null}
 
-      <div className="hidden overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200 md:block" tabIndex={0} role="region" aria-label="Table of submissions">
+      <div className="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200 md:block" tabIndex={0} role="region" aria-label="Table of submissions">
         <table className="min-w-full text-left text-sm">
           <caption className="sr-only">Submissions</caption>
           <thead className="border-b border-slate-200 text-xs text-slate-600">
@@ -238,7 +238,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
                 <Mark row={r} />
                 {r.rate === null ? null : <span>{formatRate(r.rate, r.rate_unit)}</span>}
               </p>
-              <p>RTR {RTR_LABEL[r.rtr].toLowerCase()}{until(r)} <RtrAlert row={r} today={today} /></p>
+              <p>RTR {RTR_LABEL[r.rtr].toLowerCase()}{r.rtr_expires_on ? `, until ${day(r.rtr_expires_on)}` : null} <RtrAlert row={r} today={today} /></p>
               {r.submitted_at || r.follow_up_on ? (
                 <p>
                   {[r.submitted_at && `Submitted ${formatDate(r.submitted_at, false, timeZone)}`, r.follow_up_on && `Follow up ${day(r.follow_up_on)}`].filter(Boolean).join(" · ")} <FollowUpAlert row={r} today={today} />

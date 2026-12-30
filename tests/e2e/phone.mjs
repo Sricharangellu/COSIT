@@ -101,7 +101,7 @@ for (const jobSearch of [false, true]) {
       await ann.getByRole("heading", { name: /^Welcome/ }).waitFor();
       const { vendor, contact, omar, job, shared } = await addData(api.pool);
 
-      const main = ["/app", "/app/pipeline", "/app/jobs", "/app/companies", "/app/contacts", "/app/tasks", "/app/settings", ...(jobSearch ? ["/app/today", "/app/resumes"] : [])];
+      const main = ["/app", "/app/submissions", "/app/pipeline", "/app/jobs", "/app/companies", "/app/contacts", "/app/tasks", "/app/settings", ...(jobSearch ? ["/app/today", "/app/resumes"] : [])];
       for (const size of PHONES) {
         await ann.setViewportSize(size);
         for (const path of main) {
@@ -109,8 +109,8 @@ for (const jobSearch of [false, true]) {
           const m = await menu(ann);
           const at = `${path} at ${size.width}`;
           if (m.names.length !== main.length) problems.push(`${at}: ${m.names.length} menu items`);
-          if (["Home", "Jobs", "Pipeline"].some((name) => !m.row.includes(name))) problems.push(`${at}: always visible are only ${m.row}`);
-          if (/: /.test(m.says) === ["/app", "/app/jobs", "/app/pipeline"].includes(path)) problems.push(`${at}: the button says ${m.says}`);
+          if (["Home", "Jobs", "Submissions", "Pipeline"].some((name) => !m.row.includes(name))) problems.push(`${at}: always visible are only ${m.row}`);
+          if (/: /.test(m.says) === ["/app", "/app/jobs", "/app/submissions", "/app/pipeline"].includes(path)) problems.push(`${at}: the button says ${m.says}`);
           if (m.hidden.length) problems.push(`${at}: cannot see ${m.hidden.join(", ")}`);
           if (`${m.current}` !== path || `${m.marked}` !== path) problems.push(`${at}: marked ${m.marked}, current ${m.current}`);
           if (m.height > 116) problems.push(`${at}: the menu area is ${m.height} px high`);

@@ -1,6 +1,6 @@
 // A database call that fails must never look like an empty list or like "saved". How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 /** Opens each page once per database call it makes, with that one call refused. Each time the error page must appear. */
 async function refuseEveryRead({ api, base, page, paths }) {
@@ -97,15 +97,16 @@ await runInBrowser(
     assert(name.width > 50 && message.y >= name.y + name.height, "on a phone, the message is below the task's name");
     await shot(ann, "failures-4-tick");
     await ann.setViewportSize({ width: 1200, height: 900 });
-    for (const [path, status] of [[`/app/jobs/${job}`, ann.getByLabel("Change status")], ["/app/pipeline", ann.locator(`#pipe-${submission}`)]]) {
-      // Refused while reading the old date, then while saving.
-      for (const method of ["GET /rest/v1/submissions?select=submitted_at", "PATCH"]) {
+    for (const [path, place] of [[`/app/jobs/${job}`, ann.locator("main")], ["/app/pipeline", ann.locator(`#card-${submission}`)]]) {
+      // Refused while reading what is saved now, then while saving.
+      for (const method of ["GET /rest/v1/submissions?select=", "PATCH"]) {
         api.refuse(null);
         await ann.goto(base + path);
         api.refuse((call) => call.startsWith(method));
-        await status.selectOption("interviewing");
+        await moveTo(place, "interview");
         await alert(/Nothing was saved/);
-        assert.equal(await status.inputValue(), "submitted", "the list shows the saved status again");
+        assert.equal((await api.pool.query("select status from public.submissions where id = $1", [submission])).rows[0].status, "submitted");
+        if (path === "/app/pipeline") assert.equal(await ann.locator('section[data-column="submitted"]').locator(`#card-${submission}`).count(), 1, "the card is where it was");
       }
     }
     await shot(ann, "failures-5-pipeline");
@@ -194,8 +195,8 @@ await runInBrowser(
     // And with the database back, the same buttons work.
     api.refuse(null);
     await ann.goto(`${base}/app/jobs/${job}`);
-    await ann.getByLabel("Change status").selectOption("interviewing");
-    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
+    await moveTo(ann.locator("main"), "interview");
+    await ann.getByText("Interview", { exact: true }).first().waitFor();
     assert.equal((await api.pool.query("select submitted_at from public.submissions where id = $1", [submission])).rows[0].submitted_at.toISOString(), "2026-01-02T10:00:00.000Z");
     await ann.goto(`${base}/app/tasks`);
     await ann.getByRole("button", { name: 'Mark "Call Rita" done' }).click();

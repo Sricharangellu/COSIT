@@ -1,7 +1,7 @@
 // The same job through the same vendor again: the warning, cancel, an exception with a reason, a new attempt after a closed one, and two tabs
 // at once. With the job search off, as at launch, and on. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 for (const jobSearch of [false, true]) await runInBrowser(
   `Submissions test, job search ${jobSearch ? "on" : "off"}`,
@@ -237,12 +237,12 @@ for (const jobSearch of [false, true]) await runInBrowser(
     step("after a withdrawn one it warns, and Submit again needs no reason");
 
     // Reopening the old one, in the list and in its form, and giving another one the same vendor.
-    await ann.locator(`#status-${old}`).selectOption("submitted");
     const reopened = ann.locator(`#submission-${old}`);
+    await moveTo(reopened, "submitted");
     const inOld = reopened.getByRole("group", { name: "Possible duplicate submission" });
     await inOld.waitFor();
     assert.equal(await inOld.getByRole("button", { name: "Add another one anyway" }).count(), 0, "no exception for a change");
-    assert.equal(await ann.locator(`#status-${old}`).inputValue(), "withdrawn");
+    assert.equal((await rowsOf(closed)).find((r) => r.id === old).status, "withdrawn");
     await shot(ann, `submissions-5-reopen${jobSearch ? "-js" : ""}`);
     await inOld.getByRole("button", { name: "Cancel" }).click();
     await inOld.waitFor({ state: "detached" });
