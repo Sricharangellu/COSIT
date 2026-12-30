@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Add a job" };
 
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ by?: string | string[] }> }) {
   const { supabase } = await requireUser();
-  const companies = must(await supabase.from("companies").select("id, name, kind").order("name"));
+  const companies = must(await supabase.from("companies").select("id, name, kind, archived_at").order("name"));
   return (
     <div className="space-y-6">
       <PageHeader

@@ -5,7 +5,7 @@ import { MoreDetails } from "./more-details";
 import { CompanyOptions } from "./options";
 import { SimilarJobs } from "./similar-jobs";
 
-type CompanyRef = Pick<Company, "id" | "name" | "kind">;
+export type CompanyRef = Pick<Company, "id" | "name" | "kind"> & Partial<Pick<Company, "archived_at">>;
 type Values = {
   [name in
     | "title" | "company_name" | "end_client_id" | "source_url" | "reference_id" | "location" | "work_mode" | "employment_type" | "salary_min" | "salary_max"
@@ -145,7 +145,7 @@ export function JobFields({
             {more}
           </MoreDetails>
           <datalist id="known-companies">
-            {companies.filter((c) => c.kind !== "vendor").map((c) => (
+            {companies.filter((c) => c.kind !== "vendor" && !c.archived_at).map((c) => (
               <option key={c.id} value={c.name} />
             ))}
           </datalist>

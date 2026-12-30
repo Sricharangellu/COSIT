@@ -165,8 +165,10 @@ await runInBrowser(
     assert.deepEqual(await sql("select reference_id from public.jobs where id = $1", [other]), [{ reference_id: "jr1042" }]);
     step("an edit asks too, and a check that fails saves nothing");
 
+    await sql("insert into public.companies (workspace_id, user_id, name, kind, archived_at) values ($1, $2, 'Old Co', 'client', now())", [ws, uid]);
     await start();
     await ann.getByRole("link", { name: "Fill in the form yourself" }).click();
+    assert.deepEqual(await ann.locator("#known-companies option").evaluateAll((all) => all.map((o) => o.value)), ["Acme Analytics"], "an archived company is not offered");
     await ann.getByText("Nothing is saved yet. Only the title is required.").waitFor();
     await button("Start over").click();
     await ann.getByText("Start over? What you see here is lost.").waitFor();

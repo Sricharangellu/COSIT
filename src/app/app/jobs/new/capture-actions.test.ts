@@ -19,7 +19,7 @@ beforeEach(() => {
   steps = [];
   allowed = { data: true, error: null };
   // Only rpc: reading anything into a table would fail here.
-  vi.mocked(requireUser).mockResolvedValue({ supabase: { rpc: async (name: string) => (steps.push(name), allowed) } } as never);
+  vi.mocked(requireUser).mockResolvedValue({ supabase: { rpc: async (name: string) => (steps.push(name), allowed) }, user: { id: "u1" } } as never);
   vi.mocked(fetchPage).mockReset().mockImplementation(async (url) => (steps.push("fetch"), { html: posting({ title: "Data Engineer", description: "Requirements<br>Python" }), url }));
 });
 
@@ -63,6 +63,24 @@ describe("readLink", () => {
       vi.mocked(fetchPage).mockResolvedValueOnce({ html, url: new URL(LINK) });
       expect(await readLink(LINK)).toEqual({ error: expect.stringMatching(not.job), field: "text" });
     }
+  });
+});
+
+describe("two links at once", () => {
+  it("reads one of a person at a time, and does not count the one it turns away", async () => {
+    let finish = () => {};
+    vi.mocked(fetchPage).mockImplementationOnce((url) => new Promise((done) => (finish = () => done({ html: posting({ title: "A" }), url }))));
+    const first = readLink(LINK);
+    await vi.waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+    expect(await readLink(LINK)).toEqual({ error: expect.stringMatching(/busy.*Try again, or paste the text/), field: "text" });
+    expect(steps).toEqual(["take_link_read"]);
+    vi.mocked(requireUser).mockResolvedValueOnce({ supabase: { rpc: async () => allowed }, user: { id: "u2" } } as never);
+    expect(await readLink(LINK)).toHaveProperty("draft"); // someone else is not held up
+    finish();
+    expect(await first).toHaveProperty("draft");
+    vi.mocked(fetchPage).mockRejectedValueOnce(new Error("bug"));
+    await expect(readLink(LINK)).rejects.toThrow("bug");
+    expect(await readLink(LINK)).toHaveProperty("draft"); // the place is free again, also after an error
   });
 });
 

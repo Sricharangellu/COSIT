@@ -27,9 +27,12 @@ const NOT_OPENED = "We couldn't open this link. Try again, or paste the text.";
 const NO_JOB = "We found no job on that page. Paste the text, or fill in the form yourself.";
 const NO_ADDRESS = "Enter a full link that starts with https://";
 const TOO_MANY = "You have read many links in a short time. Try again in an hour, or paste the text.";
+const BUSY = "COSIT is busy reading another link of yours. Try again, or paste the text.";
 const FAILED: Record<PageFailure, string> = {
   blocked: NOT_ALLOWED, robots: NOT_ALLOWED, login: NOT_ALLOWED, not_a_page: NO_JOB, too_large: NOT_OPENED, too_slow: NOT_OPENED, unreachable: NOT_OPENED,
 };
+/** Who is reading a link right now, so that one person cannot take every place of this server. */
+const readers = new Set<string>();
 const MAX_TEXT = 20_000; // what a job can hold
 
 const unread = (error: string, field: Unread["field"] = "text"): Unread => ({ error, field });
@@ -41,23 +44,30 @@ function reading(draft: Partial<JobDraft>): Reading {
 }
 
 export async function readLink(link: string): Promise<Reading | Unread> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const address = checkAddress(typeof link === "string" ? link : "");
   if ("refused" in address) {
     if (address.refused === "unsupported_site") return unread(NOT_ALLOWED);
     return address.refused === "not_public" ? unread(NOT_OPENED) : unread(NO_ADDRESS, "link");
   }
-  const allowed = await supabase.rpc("take_link_read");
-  if (allowed.error) {
-    logError("personal records", allowed.error);
-    return unread(NOT_OPENED);
+  // Turned away before it is counted, because nothing is read.
+  if (readers.has(user.id)) return unread(BUSY);
+  readers.add(user.id);
+  try {
+    const allowed = await supabase.rpc("take_link_read");
+    if (allowed.error) {
+      logError("personal records", allowed.error);
+      return unread(NOT_OPENED);
+    }
+    if (allowed.data !== true) return unread(TOO_MANY);
+    const page = await fetchPage(address.url);
+    if ("failed" in page) return unread(FAILED[page.failed]);
+    const { fields, found } = readPosting(page.html, page.url);
+    if (found === "none" || found === "several") return unread(NO_JOB);
+    return reading(fields);
+  } finally {
+    readers.delete(user.id);
   }
-  if (allowed.data !== true) return unread(TOO_MANY);
-  const page = await fetchPage(address.url);
-  if ("failed" in page) return unread(FAILED[page.failed]);
-  const { fields, found } = readPosting(page.html, page.url);
-  if (found === "none" || found === "several") return unread(NO_JOB);
-  return reading(fields);
 }
 
 export async function readText(text: string): Promise<Reading | Unread> {

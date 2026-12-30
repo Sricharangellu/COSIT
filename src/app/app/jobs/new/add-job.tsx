@@ -5,9 +5,8 @@ import { startTransition, useEffect, useRef, useState, useSyncExternalStore } fr
 import { unstable_rethrow } from "next/navigation";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Card, CardTitle, Field, Input, Textarea, buttonClass } from "@/components/ui";
-import type { Company } from "@/lib/types";
 import { createJob } from "../../job-actions";
-import { JobFields } from "../../_components/job-fields";
+import { JobFields, type CompanyRef } from "../../_components/job-fields";
 import { readLink, readText, type Reading, type Unread } from "./capture-actions";
 
 type Draft = Reading["draft"];
@@ -17,7 +16,7 @@ const never = () => () => {};
 const outline = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 
 /** Adding a job in two steps: name the posting, then check the form. Only "Save job" stores anything. */
-export function AddJob({ companies, byHand }: { companies: Pick<Company, "id" | "name" | "kind">[]; byHand: boolean }) {
+export function AddJob({ companies, byHand }: { companies: CompanyRef[]; byHand: boolean }) {
   const [checking, setChecking] = useState<Checking | null>(byHand ? { draft: {} } : null);
   const [moved, setMoved] = useState(false); // the page opens without taking the focus
   const go = (next: Checking | null) => {
@@ -144,7 +143,7 @@ function Start({ moved, next }: { moved: boolean; next: (checking: Checking) => 
   );
 }
 
-function Check({ draft, reading, companies, moved, startOver }: Checking & { companies: Pick<Company, "id" | "name" | "kind">[]; moved: boolean; startOver: () => void }) {
+function Check({ draft, reading, companies, moved, startOver }: Checking & { companies: CompanyRef[]; moved: boolean; startOver: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<boolean>(); // undefined until the first click
