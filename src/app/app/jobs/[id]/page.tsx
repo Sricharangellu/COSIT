@@ -19,7 +19,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
-import { jobHistory } from "@/lib/timeline";
+import { JOB_HISTORY, jobHistory } from "@/lib/timeline";
 import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
@@ -67,7 +67,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
     // Oldest first: what is added while this reads comes at the end, and no page is shifted.
-    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", id).order("id").range(from, to)),
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", id).or(JOB_HISTORY).order("id").range(from, to)),
   ]);
   const submissions = must(subsRes) as SubRow[];
   const duplicates = findDuplicateSubmissions(submissions);
@@ -269,7 +269,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </Card>
       </div>
 
-      <Timeline of="job" timeline={jobHistory(events, new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"])), user.id)} versions={search?.resumes ?? null} timeZone={timeZone} />
+      <Timeline of="job" timeline={jobHistory(events, new Map(submissions.map((s) => [s.id, s.vendor?.name ?? null])), user.id)} versions={null} timeZone={timeZone} />
 
       {job.description ? (
         <Card>

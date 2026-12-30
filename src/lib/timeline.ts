@@ -2,6 +2,7 @@ import type { INTERVIEW_STATUSES } from "@/lib/recruiting";
 import { RTR_LABEL, formatRate, type ActivityKind, type RateUnit, type RtrStatus } from "@/lib/domain";
 import { statusLabel } from "@/lib/stages";
 import { JOB_STAGE_LABEL, type JobEvent } from "@/lib/job-search";
+import { submissionHref } from "@/lib/submission-rules";
 import type { Activity } from "@/lib/types";
 
 // What happened to a job or a submission, in words. No I/O here. The database writes the events (public.job_events) and nobody can change them.
@@ -13,7 +14,7 @@ export type Actor = "you" | "other" | "gmail" | "unknown";
 export const ACTOR_LABEL: Record<Actor, string> = { you: "you", other: "someone else", gmail: "Gmail sync", unknown: "person not recorded" };
 
 /** `about`: on the page of a job, the submission it happened to. */
-export type TimelineEntry = { key: string; at: string; by: Actor; text: Part[]; about?: string | null } & (
+export type TimelineEntry = { key: string; at: string; by: Actor; text: Part[]; about?: { text: string; href: string } | null } & (
   | { source: "event"; kind: JobEvent["kind"] }
   | { source: "activity"; kind: ActivityKind; id: string; with: string | null; link: string | null } // `id`: to delete it
 );
@@ -126,13 +127,21 @@ export const historyComplete = (events: JobEvent[], first: "status" | "stage" = 
 
 const actor = (id: string | null | undefined, userId: string): Actor => (!id ? "unknown" : id === userId ? "you" : "other");
 
+/** What a submission adds to the history of its job. Everything else, such as rate or RTR, stands only in its own timeline (PRD 9). */
+const MAIN_STEPS = ["status", "sent_on", "override"] as const satisfies readonly JobEvent["kind"][];
+/** The events of a job that jobHistory() takes, for `or` in the query. What belongs to no submission is the job's own, also a deleted submission. */
+export const JOB_HISTORY = `submission_id.is.null,kind.in.(${MAIN_STEPS.join()})`;
+
 /**
- * What was recorded about a job and its submissions, newest first. Logged activities have their own card on that page. `vendors`: the name for
- * each submission. One without a vendor either never had one, or lost it.
+ * What was recorded about a job, with the main steps of its submissions, newest first. `events`: those of JOB_HISTORY. Logged activities have
+ * their own card on that page. `vendors`: the name for each submission, or null: an application without one, or its vendor was removed.
  */
-export function jobHistory(events: JobEvent[], vendors: ReadonlyMap<string, string>, userId: string): Exclude<LoadedTimeline, { failed: string }> {
-  const lastVendor = new Map(events.filter((e) => e.kind === "vendor").toSorted((a, b) => a.id - b.id).map((e) => [e.submission_id, e.new_value]));
-  const about = (e: JobEvent) => (!e.submission_id ? null : lastVendor.get(e.submission_id) === null ? "vendor was removed" : (vendors.get(e.submission_id) ?? "a submission"));
+export function jobHistory(events: JobEvent[], vendors: ReadonlyMap<string, string | null>, userId: string): Exclude<LoadedTimeline, { failed: string }> {
+  const about = (e: JobEvent) => {
+    if (!e.submission_id) return null;
+    const vendor = vendors.get(e.submission_id);
+    return { text: vendor === null ? "without a vendor" : (vendor ?? "a submission"), href: submissionHref({ id: e.submission_id }, `/app/jobs/${e.job_id}`) };
+  };
   const of = new Map(events.map((e) => [`event-${e.id}`, about(e)]));
   return { entries: mergeTimeline(events, [], userId).map((e) => ({ ...e, about: of.get(e.key) })), complete: historyComplete(events, "stage") };
 }

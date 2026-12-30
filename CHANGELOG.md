@@ -34,7 +34,8 @@ rename the heading to the date.
 - On the dashboard every number opens the list it counts. New: submissions by status, pending and expiring RTRs, and upcoming interviews
 - A shorter menu on a phone: the main pages stay in view, the others are in "Menu". "Skip to content" for the keyboard. "Vendors & companies"
   is now "Vendors" in the menu, and "Profile" is "Settings", there and on the pages
-- A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off
+- A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off.
+  The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
 
 **Fixed**
 - The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say

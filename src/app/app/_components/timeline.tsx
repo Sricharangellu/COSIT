@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, buttonClass, formatDate } from "@/components/ui";
@@ -37,6 +38,7 @@ function Entries({ of, entries, complete, versions, timeZone }: { of: "submissio
   const older = entries.length - shown;
   return (
     <div className="space-y-4">
+      {of === "job" ? <p className="text-sm text-slate-600">Each submission has its own full history on its page.</p> : null}
       {entries.length ? (
         <ol ref={list} className="space-y-4">
           {entries.slice(0, shown).map((e) => (
@@ -48,7 +50,7 @@ function Entries({ of, entries, complete, versions, timeZone }: { of: "submissio
                 </p>
                 <p className="mt-0.5 text-xs wrap-anywhere text-slate-500">
                   <time dateTime={e.at}>{formatDate(e.at, true, timeZone)}</time>
-                  {e.about ? ` · ${e.about}` : null}
+                  {e.about ? <> · <Link href={e.about.href} className="text-indigo-600 hover:underline">{e.about.text}</Link></> : null}
                   {` · ${ACTOR_LABEL[e.by]}`}
                   {e.source === "activity" && e.with ? ` · with ${e.with}` : null}
                   {e.source === "activity" && e.link ? (

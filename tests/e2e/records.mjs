@@ -230,11 +230,22 @@ await runInBrowser(
       await line("Job added").waitFor();
       await line("Submission deleted: Direct application, last status New opportunity").waitFor();
       await ann.getByText(/^· Added Jan 5\b/).waitFor();
-      // What an older or newer version wrote: a resume while resumes are off, and a kind this app does not know.
+      // Each line of a submission leads to it. Its details stay there, and more of them than one page holds push nothing out here.
+      const added = line("Submission added as Submitted").getByRole("link", { name: "Past Vendor", exact: true });
+      assert.equal(await added.getAttribute("href"), `/app/submissions/${sent}?from=${encodeURIComponent(`/app/jobs/${job}`)}`);
+      await history.getByText("Each submission has its own full history on its page.").waitFor();
+      await sql("update public.submissions set notes = 'x', rate = 65, rtr = 'signed', follow_up_on = current_date where id = $1", [sent]);
+      await sql("insert into public.job_events (workspace_id, job_id, submission_id, kind) select $1, $2, $3, 'notes' from generate_series(1, 1100)", [workspace, job, sent]);
+      const twice = await insert("submissions", { job_id: job, vendor_id: vendor, status: "prospect", duplicate_of: sent, duplicate_reason: "The client asked again" });
+      // A kind that this app does not know yet.
       await sql("alter table public.job_events drop constraint job_events_kind_check");
-      await sql("insert into public.job_events (workspace_id, job_id, submission_id, kind, new_value) values ($1, $2, $3, 'resume', gen_random_uuid()::text), ($1, $2, null, 'later', 'x')", [workspace, job, sent]);
+      await sql("insert into public.job_events (workspace_id, job_id, kind, new_value) values ($1, $2, 'later', 'x')", [workspace, job]);
       await open(`/app/jobs/${job}`);
-      await line("Resume chosen: a saved version").waitFor();
+      await line("Added although a submission existed. Reason: The client asked again").waitFor();
+      await line("Job added").waitFor();
+      assert.equal(await line(/Notes|Rate|RTR|Follow-up/).count(), 0);
+      assert.equal(await history.getByRole("button", { name: /^Show older/ }).count(), 0);
+      await sql("delete from public.submissions where id = $1", [twice]);
       await line("Something changed").waitFor();
       await shot(ann, "records-8-history");
       await ann.setViewportSize({ width: 320, height: 800 });

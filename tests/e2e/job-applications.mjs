@@ -114,21 +114,24 @@ try {
       await moveTo(ann.locator("main"), "interview");
       await card(ann, "Timeline").getByText("Status changed from Submitted to Interview").waitFor();
       await open(jobTab, jobUrl);
-      const lines = (page = ann) => card(page, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
+      const lines = (page = ann, name = "History") => card(page, name).getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
       const [year, month, date] = day(8).split("-").map(Number);
       const sentOn = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: year === new Date().getFullYear() ? undefined : "numeric" }).format(Date.UTC(year, month - 1, date));
-      const expected = [
+      const details = [
         "Status changed from Submitted to Interview",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
         `Date sent set to ${sentOn}`, // it was sent on an earlier day than it was added
         "Resume chosen: Résumé: Ann/2026, version 1",
         "Submission added as Submitted",
-        "Job added",
       ];
+      assert.deepEqual(await lines(ann, "Timeline"), details);
+      assert.equal(await card(ann, "Timeline").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
+      // The job has the main steps, and leads to the rest.
+      const expected = [...details.filter((l) => !l.startsWith("Resume")), "Job added"];
       await card(jobTab, "History").getByText(expected[0]).waitFor();
       assert.deepEqual(await lines(jobTab), expected);
       assert.match(await card(jobTab, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
-      assert.equal(await card(jobTab, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
+      assert.match(await card(jobTab, "History").getByRole("link", { name: "Vendör, Inc", exact: true }).first().getAttribute("href"), /^\/app\/submissions\/[0-9a-f-]{36}\?from=/);
       assert.equal(await jobTab.getByText("older than its history").count(), 0);
       await shot(jobTab, "job-applications-job");
       step("the history shows every change once, newest first");
@@ -140,9 +143,11 @@ try {
         await new Promise((r) => setTimeout(r, 100));
       }
       assert.equal((await saved()).status, "interviewing", "an open form does not bring back the old status");
+      await card(ann, "Timeline").getByText("Notes updated").waitFor();
+      assert.deepEqual((await lines(ann, "Timeline")).slice(0, 2), ["Notes updated", details[0]], "that the notes changed, not what they say");
+      assert.equal((await card(ann, "Timeline").innerText()).includes("Call on Monday"), false);
       await open(jobTab, jobUrl);
-      assert.deepEqual((await lines(jobTab)).slice(0, 2), ["Notes updated", expected[0]], "that the notes changed, not what they say");
-      assert.equal((await card(jobTab, "History").innerText()).includes("Call on Monday"), false);
+      assert.deepEqual(await lines(jobTab), expected, "notes stay with the submission");
       await jobTab.close();
       step("saving an open form keeps a status that was changed outside it");
 
@@ -158,9 +163,12 @@ try {
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
       await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);
       await sql("delete from public.companies where id = $1", [gone]);
+      await ann.reload();
+      await card(ann, "Timeline").getByText("Vendor was removed").waitFor();
+      assert.deepEqual((await lines(ann, "Timeline")).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);
+      assert.match(await card(ann, "Timeline").getByRole("listitem").first().innerText(), /[AP]M · person not recorded$/);
       await open(ann, jobUrl);
-      assert.deepEqual((await lines()).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);
-      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /[AP]M · vendor was removed · person not recorded$/);
+      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /^Date sent set to [^]*[AP]M · without a vendor · you$/);
       await sql("update public.submissions set vendor_id = $1, rate = null, rtr = 'not_requested'", [vendor]);
       step("rate, RTR and a removed vendor are in the history, and a change without a person says so");
       const [old] = await sql("insert into public.jobs (workspace_id, user_id, title) values ($1, $2, 'Older job') returning id", [ws, uid]);

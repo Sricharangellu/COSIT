@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JobEvent } from "@/lib/job-search";
-import { describeEvent, historyComplete, jobHistory, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
+import { describeEvent, historyComplete, JOB_HISTORY, jobHistory, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
 
 const ME = "me";
 let n = 0;
@@ -136,22 +136,24 @@ it("historyComplete looks for the first event of its kind", () => {
 });
 
 describe("jobHistory", () => {
-  const vendors = new Map([["a", "Acme"], ["b", "direct application"], ["c", "direct application"]]);
+  const vendors = new Map([["a", "Acme"], ["b", null]]);
   const of = (...events: JobEvent[]) => jobHistory(events, vendors, ME);
   const lines = (...events: JobEvent[]) => of(...events).entries.map((e) => [e.text.join(""), e.about, e.by]);
   const own = { submission_id: null };
-  it("holds the changes of the job and of its submissions, newest first, each with its submission and person", () => {
+  const about = (id: string, text: string) => ({ text, href: `/app/submissions/${id}?from=%2Fapp%2Fjobs%2Fj` });
+  it("asks for what belongs to the job itself, and only the main steps of its submissions", () => {
+    expect(JOB_HISTORY).toBe("submission_id.is.null,kind.in.(status,sent_on,override)");
+  });
+  it("holds the changes of the job and of its submissions, newest first, each with a link to its submission, and the person", () => {
     expect(lines(event("stage", null, "discovered", own), event("status", null, "prospect", { submission_id: "a" }), event("status", null, "submitted", { submission_id: "b", actor_id: null }), event("deleted", "Apex", "prospect", own))).toEqual([
       ["Submission deleted: Apex, last status New opportunity", null, "you"],
-      ["Submission added as Submitted", "direct application", "unknown"],
-      ["Submission added as New opportunity", "Acme", "you"],
+      ["Submission added as Submitted", about("b", "without a vendor"), "unknown"],
+      ["Submission added as New opportunity", about("a", "Acme"), "you"],
       ["Job added", null, "you"],
     ]);
   });
-  it("does not call a submission direct when its vendor was removed, in whatever order it was read", () => {
-    const events = [event("vendor", "Acme", null, { submission_id: "c" }), event("notes", null, null, { submission_id: "c" })];
-    for (const read of [events, events.toReversed()]) expect(lines(...read).map((l) => l[1])).toEqual(["vendor was removed", "vendor was removed"]);
-    expect(lines(event("vendor", "Acme", null, { submission_id: "a" }), event("vendor", null, "Acme", { submission_id: "a" }))[0]![1]).toBe("Acme");
+  it("names a submission that was added while the page loaded", () => {
+    expect(lines(event("status", null, "prospect", { submission_id: "new" }))[0]![1]).toEqual(about("new", "a submission"));
   });
   it("shows a kind it does not know, and says whether it is complete", () => {
     expect(lines(event("later", "x", "y", own))).toEqual([["Something changed", null, "you"]]);
