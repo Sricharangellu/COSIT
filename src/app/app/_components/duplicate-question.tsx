@@ -64,7 +64,7 @@ function ConflictQuestion({ conflict, current, close }: { conflict: SubmissionCo
 
   const leave = () => {
     const form = group.current?.closest("form");
-    const field = form?.elements.namedItem("vendor_id") ?? form?.elements.namedItem("status");
+    const field = form?.elements.namedItem("vendor_id") ?? form?.elements.namedItem("status") ?? form?.elements.namedItem("stage");
     close();
     if (field instanceof HTMLElement) field.focus();
   };
@@ -75,9 +75,9 @@ function ConflictQuestion({ conflict, current, close }: { conflict: SubmissionCo
   useEffect(() => {
     const form = group.current?.closest("form");
     if (!form) return;
-    // Another vendor is another question.
+    // Another vendor, or another place on the board, is another question.
     const change = (e: Event) => {
-      if (e.target instanceof HTMLSelectElement && e.target.name === "vendor_id") close();
+      if (e.target instanceof HTMLSelectElement && (e.target.name === "vendor_id" || e.target.name === "stage")) close();
     };
     // The form clears itself once the submission is saved. A list that saves at once also does it when it was not.
     const reset = () => {

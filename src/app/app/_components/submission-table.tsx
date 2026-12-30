@@ -3,37 +3,26 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Field, Input, Select, buttonClass, cn, formatDate, type BadgeTone } from "@/components/ui";
+import { Badge, Field, Input, Select, buttonClass, cn, formatDate } from "@/components/ui";
 import { BULK_STAGES, BULK_WORDS, nameOf, namesOf, type BulkStage } from "@/lib/bulk";
 import { EMPLOYMENT_TYPE_LABEL, formatRate, RTR_LABEL, WORK_MODE_LABEL } from "@/lib/domain";
 import { listHref, nextSort, visibleColumns, writeList, type ListState } from "@/lib/filters";
 import { addDays } from "@/lib/job-search";
 import { OVER, SUBMISSION_LIST, type SubmissionRow as TableRow } from "@/lib/list-defs";
-import { STAGE_LABEL, type Stage } from "@/lib/stages";
-import { submissionMark } from "@/lib/submission-rules";
+import { STAGE_LABEL } from "@/lib/stages";
 import type { FormState } from "@/lib/validation";
+import type { MoveState } from "../move-actions";
 import { bulkFollowUp, bulkMove, type BulkState } from "../submissions/bulk-actions";
 import { ExportLink, useList } from "./list-nav";
+import { MoveDialog, NextLink } from "./stage-menu";
+import { Mark, PipelineBadge } from "./status";
 
 type Days = { today: string; timeZone: string };
 
-const STAGE_TONE: Record<Stage, BadgeTone> = {
-  new: "slate", vendor_contacted: "blue", rtr_pending: "amber", rtr_signed: "indigo", submitted: "blue", interview: "indigo", offer: "amber", hired: "green", rejected: "red", withdrawn: "slate",
-};
 const PATH = "/app/submissions";
 const day = (value: string) => formatDate(value, false, "UTC"); // a day has no time zone
 const via = (r: TableRow) => (r.vendor_id ? (r.vendor_name ?? "a vendor") : "Direct application");
 const isOver = (r: TableRow) => OVER.includes(r.pipeline_stage);
-
-function StageLabel({ row }: { row: TableRow }) {
-  return <Badge tone={row.status === "screening" ? "indigo" : STAGE_TONE[row.pipeline_stage]}>{row.status === "screening" ? "Submitted: screening" : STAGE_LABEL[row.pipeline_stage]}</Badge>;
-}
-
-/** "Exception: 2nd submission". The first one has no mark. */
-function Mark({ row }: { row: TableRow }) {
-  const mark = submissionMark(row.submission_number, Boolean(row.duplicate_reason));
-  return mark ? <Badge tone={row.duplicate_reason ? "amber" : "slate"}>{mark}</Badge> : null;
-}
 
 /** Words next to a date that needs something. Nothing once the submission is over. */
 function FollowUpAlert({ row, today }: { row: TableRow; today: string }) {
@@ -52,7 +41,7 @@ const CELLS: Record<string, (r: TableRow, days: Days) => ReactNode> = {
   vendor: (r) => <><span className="line-clamp-2">{via(r)}</span> <Mark row={r} /></>,
   recruiter: (r) => r.recruiter_name,
   rate: (r) => (r.rate === null ? null : <span className="whitespace-nowrap">{formatRate(r.rate, r.rate_unit)}</span>),
-  stage: (r) => <span className="whitespace-nowrap"><StageLabel row={r} /></span>,
+  stage: (r) => <span className="whitespace-nowrap"><PipelineBadge of={r} /></span>,
   rtr: (r, { today }) => <>{RTR_LABEL[r.rtr]}{r.rtr_expires_on ? <>, <span className="whitespace-nowrap">until {day(r.rtr_expires_on)}</span></> : null} <RtrAlert row={r} today={today} /></>,
   submitted: (r, { timeZone }) => r.submitted_at && <span className="whitespace-nowrap">{formatDate(r.submitted_at, false, timeZone)}</span>,
   follow_up: (r, { today }) => r.follow_up_on && <><span className="whitespace-nowrap">{day(r.follow_up_on)}</span> <FollowUpAlert row={r} today={today} /></>,
@@ -68,10 +57,12 @@ const CELLS: Record<string, (r: TableRow, days: Days) => ReactNode> = {
 
 const WARNS = ["vendor", "rtr", "follow_up"];
 
-function RowActions({ row }: { row: TableRow }) {
+function RowActions({ row, move }: { row: TableRow; move: (row: TableRow) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* The board's control "Move" goes here, once for the table and the phone list: <StageMenu ... /> named "Move {title} via {vendor}". */}
+      <button type="button" aria-haspopup="dialog" aria-label={`Move ${nameOf(row)}`} onClick={() => move(row)} className={buttonClass.secondary}>
+        Move
+      </button>
       <Link href={`/app/jobs/${row.job_id}`} aria-label={`Open job ${row.job_title}`} className="text-sm whitespace-nowrap text-indigo-700 underline-offset-2 hover:underline">
         Open job
       </Link>
@@ -101,7 +92,8 @@ export function SubmissionTable(props: { rows: TableRow[]; state: ListState } & 
 function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state: ListState } & Days) {
   const { go, pending } = useList();
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
-  const [result, setResult] = useState<BulkState | null>(null);
+  const [result, setResult] = useState<(BulkState & Pick<MoveState, "id" | "next">) | null>(null);
+  const [moving, setMoving] = useState<TableRow | null>(null);
   const resultBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (result) resultBox.current?.focus();
@@ -153,6 +145,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
         {result?.message ? (
           <>
             <p className={result.message.startsWith("Nothing") ? "text-red-700" : "text-green-700"}>{result.message}</p>
+            <NextLink of={result} />
             {result.skipped?.length ? (
               <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
                 {result.skipped.map((s, i) => <li key={i} className="wrap-anywhere">{s}</li>)}
@@ -161,6 +154,19 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
           </>
         ) : null}
       </div>
+      {moving ? (
+        <MoveDialog
+          key={moving.id}
+          // As the list shows it now, which can have changed since the dialog opened.
+          submission={rows.find((r) => r.id === moving.id) ?? moving}
+          name={nameOf(moving)}
+          close={() => setMoving(null)}
+          moved={(r) => {
+            setMoving(null);
+            setResult({ ...r, message: r.message ?? r.error });
+          }}
+        />
+      ) : null}
       {isWide ? bar : null}
 
       <div className="hidden overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200 md:block" tabIndex={0} role="region" aria-label="Table of submissions">
@@ -208,7 +214,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
                     <div className={cn("max-w-56 min-w-20 wrap-break-word", !WARNS.includes(c.key) && "line-clamp-3")}>{CELLS[c.key]!(r, days) || <span className="text-slate-500">—</span>}</div>
                   </td>
                 ))}
-                <td className="px-3 py-2.5"><RowActions row={r} /></td>
+                <td className="px-3 py-2.5"><RowActions row={r} move={setMoving} /></td>
               </tr>
             ))}
           </tbody>
@@ -228,7 +234,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
                 {[r.vendor_id ? `via ${via(r)}` : via(r), r.recruiter_name].filter(Boolean).join(" · ")}
               </p>
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <StageLabel row={r} />
+                <PipelineBadge of={r} />
                 <Mark row={r} />
                 {r.rate === null ? null : <span>{formatRate(r.rate, r.rate_unit)}</span>}
               </p>
@@ -238,7 +244,7 @@ function Selectable({ rows, state, today, timeZone }: { rows: TableRow[]; state:
                   {[r.submitted_at && `Submitted ${formatDate(r.submitted_at, false, timeZone)}`, r.follow_up_on && `Follow up ${day(r.follow_up_on)}`].filter(Boolean).join(" · ")} <FollowUpAlert row={r} today={today} />
                 </p>
               ) : null}
-              <RowActions row={r} />
+              <RowActions row={r} move={setMoving} />
             </div>
           </li>
         ))}

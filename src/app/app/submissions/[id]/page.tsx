@@ -17,11 +17,11 @@ import { deleteSubmission, followedUp, saveNextStep, saveNotes, updateSubmission
 import { ActivityForm } from "../../_components/activity-log";
 import { alertsOf } from "../../_components/alerts";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
-import { EditLink } from "../../_components/edit-link";
+import { EditLink, OpenField } from "../../_components/edit-link";
 import { Interviews } from "../../_components/interviews";
 import { PartFailed } from "../../_components/part-failed";
-import { StatusBadge } from "../../_components/status";
-import { StatusMenu } from "../../_components/status-menu";
+import { StageMenu } from "../../_components/stage-menu";
+import { PipelineBadge } from "../../_components/status";
 import { SubmissionFields } from "../../_components/submission-fields";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { Timeline } from "../../_components/timeline";
@@ -69,6 +69,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6 wrap-anywhere">
+      <OpenField />
       <PageHeader
         back={from && from.href !== `/app/jobs/${s.job_id}` ? from : { href: `/app/jobs/${s.job_id}`, label: s.job.title }}
         title={s.job.title}
@@ -77,7 +78,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
             <span>
               {s.job.end_client?.name ?? "Client not disclosed"} · {s.vendor ? `via ${s.vendor.name}` : noVendor}
             </span>
-            <StatusBadge status={s.status} />
+            <PipelineBadge of={s} />
             {mark ? <Badge tone={s.duplicate_reason ? "amber" : "slate"}>{mark}</Badge> : null}
           </span>
         }
@@ -119,10 +120,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
         <Card>
           <CardTitle>Status and next step</CardTitle>
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <span aria-hidden className="text-sm font-medium text-slate-700">Status</span>
-              <StatusMenu submission={s} />
-            </div>
+            <StageMenu submission={{ id, status: s.status, pipeline_stage: s.pipeline_stage, vendor_id: s.vendor_id }} name={s.vendor ? `${s.job.title} via ${s.vendor.name}` : s.job.title} />
             <ActionForm action={saveNextStep} requireChanges resetOnSuccess={false} successMessage="Saved." className="space-y-4">
               {seen}
               <Field label="Next step" htmlFor="next-step">
@@ -254,7 +252,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
         )}
         <div className="mt-6 border-t border-slate-100 pt-4">
           {s.submitted_at ? (
-            <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
+            <p className="text-sm text-slate-500">This was sent, so it stays on record. Move it to Withdrawn instead of removing it. Marked by mistake? Move it back to a status before Submitted first.</p>
           ) : (
             <ConfirmButton action={deleteSubmission} fields={{ id }} label="Remove submission" confirmText="Remove this submission? The calls, emails, meetings and notes logged on the job stay." />
           )}

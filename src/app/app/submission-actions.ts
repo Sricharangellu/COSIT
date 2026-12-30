@@ -103,33 +103,6 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   return saved.error?.code === "23505" ? explainConflict(supabase, next, current) : edited(saved);
 }
 
-export async function setSubmissionStatus(_: FormState, formData: FormData): Promise<FormState> {
-  const { supabase } = await requireUser();
-  const parsed = submissionStatusSchema.safeParse({
-    id: formData.get("id"),
-    status: formData.get("$allowDuplicate") ?? formData.get("status"),
-  });
-  if (!parsed.success) return { error: "Choose a status from the list." };
-  const { id, status } = parsed.data;
-  // Without the date it already has, a submission would get today's.
-  const { data: current, error } = await supabase
-    .from("submissions")
-    .select("submitted_at, status, job_id, vendor_id")
-    .eq("id", id)
-    .maybeSingle<{ submitted_at: string | null; status: SubmissionStatus; job_id: string; vendor_id: string | null }>();
-  if (error) return finish({ data: null, error }, "Nothing was saved.");
-  if (!current) return finish({ data: null, error }, "Nothing was saved.");
-  // The list, or the question that "Save anyway" answers, can be older than a change made elsewhere.
-  if (current.status !== formData.get("$status_before")) return statusChanged(current.status);
-  const next = { id, job_id: current.job_id, vendor_id: current.vendor_id, status };
-  const { ask } = await askBeforeSaving(supabase, formData, next, current);
-  if (ask) return ask;
-  const change = { status, ...submittedAt(status, current.submitted_at), ...(status === "prospect" ? { confirmed_on: null } : {}) };
-  const { saved, refused } = await saveIfUnchanged(supabase, id, { status: current.status }, change);
-  if (refused) return refused;
-  return saved.error?.code === "23505" ? explainConflict(supabase, next, current) : finish(saved, "Nothing was saved.");
-}
-
 /** Saves only some fields, and only while the submission is still as the form showed it. */
 async function saveDetails<S extends typeof nextStepSchema | typeof submissionNotesSchema>(schema: S, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();

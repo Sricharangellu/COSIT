@@ -32,8 +32,8 @@ import { JobHistory } from "../../_components/job-history";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
-import { StatusBadge } from "../../_components/status";
-import { StatusMenu } from "../../_components/status-menu";
+import { StageMenu } from "../../_components/stage-menu";
+import { PipelineBadge } from "../../_components/status";
 import { loadChoices } from "../../_components/submission-choices";
 import { findSimilarJobs } from "../../_components/similar-jobs-data";
 
@@ -225,10 +225,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={s.status} />
-                    <StatusMenu submission={s} />
-                  </div>
+                  <PipelineBadge of={s} />
+                </div>
+                <div className="mt-3 max-w-xl">
+                  <StageMenu submission={{ id: s.id, status: s.status, pipeline_stage: s.pipeline_stage, vendor_id: s.vendor_id }} name={s.vendor ? `${job.title} via ${s.vendor.name}` : `${job.title}, no vendor`} />
                 </div>
                 <p className="mt-3">
                   <Link href={submissionHref(s, `/app/jobs/${id}`)} className={buttonClass.secondary}>

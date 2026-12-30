@@ -22,6 +22,12 @@ export const db: {
   refuse: (table: string, change: string) => string | null;
 } = { tables: {}, meanwhile: null, longestList: 0, refuse: () => null };
 
+/** submissions.pipeline_stage, which the database works out. */
+function stageOf({ status, rtr, contacted_at }: Row) {
+  const sent: Row = { submitted: "submitted", screening: "submitted", interviewing: "interview", offer: "offer", accepted: "hired", rejected: "rejected", withdrawn: "withdrawn" };
+  return sent[String(status)] ?? (rtr === "signed" ? "rtr_signed" : rtr === "pending" ? "rtr_pending" : rtr === "declined" || contacted_at ? "vendor_contacted" : "new");
+}
+
 /** A small stand-in for the database that applies the filters of each query. */
 export function from(table: string) {
   const filters: ((r: Row) => boolean)[] = [];
@@ -42,7 +48,7 @@ export function from(table: string) {
     const rows = db.tables[table]!.filter((r) => filters.every((f) => f(r)));
     if (change === "update") rows.forEach((r) => Object.assign(r, values));
     if (change === "delete") db.tables[table] = db.tables[table]!.filter((r) => !rows.includes(r));
-    return { data: rows.map((r) => ({ ...r })), error: null };
+    return { data: rows.map((r) => ({ ...(table === "submissions" ? { pipeline_stage: stageOf(r) } : {}), ...r })), error: null };
   };
   const one = async (missing: Answer["error"]) => {
     const { data, error } = run();
