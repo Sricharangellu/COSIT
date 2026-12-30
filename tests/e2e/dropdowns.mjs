@@ -20,7 +20,8 @@ await runInBrowser("Dropdowns test", async ({ base, create, person, signUp, step
     const before = sent;
     const selects = form.locator("select");
     assert((await selects.count()) > 0, `${name} has dropdowns`);
-    for (const select of await selects.all()) {
+    // From the last to the first: the type of a company decides whether the dropdown after it, the relationship, is shown.
+    for (const select of (await selects.all()).reverse()) {
       const last = select.locator("option").last();
       await select.focus();
       await ann.keyboard.press("Enter");

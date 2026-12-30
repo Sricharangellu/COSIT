@@ -86,6 +86,7 @@ function from(table: keyof typeof db) {
   let range: [number, number] = [0, 999];
   let one = false;
   let keepOld = false;
+  let emptyFirst = "";
   const tests: ((r: Row) => boolean)[] = [];
   const run = () => {
     if (refuses(`${table} ${action}`)) return { data: null, error: { code: "57014", message: "refused by the test" } };
@@ -110,12 +111,13 @@ function from(table: keyof typeof db) {
       db[table].push(...rows);
     }
     if (action === "update") rows.forEach((r) => Object.assign(r, values[0]));
+    if (emptyFirst) rows = rows.toSorted((a, b) => Number(a[emptyFirst] != null) - Number(b[emptyFirst] != null));
     rows = rows.slice(range[0], range[1] + 1).map((r) => ({ ...r }));
     return { data: one ? (rows[0] ?? null) : rows, error: null };
   };
   const query = {
     select: () => query,
-    order: () => query,
+    order: (k: string, o?: { nullsFirst?: boolean }) => ((emptyFirst = o?.nullsFirst ? k : emptyFirst), query),
     returns: () => query,
     limit: () => query,
     range: (a: number, b: number) => ((range = [a, b]), query),
@@ -478,6 +480,16 @@ describe("saveSuggestedContact", () => {
     await save({ email: "jo@gmail.com", company_name: "Other" });
     expect(db.companies[1]).toMatchObject({ name: "Other", website: null });
     expect(await save({ email: "al@test.invalid", phone: "5".repeat(41) })).toEqual({ error: "The phone number is too long" });
+  });
+
+  it("takes the company in use before an archived one of the same name, and says when there is only an archived one", async () => {
+    db.companies.push({ id: "old", name: "Acme", kind: "client", archived_at: "2026-01-01" }, { id: "used", name: "Acme", kind: "vendor", archived_at: null });
+    expect((await save({ company_name: "acme" })).message).not.toMatch(/archived/);
+    expect(db.contacts.at(-1)).toMatchObject({ company_id: "used" });
+    db.companies.pop();
+    expect(await save({ email: "al@test.invalid", company_name: "acme" })).toMatchObject({ ok: true, message: expect.stringMatching(/ Their company, Acme, is archived and stays so\.$/) });
+    expect(db.contacts.at(-1)).toMatchObject({ company_id: "old" });
+    expect(db.companies).toHaveLength(1);
   });
 
   it("takes _ and % literally", async () => {

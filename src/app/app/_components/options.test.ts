@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { expect, it } from "vitest";
+import { DoNotUseNote } from "./choice-note";
 import { CompanyOptions, ContactOptions } from "./options";
 
 const companies = [
@@ -26,4 +27,11 @@ it("leaves out archived people, but not the saved one", () => {
 
 it("keeps archived people, hidden, for a caller that does not say who is saved", () => {
   expect(people()).toMatch(/<option value="b" hidden="">Omar \(archived\)/);
+});
+
+it("warns about a vendor marked as do not use, and about no other", () => {
+  const marked = [{ id: "a", relationship: "avoid" as const }, { id: "b", relationship: "paused" as const }, { id: "c" }];
+  const note = (saved?: string) => renderToStaticMarkup(createElement(DoNotUseNote, { field: "vendor_id", saved, companies: marked }));
+  expect(note("a")).toMatch(/role="status".*>You marked this vendor as do not use\.</);
+  for (const other of ["b", "c", undefined]) expect(note(other)).not.toMatch(/You marked/);
 });

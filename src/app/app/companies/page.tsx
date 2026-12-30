@@ -73,7 +73,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
             name="q"
             defaultValue={q}
             placeholder="Search by name"
-            className="block min-w-0 flex-1 rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset sm:w-56"
+            className="block min-w-0 flex-1 basis-40 rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset sm:w-56"
           />
           <button type="submit" className={buttonClass.secondary}>Search</button>
           {q || show !== "in-use" ? <Link href={listHref("/app/companies", { kind })} className={buttonClass.ghost}>Clear</Link> : null}

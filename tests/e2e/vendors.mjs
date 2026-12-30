@@ -131,7 +131,7 @@ await runInBrowser(
     await edit.getByText("Saved. 2 open submissions stay with TechStaff, and Rita Verma is still the recruiter.").waitFor();
     await ann.getByText(/Earlier vendors: TechStaff, until \w{3} \d+/).waitFor();
     const row = (page, id) => page.locator("main li").filter({ has: page.locator(`a[href="/app/submissions/${id}"]`) });
-    assert.match(await row(ann, sent).innerText(), /BI Developer · Big Bank[^]*\$65\/hr · Through TechStaff/);
+    assert.match(await row(ann, sent).innerText(), /BI Developer · Big Bank[^]*\$65\.00\/hr · Through TechStaff/);
     await row(ann, exception).getByText("Exception: 2nd submission", { exact: true }).waitFor();
     assert.match(await ann.getByRole("link", { name: "Review them" }).getAttribute("href"), new RegExp(`^/app/submissions\\?vendor=in:${tech.id}&recruiter=in:${rita}&`));
     assert.deepEqual(await sql("select distinct vendor_id from public.submissions"), [{ vendor_id: tech.id }]);
@@ -298,7 +298,7 @@ await runInBrowser(
     await sql("delete from public.companies where name like 'Bulk %'");
     api.refuse((c) => c.startsWith("GET /rest/v1/company_list"));
     await ann.goto(`${base}/app/companies`);
-    await ann.getByRole("heading", { name: "This page could not load" }).waitFor();
+    await ann.getByRole("heading", { name: "Something went wrong" }).waitFor();
     api.refuse(null);
     step("lists and choices hold more than 1,000 records, and a failed read is an error, never an empty list");
 
@@ -308,8 +308,10 @@ await runInBrowser(
       await ann.setViewportSize({ width, height: 800 });
       for (const path of ["/app/companies?kind=vendor", "/app/companies", `/app/companies/${tech.id}`, "/app/contacts?who=recruiters", `/app/contacts/${rita}`]) {
         await open(path);
-        for (const closed of await ann.locator("main details:not([open]) > summary").all()) await closed.click();
+        await ann.locator("main details").evaluateAll((all) => all.forEach((d) => (d.open = true)));
         assert.equal(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${path} fits ${width}`);
+        const search = ann.getByLabel(/^Search (companies|contacts)$/);
+        if (await search.count()) assert((await search.boundingBox()).width >= 150, `${path}: the search field is usable at ${width}`);
         await shot(ann, `vendors-6-${width}${path.replace(/[0-9a-f-]{36}/, "one").replace(/[/?=]/g, "-")}`);
       }
     }
