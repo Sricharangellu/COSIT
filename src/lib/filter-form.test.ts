@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceKey, choicesShown, choiceValue, entriesOf, filtersOf, KEEP, type Entry } from "./filter-form";
+import { choiceKey, choicesShown, entriesOf, filtersOf, KEEP, type Entry } from "./filter-form";
 import { parseList, writeList } from "./filters";
 import { LISTS, SUBMISSION_LIST } from "./list-defs";
 
@@ -58,7 +58,7 @@ describe("the panel", () => {
   });
 
   it("knows an empty choice from a word that reads the same", () => {
-    expect([choiceKey(null), choiceKey("none"), choiceValue("none"), choiceValue(choiceKey("none")), choiceValue(choiceKey("a,b\\"))]).toEqual(["none", "\\none", null, "none", "a,b\\"]);
+    expect([choiceKey(null), choiceKey("none")]).toEqual(["none", "\\none"]);
   });
 
   it("opens empty on every list", () => {

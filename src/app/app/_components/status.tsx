@@ -1,25 +1,9 @@
 import { Badge, type BadgeTone } from "@/components/ui";
-import { SUBMISSION_STATUS_LABEL, type SubmissionStatus } from "@/lib/domain";
 import { bandOf, type Band } from "@/lib/job-score";
 import { JOB_STAGE_LABEL, type JobStage } from "@/lib/job-search";
 import { moveLabel, moveOf, type Stage } from "@/lib/stages";
 import { submissionMark } from "@/lib/submission-rules";
 import type { Submission, SubmissionListRow } from "@/lib/types";
-
-const tone: Record<SubmissionStatus, BadgeTone> = {
-  prospect: "slate",
-  submitted: "blue",
-  screening: "indigo",
-  interviewing: "indigo",
-  offer: "amber",
-  accepted: "green",
-  rejected: "red",
-  withdrawn: "slate",
-};
-
-export function StatusBadge({ status }: { status: SubmissionStatus }) {
-  return <Badge tone={tone[status]}>{SUBMISSION_STATUS_LABEL[status]}</Badge>;
-}
 
 /** On every list of submissions: added on purpose although one through the same vendor existed. The job page also gives the number and the reason. */
 export function ExceptionBadge({ of }: { of: { duplicate_reason: string | null } }) {

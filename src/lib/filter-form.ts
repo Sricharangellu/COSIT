@@ -1,5 +1,5 @@
 import { parsePeriod } from "@/lib/activity-period";
-import { checkFilters, dateRules, MAX_CHOICES, readChoices, TEXT_RULES, writeChoices, type Field, type Filter, type ListDef, type Op } from "@/lib/filters";
+import { checkFilters, dateRules, MAX_CHOICES, TEXT_RULES, writeChoices, type Field, type Filter, type ListDef, type Op } from "@/lib/filters";
 
 // What a person fills in to filter, for each field, and the conditions it makes. No I/O here. filter-panel.tsx shows it.
 
@@ -52,7 +52,6 @@ export const entriesOf = (def: ListDef, filters: Filter[]): Entries => Object.fr
 
 /** One choice as it stands in `picked`: the text of the address, so that "none" and commas stay clear. */
 export const choiceKey = (value: string | null): string => writeChoices([value]);
-export const choiceValue = (key: string): string | null => readChoices(key)[0] ?? null;
 
 /** So many choices of a list stand on the page at once. A person can have thousands of vendors. */
 const MAX_SHOWN = 100;
