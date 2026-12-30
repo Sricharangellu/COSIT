@@ -28,6 +28,8 @@ rename the heading to the date.
   person recorded, with the resume files, as one ZIP
 - Warning before a job gets a second submission through the same vendor, with the existing one to open. A second one needs a reason, which
   stays in the history; after a rejected or withdrawn one it only warns. "Date sent" and "Follow up on" are now on every submission
+- A page for each submission: details, alerts, next step, tasks, interviews, notes and its own timeline. Editing and removing moved there from
+  the job. New on a submission: the first contact with the vendor, and the day a signed right to represent ends, with a warning a week before
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use

@@ -73,7 +73,7 @@ export function SubmissionFields({
       >
         <Input key={value?.rtr_expires_on} id={`${p}-rtr_expires_on`} name="rtr_expires_on" type="date" defaultValue={value?.rtr_expires_on ?? ""} />
       </Field>
-      <Field label="Vendor contacted on" htmlFor={`${p}-contacted_on`} hint="The first contact about this job.">
+      <Field label="First contact on" htmlFor={`${p}-contacted_on`} hint="The day you first talked to the vendor about this job.">
         <Input key={value?.contacted_at} id={`${p}-contacted_on`} name="contacted_on" type="date" defaultValue={value?.contacted_at ? dayKey(new Date(value.contacted_at), timeZone) : ""} />
       </Field>
       <div className="grid grid-cols-[1fr_auto] gap-2">

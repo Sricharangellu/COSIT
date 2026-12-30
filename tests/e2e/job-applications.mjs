@@ -92,7 +92,9 @@ try {
       assert.deepEqual(weeks, Array.from({ length: 8 }, (_, i) => (i === 7 - back ? 1 : 0)), "counted in the week it was sent");
       step("the follow-up and the weekly numbers use the date sent");
 
-      await open(ann, jobUrl);
+      const [{ id: application }] = await sql("select id from public.submissions");
+      const pageUrl = `/app/submissions/${application}`;
+      await open(ann, pageUrl);
       await ann.getByText("Edit submission").click();
       const edit = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
       const before = (await saved()).submitted_at;
@@ -100,10 +102,18 @@ try {
       await edit.getByLabel("Confirmed on").fill(day(7));
       await edit.getByLabel("Resume used").selectOption({ label: "Résumé: Ann/2026, version 2" });
       await edit.getByRole("button", { name: "Save submission" }).click();
-      await ann.getByText(/· Confirmed [A-Z][a-z]{2} \d+/).waitFor();
+      await edit.getByText("Saved.", { exact: true }).waitFor();
+      const used = ann.locator("dl > div").filter({ has: ann.getByText("Resume used", { exact: true }) });
+      assert.match(await used.innerText(), /Résumé: Ann\/2026, version 2$/);
+      const jobTab = await ann.context().newPage();
+      await open(jobTab, jobUrl);
+      await jobTab.getByText(/· Confirmed [A-Z][a-z]{2} \d+/).waitFor();
       assert.equal((await saved()).submitted_at.getTime(), before.getTime(), "an unchanged day keeps its time");
+      // On the page of the submission, with its edit form open.
       await ann.getByLabel("Change status").selectOption("interviewing");
-      const lines = () => card(ann, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
+      await card(ann, "Timeline").getByText("Status changed from Submitted to Interviewing").waitFor();
+      await open(jobTab, jobUrl);
+      const lines = (page = ann) => card(page, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
       const expected = [
         "Status changed from Submitted to Interviewing",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
@@ -111,36 +121,35 @@ try {
         "Submission added as Submitted",
         "Job added",
       ];
-      await card(ann, "History").getByText(expected[0]).waitFor();
-      assert.deepEqual(await lines(), expected);
-      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
-      assert.equal(await card(ann, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
-      assert.equal(await ann.getByText("older than the history").count(), 0);
-      await shot(ann, "job-applications-job");
+      await card(jobTab, "History").getByText(expected[0]).waitFor();
+      assert.deepEqual(await lines(jobTab), expected);
+      assert.match(await card(jobTab, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
+      assert.equal(await card(jobTab, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
+      assert.equal(await jobTab.getByText("older than the history").count(), 0);
+      await shot(jobTab, "job-applications-job");
       step("the history shows every change once, newest first");
 
       await edit.getByLabel("Notes").fill("Call on Monday");
       await edit.getByRole("button", { name: "Save submission" }).click();
-      await ann.getByText("Call on Monday").first().waitFor();
       for (let i = 0; !(await sql("select 1 from public.submissions where notes = 'Call on Monday'")).length; i++) {
         assert(i < 50, "saved within 5 seconds");
         await new Promise((r) => setTimeout(r, 100));
       }
       assert.equal((await saved()).status, "interviewing", "an open form does not bring back the old status");
-      await open(ann, jobUrl);
-      assert.deepEqual((await lines()).slice(0, 2), ["Notes updated", expected[0]], "that the notes changed, not what they say");
-      assert.equal((await card(ann, "History").innerText()).includes("Call on Monday"), false);
-      await ann.getByText("Edit submission").click();
+      await open(jobTab, jobUrl);
+      assert.deepEqual((await lines(jobTab)).slice(0, 2), ["Notes updated", expected[0]], "that the notes changed, not what they say");
+      assert.equal((await card(jobTab, "History").innerText()).includes("Call on Monday"), false);
+      await jobTab.close();
       step("saving an open form keeps a status that was changed outside it");
 
       // Set back to correct a mistake: neither date stays.
       await ann.getByLabel("Change status").selectOption("prospect");
-      await card(ann, "History").getByText("Status changed from Interviewing to Prospect").waitFor();
+      await card(ann, "Timeline").getByText("Status changed from Interviewing to Prospect").waitFor();
       const cleared = await saved();
       assert.deepEqual([cleared.submitted_at, cleared.confirmed_on, cleared.portal], [null, null, "careers.example.com"]);
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
       await ann.getByLabel("Change status").selectOption("submitted");
-      await card(ann, "History").getByText("Status changed from Prospect to Submitted").waitFor();
+      await card(ann, "Timeline").getByText("Status changed from Prospect to Submitted").waitFor();
       // The vendor is deleted: the history does not turn the submission into a direct application.
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
       await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);

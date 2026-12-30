@@ -108,12 +108,14 @@ await runInBrowser(
     const jobPath = new URL(ann.url()).pathname.replace("/app", "");
     // Two tabs opened before it is sent. They still offer to delete it.
     const oldTabs = [];
+    const [{ id: onlyOne }] = (await api.pool.query("select id from public.submissions")).rows;
+    const submissionPath = `/app/submissions/${onlyOne}`;
     for (const [first, confirm, refusal] of [
       ["Remove submission", "Remove this submission?", "A submission that was sent cannot be deleted. Withdraw it instead."],
       ["Delete job", "Delete this job and all its submissions?", "This job has a submission that was sent, so it stays on record."],
     ]) {
       const tab = await ann.context().newPage();
-      await open(tab, `/app${jobPath}`);
+      await open(tab, first === "Remove submission" ? submissionPath : `/app${jobPath}`);
       if (first === "Remove submission") await tab.getByText("Edit submission").click();
       await tab.getByRole("button", { name: first }).click();
       oldTabs.push([tab.locator("form").filter({ hasText: confirm }), refusal]);
@@ -127,6 +129,7 @@ await runInBrowser(
     await status.selectOption("submitted");
     await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
     assert.notEqual((await submission()).submitted_at, null);
+    await open(ann, submissionPath);
     await ann.getByText("Edit submission").click();
     await ann.getByText("This was sent, so it stays on record.").waitFor();
     assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
@@ -142,17 +145,18 @@ await runInBrowser(
     await status.selectOption("interviewing");
     await expectSoon(async () => (await submission()).status === "interviewing");
     await ann.getByText("Interviewing", { exact: true }).first().waitFor();
-    await ann.getByLabel("Next step").first().fill("Call on Monday");
-    await ann.getByRole("button", { name: "Save submission" }).click();
+    const editForm = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
+    await editForm.getByLabel("Next step").fill("Call on Monday");
+    await editForm.getByRole("button", { name: "Save submission" }).click();
     await expectSoon(async () => (await submission()).next_step === "Call on Monday");
     assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
     step("saving an open form keeps a status that was changed outside it");
 
     // Marked as sent by mistake: back to Prospect clears the date, and then it can be removed.
     const { rows: [mistake] } = await api.pool.query("insert into public.jobs (workspace_id, user_id, title) select workspace_id, user_id, 'Sent by mistake' from public.jobs limit 1 returning id, workspace_id, user_id");
-    await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now())", [mistake.workspace_id, mistake.user_id, mistake.id]);
+    const { rows: [sentByMistake] } = await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now()) returning id", [mistake.workspace_id, mistake.user_id, mistake.id]);
     const sentDates = async () => (await api.pool.query("select submitted_at from public.submissions where job_id = $1", [mistake.id])).rows.map((s) => s.submitted_at);
-    await open(ann, `/app/jobs/${mistake.id}`);
+    await open(ann, `/app/submissions/${sentByMistake.id}`);
     await ann.getByText("Edit submission").click();
     await ann.getByText("Marked by mistake? Set it back to Prospect first.").waitFor();
     await ann.getByLabel("Change status").selectOption("prospect");
@@ -160,6 +164,7 @@ await runInBrowser(
     assert.deepEqual(await sentDates(), [null], "the date it was sent is cleared");
     await ann.locator("form").filter({ hasText: "Remove this submission?" }).getByRole("button", { name: "Remove submission" }).click();
     await expectSoon(async () => (await sentDates()).length === 0);
+    await ann.waitForURL(`${base}/app/jobs/${mistake.id}`);
     await ann.getByRole("button", { name: "Delete job" }).click();
     await ann.locator("form").filter({ hasText: "Delete this job" }).getByRole("button", { name: "Delete job" }).click();
     await ann.waitForURL(`${base}/app/jobs`);
@@ -183,7 +188,7 @@ await runInBrowser(
       await ann.goto(`${base}/app/${path}`);
       assert.equal(ann.url(), `${base}/app`);
     }
-    for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
+    for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath, submissionPath.replace("/app", "")]) {
       await open(ann, `/app${path}`);
       assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }

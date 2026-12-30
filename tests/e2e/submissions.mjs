@@ -70,8 +70,8 @@ for (const jobSearch of [false, true]) await runInBrowser(
 
     const link = warning(ann).getByRole("link", { name: "Open existing submission" });
     const [tab] = await Promise.all([ann.context().waitForEvent("page"), link.click()]);
-    await tab.waitForURL(`${base}/app/jobs/${job}#submission-${first}`);
-    await tab.locator(`#submission-${first}`).getByText("Vendor A").first().waitFor();
+    await tab.waitForURL(`${base}/app/submissions/${first}`);
+    await tab.getByText("Client not disclosed · via Vendor A").waitFor();
     await tab.close();
     await form.locator('[name="next_step"]').fill("Call on Tuesday");
     assert.equal(await warning(ann).count(), 1, "changing another field leaves the question open");
@@ -246,27 +246,32 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await shot(ann, `submissions-5-reopen${jobSearch ? "-js" : ""}`);
     await inOld.getByRole("button", { name: "Cancel" }).click();
     await inOld.waitFor({ state: "detached" });
-    await reopened.getByText("Edit submission").click();
-    const edit = reopened.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
+    const openOld = async () => {
+      await ann.goto(`${base}/app/submissions/${old}`);
+      await ann.getByText("Edit submission").click();
+    };
+    await openOld();
+    const inForm = ann.locator("details").getByRole("group", { name: "Possible duplicate submission" });
+    const edit = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await edit.getByLabel("Status", { exact: true }).selectOption("submitted");
     await edit.getByLabel("Notes").fill("Still here");
     await edit.getByRole("button", { name: "Save submission" }).click();
-    await inOld.waitFor();
-    await inOld.getByRole("button", { name: "Cancel" }).click();
+    await inForm.waitFor();
+    assert.equal(await inForm.getByRole("button", { name: "Add another one anyway" }).count(), 0);
+    await inForm.getByRole("button", { name: "Cancel" }).click();
     assert.deepEqual([await edit.getByLabel("Notes").inputValue(), await edit.getByLabel("Status", { exact: true }).inputValue()], ["Still here", "submitted"]);
-    await edit.getByLabel("Vendor").selectOption(b);
+    await edit.getByLabel("Vendor", { exact: true }).selectOption(b);
     await edit.getByRole("button", { name: "Save submission" }).click();
     await edit.getByText("Saved.", { exact: true }).waitFor();
     await edit.getByLabel("Vendor").selectOption(a);
     await edit.getByRole("button", { name: "Save submission" }).click();
-    await inOld.waitFor();
+    await inForm.waitFor();
     rows = await rowsOf(closed);
     assert.deepEqual([rows[0].vendor_id, rows[0].status, rows[0].notes], [b, "submitted", "Still here"]);
     step("reopening, and changing the vendor of a saved one, shows the same warning without a way round it");
 
     // The job of a submission cannot be changed, also with a changed form.
-    await open(ann, closed);
-    await reopened.getByText("Edit submission").click();
+    await openOld();
     await edit.evaluate((f, id) => {
       const field = document.createElement("input");
       Object.assign(field, { type: "hidden", name: "job_id", value: id });
@@ -279,7 +284,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     step("a changed form cannot move a submission to another job");
 
     // An edit form that is older than a change of the right to represent.
-    const [{ id: any }] = await rowsOf(closed);
+    const any = old;
     await sql("update public.submissions set rtr = 'signed' where id = $1", [any]);
     await edit.getByLabel("Next step").fill("From the old form");
     await edit.getByRole("button", { name: "Save submission" }).click();
@@ -351,7 +356,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await bob.goto(`${base}/signup`);
     await signUp(bob, "Bob");
     await bob.getByRole("heading", { name: /^Welcome/ }).waitFor();
-    await bob.goto(`${base}/app/jobs/${job}#submission-${first}`);
+    await bob.goto(`${base}/app/submissions/${first}`);
     await bob.getByRole("heading", { name: "Not found" }).waitFor();
     step("another person does not see the submission a warning links to");
   },

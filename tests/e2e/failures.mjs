@@ -66,7 +66,7 @@ await runInBrowser(
       [`/app/contacts/${contact}`, "Delete this entry?", "activities", activity],
       [`/app/contacts/${contact}`, "Delete Rita", "contacts", contact],
       ["/app/tasks", "Delete this task?", "tasks", task],
-      [`/app/jobs/${draftJob}`, "Remove this submission?", "submissions", draft],
+      [`/app/submissions/${draft}`, "Remove this submission?", "submissions", draft],
       [`/app/jobs/${draftJob}`, "Delete this job", "jobs", draftJob],
       [`/app/companies/${unused}`, "Delete Vendor B", "companies", unused],
     ]) {
@@ -109,12 +109,13 @@ await runInBrowser(
     }
     await shot(ann, "failures-5-pipeline");
     api.refuse((call) => call.startsWith("GET /rest/v1/submissions?select=submitted_at"));
-    await ann.goto(`${base}/app/jobs/${job}`);
+    await ann.goto(`${base}/app/submissions/${submission}`);
     await ann.getByText("Edit submission").click();
-    await ann.getByLabel("Next step").first().fill("Call on Monday");
+    const nextStep = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) }).getByLabel("Next step");
+    await nextStep.fill("Call on Monday");
     await ann.getByRole("button", { name: "Save submission" }).click();
     await alert(/Something went wrong saving that/);
-    assert.equal(await ann.getByLabel("Next step").first().inputValue(), "Call on Monday", "the typed text stays");
+    assert.equal(await nextStep.inputValue(), "Call on Monday", "the typed text stays");
     const row = (await api.pool.query("select status, next_step, submitted_at from public.submissions where id = $1", [submission])).rows[0];
     assert.deepEqual([row.status, row.next_step, row.submitted_at.toISOString()], ["submitted", null, "2026-01-02T10:00:00.000Z"]);
     step("a refused status, tick or edit says so, shows the saved value again and keeps the date");
@@ -128,6 +129,8 @@ await runInBrowser(
     await ann.goto(`${base}/app/jobs`);
     await ann.getByRole("link", { name: "Sent elsewhere" }).first().click();
     await ann.waitForURL(`${base}/app/jobs/${racedJob}`);
+    await ann.getByRole("link", { name: /^Open submission/ }).click();
+    await ann.waitForURL((url) => url.pathname === `/app/submissions/${raced}`);
     await ann.getByText("Edit submission").click();
     const old = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await old.getByLabel("Next step").fill("Call on Friday");

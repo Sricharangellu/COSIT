@@ -203,7 +203,7 @@ await runInBrowser(
         const submission = await insert("submissions", { job_id: job, status: "prospect" });
         const shared = await insert("activities", { kind: "call", summary: `Shared with the ${what}`, submission_id: submission, contact_id: contact });
         const alone = await insert("activities", { kind: "note", summary: `Only the ${what}`, submission_id: submission });
-        await open(`/app/jobs/${job}`);
+        await open(what === "submission" ? `/app/submissions/${submission}` : `/app/jobs/${job}`);
         if (what === "submission") await ann.getByText("Edit submission").click();
         const name = what === "submission" ? "Remove submission" : "Delete job";
         await ann.getByRole("button", { name, exact: true }).click();
@@ -218,7 +218,7 @@ await runInBrowser(
       const client = await insert("companies", { name: "Turned Vendor", kind: "vendor" }); // was an end client
       const job = await insert("jobs", { title: "Linked job", end_client_id: client });
       const submission = await insert("submissions", { job_id: job, vendor_id: turned, status: "submitted", submitted_at: "2026-01-02T10:00:00Z" });
-      await open(`/app/jobs/${job}`);
+      await open(`/app/submissions/${submission}`);
       await ann.getByText("Edit submission").click();
       const form = formWith("Save submission");
       await form.getByLabel("Next step").fill("Call on Monday");
@@ -226,6 +226,8 @@ await runInBrowser(
       await form.getByText("Saved.", { exact: true }).waitFor();
       assert.deepEqual(await sql("select vendor_id, next_step from public.submissions where id = $1", [submission]), [{ vendor_id: turned, next_step: "Call on Monday" }]);
       assert.equal(await form.getByLabel("Vendor").locator("optgroup", { hasText: "Turned Client" }).getAttribute("label"), "End client");
+      await open(`/app/jobs/${job}`);
+      await ann.getByText("Add a vendor submission").click();
       assert.equal(await formWith("Add submission").getByLabel("Vendor").locator("option", { hasText: "Turned Client" }).count(), 0, "not offered for a new submission");
       await ann.getByText("Edit job details").click();
       const details = formWith("Save changes");
@@ -282,8 +284,8 @@ await runInBrowser(
       const [{ id: second }] = await sql("select id from public.submissions where job_id = $1 and vendor_id = $2", [job, b]);
       for (const [where, change] of [
         ["edit", async () => {
-          await ann.getByText("Edit submission").nth(1).click();
-          const form = formWith("Save submission"); // the only one that is open
+          await ann.getByText("Edit submission").click();
+          const form = formWith("Save submission");
           await form.getByLabel("Status").selectOption("interviewing");
           await form.getByRole("button", { name: "Save submission" }).click();
         }],
@@ -291,7 +293,7 @@ await runInBrowser(
         ["pipeline", () => ann.locator(`#pipe-${second}`).selectOption("interviewing")],
       ]) {
         await sql("update public.submissions set status = 'prospect', submitted_at = null where id = $1", [second]);
-        await open(where === "pipeline" ? "/app/pipeline" : `/app/jobs/${job}`);
+        await open({ pipeline: "/app/pipeline", edit: `/app/submissions/${second}` }[where] ?? `/app/jobs/${job}`);
         await change();
         await question().waitFor();
         assert.deepEqual((await statuses())[1], ["Vendor B", "prospect", false], where);
