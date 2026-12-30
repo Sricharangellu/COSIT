@@ -19,7 +19,8 @@ rename the heading to the date.
   submission and on a job. A mouse can also drag. Important moves ask first, and each one says what it changed
 - Submissions as one table at `/app/submissions`: filters that combine, chips to take each one out, sorting, columns, pages, a CSV file of everything
   that matches, and one change for several submissions. The pipeline has the same filters
-- Saved views for the submissions table and the pipeline, with one that opens first
+- Saved views for submissions with the pipeline, jobs, vendors and contacts, with one that opens first from the menu. A link with a filter always
+  opens what it says
 - Jobs, vendors and recruiters have the same kind of filters, sorting and pages. Jobs can be downloaded as CSV
 - Search over everything on every personal page: jobs, submissions, vendors, companies, recruiters and contacts, also by phone number in any
   format, reference ID, link or note. Ctrl K or Cmd K goes to the field
@@ -30,8 +31,8 @@ rename the heading to the date.
 - A recruiter who changes company keeps the old submissions at the old vendor, and the page says where they worked before
 - On the dashboard every number opens the list it counts. New: submissions by status, pending and expiring RTRs, and upcoming interviews
 - A shorter menu on a phone: the main pages stay in view, the others are in "Menu". "Skip to content" for the keyboard. "Vendors & companies"
-  is now "Vendors" in the menu, and "Profile" is "Settings"
-- A job shows its reference ID, pay and skills also with `COSIT_JOB_SEARCH` off
+  is now "Vendors" in the menu, and "Profile" is "Settings", there and on the pages
+- A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off
 
 **Fixed**
 - The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say

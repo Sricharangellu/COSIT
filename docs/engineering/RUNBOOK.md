@@ -109,7 +109,7 @@ backup holds personal data and the encrypted Gmail tokens: never copy it into th
 ## Release a change to monitoring
 
 The database first, then the app: without `health()` in the database, the check reports trouble, and without
-`20261226200000_gmail_contact_reads.sql`, Gmail sync and the Profile page fail. One pair of scripts holds both changes: run
+`20261226200000_gmail_contact_reads.sql`, Gmail sync and the Settings page fail. One pair of scripts holds both changes: run
 `supabase/release/fixes_trial.sql`, which must end with "TRIAL OK, nothing saved", then `fixes_apply.sql`, and
 [mark `20261226100000` and `20261226200000` as applied](../architecture/EDD.md#mark-a-migration-as-applied). On live since Dec 29, 2026. On a database that has the job search migrations already, this one comes late: run the same script there.
 

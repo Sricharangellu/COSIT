@@ -15,12 +15,13 @@ This is what the code of this branch does. What is live is in [PROJECT_STATUS.md
 | Area | What it does |
 | --- | --- |
 | Accounts | Email + password sign-up with email confirmation, password reset and change, signing out other devices (Supabase Auth), profile with target rate and work authorization |
-| Vendors & companies | Staffing vendors, end clients and direct employers, with a relationship such as Preferred or Do not use. Archive instead of delete |
+| Vendors | Staffing vendors, end clients and direct employers, with a relationship such as Preferred or Do not use. Archive instead of delete |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration, pay, skills, reference ID |
 | Add a job | From a public link or pasted text, checked by you before it is saved, or by hand. Names similar jobs you already have |
 | Submissions | Many per job (Vendor A, Vendor B, direct), each with its own page: rate, RTR and its expiry, next step, interviews, notes, timeline. One active submission per job and vendor; a second one needs a reason |
-| Submissions table | All submissions with filters, sorting, columns, saved views, CSV, and changes to several at once |
+| Submissions table | All submissions with filters, sorting, columns, CSV, and changes to several at once |
+| Saved views | Filters and sorting under a name, for submissions, jobs, vendors and contacts. One can open first |
 | Search | One field on every personal page, over jobs, submissions, companies and contacts |
 | Duplicate warning | Flags a job when more than one route has sent your profile to the client |
 | Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`. The code needs all migrations either way |

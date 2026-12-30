@@ -8,7 +8,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 ## In short
 
 - **Live:** jobs apart from submissions, several vendors per job, private data per workspace, fixes, monitoring and the Gmail suggestions.
-- **Built as a draft, not merged and not live:** phases 1 to 3, except for the gaps named below. It needs six database changes first:
+- **Built as a draft, not merged and not live:** phases 1 to 3. It needs six database changes first:
   [release plan](../releases/draft-submissions-table.md).
 - **Switched off** (`COSIT_JOB_SEARCH`): stages before applying, Today, CSV import, scores, resumes, the export of everything, and two rates.
 - **Missing:** reminders, vendor analytics, written formulas, resume evidence, deleting one's own account.
@@ -36,9 +36,9 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-14 | Draft | One search on every personal page over jobs, submissions, vendors, companies and contacts | A result says where the match is, without the text around it | `search`, `search_views_test.sql` | 3 |
 | AC-15 | Draft | Every field of section 7.2 on submissions, and those that fit on jobs, companies and contacts | | `filters`, `vendors` | 3 |
 | AC-16 | Draft | "And" between fields, "or" inside a list, chips, counts. The example of section 7.4 is a test | | `filters` | 3 |
-| AC-17 | Part | Save, rename, update, delete and a default, for the submissions table and the pipeline | Saved views for jobs, vendors and contacts. The database is ready for them | `filters`, `search_views_test.sql` | 3 |
+| AC-17 | Draft | Save, rename, update, delete and a default, for submissions with the pipeline, jobs, vendors and contacts | The date filter that Contacts remembers is no part of a view. The page says so | `filters`, `vendors`, `views.test.ts`, `search_views_test.sql` | 3 |
 | AC-18 | Draft | Table and board share the address, the filters, the views and the count | | `board`, `filters` | 3 |
-| AC-19 | Part | A page for each submission. The job page shows reference ID, pay, skills, description and all submissions | The job page does not show the day the job was found. Its own history is Off | `submission-page`, `records` | 2 |
+| AC-19 | Draft | A page for each submission. The job page shows reference ID, pay, skills, description, all submissions, the day it was added and its history | The day it was added stands for the day it was found | `submission-page`, `records` | 2 |
 | AC-20 | Part | Follow-up date, "Followed up", overdue marks, RTR warning 7 days before, views for both | Reminders outside the page, a mark for submissions without activity, a new date for a task, "followed up" as an entry of its own | `submission-page`, `alerts.test.ts` | 4 |
 | AC-21 | Part | Counts that open their list. Off: two rates and weekly trends | Written formulas, results per vendor, response times, export | `board`, `job-search` | 4 |
 | AC-22 | Draft | Off: both rates leave out what still waits or has no known result, and say how many | The same for vendor analytics, once they exist | `job-search.test.ts` | 4 |
@@ -58,9 +58,9 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | 4 Vendors, recruiters | Draft | Nothing known |
 | 5 Submissions | Part | A completed follow-up shows only as a new follow-up date in the timeline (5.4) |
 | 6 Pipeline | Part | Own stages and their order (6.2, decision 4) |
-| 7 Search, filters | Part | Saved views only for submissions (7.5) |
+| 7 Search, filters | Draft | The date filter of Contacts is no part of a view (7.5) |
 | 8 Tables | Part | Columns to choose, several at once and row actions exist for submissions only. Resizing columns: left out |
-| 9 Detail pages | Part | See AC-19 |
+| 9 Detail pages | Draft | Nothing known |
 | 10 Follow-ups | Part | Notifications and their preferences, submissions without recent activity |
 | 11 Analytics | Open | Everything per vendor. See AC-21 |
 | 14 Privacy, security | Part | Deleting one's own account, a rule for how long data is kept. Off: export of everything |
@@ -82,15 +82,15 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 
 Duplicate check with a reason for exceptions, a timeline for each submission, similar jobs. *Done when* AC-03 to AC-07, AC-10 and AC-26 are live.
 
-### Phase 2: core workflows (P0, then P1). Draft, with one gap
+### Phase 2: core workflows (P0, then P1). Draft
 
 Submission page, ten stages, link capture, vendors and recruiters. *Done when* AC-08, AC-11, AC-12 and AC-19 are met on live, and the cards show what section 6.3
-lists. Still to build: the gaps of AC-19.
+lists.
 
-### Phase 3: search (P1). Draft, with one gap
+### Phase 3: search (P1). Draft
 
-Global search, one filter model, the submissions table, saved views. *Done when* AC-14 to AC-18 are met on live. Still to build: saved views for the other lists
-(AC-17). **With this, the core release (P0 and P1) is complete.**
+Global search, one filter model, the submissions table, saved views. *Done when* AC-14 to AC-18 are met on live.
+**With this, the core release (P0 and P1) is complete.**
 
 ### Phase 4: tracking and analytics (P2)
 

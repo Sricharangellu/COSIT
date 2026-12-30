@@ -90,7 +90,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 Known limits of the draft:
 
 - Several submissions can be changed at once, up to 100, but only to four statuses or a follow-up date. Nothing like it exists for jobs.
-- Saved views exist only for the submissions table and the pipeline.
+- The date filter that Contacts remembers is not part of a saved view. The page says so while it is on.
 - The choice of columns is part of the address and of a saved view. It is not remembered for a person, and only the submissions table has it.
 - Search results say where the match is, without the text around it.
 - In time zones where the clocks change at midnight, dates on Today and in the date filters of Contacts and "Suggested from Gmail" can be an hour early. The lists with
