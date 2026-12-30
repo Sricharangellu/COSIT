@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import { Select, buttonClass, cn } from "@/components/ui";
-import type { ListPage } from "@/lib/filters";
 
 // What the parts of a list share: they change the address, and until the new rows are there the old ones stay.
 
@@ -15,20 +14,9 @@ type Go = (href: string, options?: { replace?: boolean; focus?: string }) => voi
 const ListContext = createContext<{ pending: boolean; go: Go; open: boolean; setOpen: (open: boolean) => void }>({ pending: false, go: () => {}, open: false, setOpen: () => {} });
 export const useList = () => useContext(ListContext);
 
-const lastKey = (page: ListPage) => `cosit:last-list:${page}`;
-/** Where the person last was in a list, in this tab, for the way back from a record. Null when it was never open. */
-export function lastList(page: ListPage): string | null {
-  try {
-    return sessionStorage.getItem(lastKey(page));
-  } catch {
-    return null; // storage is switched off
-  }
-}
-
-/** Around everything on the page. `page` and `address` (the part after "?") are remembered for the way back. */
-export function ListFrame({ page, address, children }: { page: ListPage; address: string; children: ReactNode }) {
+/** Around everything on the page that changes the list. */
+export function ListFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const path = usePathname();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const next = useRef<string | null>(null);
@@ -42,13 +30,6 @@ export function ListFrame({ page, address, children }: { page: ListPage; address
     document.getElementById(next.current)?.focus();
     next.current = null;
   }, [pending]);
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(lastKey(page), `${path}?${address}`);
-    } catch {
-      // Without storage the way back opens the list as usual.
-    }
-  }, [page, path, address]);
   return <ListContext value={{ pending, go, open, setOpen }}>{children}</ListContext>;
 }
 

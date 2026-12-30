@@ -13,8 +13,9 @@ const day = (ago) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: 
 const TABLES = {
   companies: "companies", contacts: "contacts", jobs: "jobs", applications: "submissions", interviews: "interviews", "interview-questions": "interview_questions",
   tasks: "tasks", activity: "activities", history: "job_events", scores: "job_scores", "skills-and-experience": "profile_facts", preferences: "search_preferences",
-  resumes: "resumes", "resume-versions": "resume_versions",
+  resumes: "resumes", "resume-versions": "resume_versions", "saved-views": "saved_views",
 };
+const BY_PERSON = ["saved_views"];
 const dir = mkdtempSync(join(tmpdir(), "cosit-export-"));
 
 try {
@@ -204,7 +205,7 @@ try {
       let compared = 0;
       for (const [file, table] of Object.entries(TABLES)) {
         // As text, so that numbers and times are compared exactly as the data API writes them.
-        const rows = await sql(`select to_jsonb(t) as r from public.${table} t where workspace_id = $1`, [ws]);
+        const rows = await sql(`select to_jsonb(t) as r from public.${table} t where ${BY_PERSON.includes(table) ? "user_id" : "workspace_id"} = $1`, [BY_PERSON.includes(table) ? uid : ws]);
         assert(rows.length > 0, `the test has ${table}`);
         const [header, ...cells] = parseCsv(readFileSync(join(out, `${file}.csv`), "utf8"));
         assert.equal(cells.length, rows.length, file);

@@ -31,7 +31,7 @@ export const duplicateReasonSchema = z
   .min(3, "Write at least 3 characters")
   .max(500, "Must be 500 characters or fewer");
 
-function ordinal(n: number): string {
+export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   return `${n}${(!teen && { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th"}`;
 }

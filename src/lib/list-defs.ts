@@ -202,6 +202,17 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
   phoneColumn: "phone",
 };
 
+/** What the pages and files read, instead of everything: notes and descriptions are long. */
+export const SUBMISSION_READ = [
+  "id", "job_id", "job_title", "company_name", "vendor_id", "vendor_name", "recruiter_name", "rate", "rate_unit", "status", "pipeline_stage", "rtr", "rtr_expires_on", "submitted_at",
+  "follow_up_on", "last_activity_at", "location", "work_mode", "employment_type", "reference_id", "source", "next_step", "created_at", "duplicate_reason", "submission_number",
+] as const satisfies readonly (keyof SubmissionListRow)[];
+export type SubmissionRow = Pick<SubmissionListRow, (typeof SUBMISSION_READ)[number]>;
+export const JOB_READ = [
+  "id", "title", "company_name", "status", "stage", "submission_count", "sent_count", "location", "work_mode", "employment_type", "reference_id", "source", "posted_on", "created_at",
+] as const satisfies readonly (keyof JobListRow)[];
+export type JobRow = Pick<JobListRow, (typeof JOB_READ)[number]>;
+
 /** By name, because a definition holds functions and so cannot go from the server to the browser. */
 export type ListName = ListPage | "jobs_matched";
 export const LISTS: Record<ListName, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
