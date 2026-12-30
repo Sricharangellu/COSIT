@@ -194,3 +194,22 @@ describe("the date sent", () => {
     expect(await move("new:prospect", "vendor_contacted")).toMatchObject({ ok: true });
   });
 });
+
+describe("sending an exception", () => {
+  beforeEach(() => {
+    start({ duplicate_reason: "Another team" });
+    db.tables.submissions!.push({ id: "original", job_id: JOB, vendor_id: VENDOR, vendor: { name: "Vendor A" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
+  });
+  it("does not call its own vendor a second one", async () => {
+    const asked = await move("new:prospect", "submitted");
+    expect(asked.twice).toBeUndefined();
+    expect(asked.confirm).not.toMatch(/Already sent/);
+    expect(await confirm("new:prospect", "submitted")).toMatchObject({ ok: true, now: "submitted" });
+  });
+  it("still asks about another vendor, and names that one", async () => {
+    other();
+    const asked = await move("new:prospect", "submitted");
+    expect(asked).toMatchObject({ twice: true, confirm: expect.stringMatching(/Already sent by Apex\./) });
+    expect(submission().status).toBe("prospect");
+  });
+});

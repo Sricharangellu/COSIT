@@ -33,7 +33,6 @@ function RtrAlert({ row, today }: { row: TableRow; today: string }) {
   if (row.rtr !== "signed" || !row.rtr_expires_on || isOver(row) || row.rtr_expires_on > addDays(today, 7)) return null;
   return row.rtr_expires_on < today ? <Badge tone="red">Expired</Badge> : <Badge tone="amber">Expires soon</Badge>;
 }
-const until = (r: TableRow) => (r.rtr_expires_on ? `, until ${day(r.rtr_expires_on)}` : "");
 
 /** What stands in each column. The keys are those of SUBMISSION_LIST. */
 const CELLS: Record<string, (r: TableRow, days: Days) => ReactNode> = {

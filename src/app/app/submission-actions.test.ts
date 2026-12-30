@@ -264,23 +264,6 @@ describe("the date sent, from the form without a date, job search off", () => {
   });
 });
 
-describe("sending an exception", () => {
-  const send = () => setSubmissionStatus({}, form({ id: ID, status: "submitted", $status_before: "prospect" }));
-  beforeEach(() => {
-    submission().duplicate_reason = "Another team";
-    rows().push({ id: "original", job_id: JOB, vendor_id: VENDOR, vendor: { name: "Vendor A" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
-  });
-  it("does not call its own vendor a second one", async () => {
-    expect(await send()).toEqual({ ok: true });
-    expect(submission().status).toBe("submitted");
-  });
-  it("still asks about another vendor, and names that one", async () => {
-    rows().push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
-    expect((await send()).fieldErrors?.duplicate).toMatch(/^Already sent by Apex\./);
-    expect(submission().status).toBe("prospect");
-  });
-});
-
 describe("the date sent without the fields of the job search", () => {
   it("is kept, and going back to Prospect clears the confirmation with it", async () => {
     Object.assign(submission(), { status: "submitted", submitted_at: SENT_AT, confirmed_on: "2026-01-04" });
