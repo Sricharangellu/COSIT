@@ -47,6 +47,8 @@ rename the heading to the date.
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use
 - CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
   Dependabot's security updates can reach `main` as hotfixes
+- One pair of scripts for the next six database changes, a check that says whether they are on a database, and a plan for that release. CI tries them on
+  invented records
 - How to back up the live database and test the backup (`docs/engineering/RUNBOOK.md`)
 - Product requirements version 1.0, and a roadmap that compares them with the code
 - Engineering documents, commands, reviewers and guardrails for working with Claude Code

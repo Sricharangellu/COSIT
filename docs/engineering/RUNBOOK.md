@@ -111,12 +111,15 @@ backup holds personal data and the encrypted Gmail tokens: never copy it into th
 The database first, then the app: without `health()` in the database, the check reports trouble, and without
 `20261226200000_gmail_contact_reads.sql`, Gmail sync and the Profile page fail. One pair of scripts holds both changes: run
 `supabase/release/fixes_trial.sql`, which must end with "TRIAL OK, nothing saved", then `fixes_apply.sql`, and
-[mark `20261226100000` and `20261226200000` as applied](../architecture/EDD.md#mark-a-migration-as-applied). `main` does not have this file yet, so use the commit on `test`. On a database that has the job search migrations already, this one comes late: run the same script there.
+[mark `20261226100000` and `20261226200000` as applied](../architecture/EDD.md#mark-a-migration-as-applied). On live since Dec 29, 2026. On a database that has the job search migrations already, this one comes late: run the same script there.
 
 Contacts suggested from Gmail need `20261226300000_gmail_suggestions.sql` before their code: run `supabase/release/suggestions_trial.sql`, then
 `suggestions_apply.sql`, and mark `20261226300000` as applied. Without it, "Suggested from Gmail" fails.
 
 The date filter needs `20261226400000_page_filters.sql`: `filters_trial.sql`, `filters_apply.sql`, then mark `20261226400000` as applied. Do this
 before the code goes live: without it, Contacts and "Suggested from Gmail" show the error page.
+
+The submissions table, vendors and search need `20261227000000` to `20261230200000`, all in one pair: `submissions_trial.sql` and `submissions_apply.sql`, with
+`submissions_check.sql` before and after. They are made by `scripts/release-sql.mjs`; never edit them. Steps: [release plan](../releases/draft-submissions-table.md).
 
 A new page, or a new place for `logError()`, needs a migration that replaces `record_error()` with longer lists. A unit test fails until then.

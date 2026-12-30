@@ -3,13 +3,13 @@
 As of **Dec 29, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
 live in GitHub issues.
 
-**COSIT is live for job seekers since Dec 29, 2026 (UTC)**, at `a024c3f` (#46). There are three accounts. What was checked:
-[release page](../releases/2026-12-29-launch.md).
+**COSIT is live for job seekers since Dec 29, 2026 (UTC)**, now at `1dfdf63` (#59). There are three accounts. What was checked:
+[launch](../releases/2026-12-29-launch.md) and [the release after it](../releases/2026-12-29-monitoring-gmail.md).
 
 | On the live site | |
 | --- | --- |
 | Tried, works | Sign up, email confirmation, password reset, saving each kind of record, connecting Gmail |
-| Works, but not well enough | Suggested contacts on live: automated senders, unclean names. Rebuilt in the code, not released |
+| Released, not confirmed yet | The rebuilt suggested contacts, with the owner's own mailbox |
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
 
@@ -21,7 +21,7 @@ live in GitHub issues.
 | M2 | Accounts: sign up, log in, profile | Completed | Live |
 | M2b | Password reset | Completed | Live |
 | M3 | Personal job search CRM | In progress | Live. Not checked on a phone yet |
-| M4 | Read-only Gmail | Needs rework | Live. Connecting works; the suggestions are inaccurate and "Sync now" has not finished yet |
+| M4 | Read-only Gmail | Needs rework | Live. Connecting works. The suggestions were rebuilt and not compared with a real mailbox yet, and "Sync now" is not confirmed |
 | M5 | Workspaces and roles | In progress | On `main`, switched off |
 | M6 | Shared CRM | In progress | On `main`, switched off |
 | M7 | Recruiting | In progress | On `main`, switched off |
@@ -36,24 +36,25 @@ live in GitHub issues.
 
 ## Live database
 
-- It has the versions `20261221000000` to `20261226200000`, and its history lists them (checked Dec 29, 2026).
-- Not on live yet: `20261226300000` (result of the last check for contacts in Gmail), `20261226400000` (saved filters) and `20261227000000` to `20261229000000` (job search).
-- **One backup exists,** from Dec 29, 2026, restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
+- It has the versions `20261221000000` to `20261226400000`, and its history lists them.
+- Not on live yet: `20261227000000` to `20261229000000` (job search) and `20261230000000` to `20261230200000` (submissions, vendors, search). Their release is
+  [prepared, not done](../releases/draft-submissions-table.md).
+- **Two backups exist,** both from Dec 29, 2026. The first was restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
   There are no regular backups yet, and no second place that keeps them.
 
 ## Next
 
 The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md).
 
-1. The next release: monitoring and the fixes since the launch, with the Gmail suggestions and the date
-   filter. Its database changes go first: [RUNBOOK.md](../engineering/RUNBOOK.md#release-a-change-to-monitoring).
+1. The next release: the submissions table, vendors and search, with all six database changes. They go first:
+   [plan](../releases/draft-submissions-table.md).
 2. Compare the rebuilt Gmail suggestions with the owner's inbox. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
 4. Connect the owner's domain, an email service and a support address. **Until then, do not invite others:** Supabase's
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were
    confirmed by email.
 5. Test with an outside email address, then invite a few job seekers. Opening to everyone is decision 1 of the roadmap.
-6. Release the job search: a new backup, a release script for its three database changes, those changes with the switch still off, then `COSIT_JOB_SEARCH=on`.
+6. Switch the job search on (`COSIT_JOB_SEARCH=on`). Its database changes come with step 1.
 
 ## What only #9 has
 
