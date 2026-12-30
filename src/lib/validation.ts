@@ -12,6 +12,7 @@ import {
 } from "@/lib/domain";
 import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
 import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
+import { INTERVIEW_KINDS, INTERVIEW_STATUSES } from "@/lib/recruiting";
 
 /** Optional text: trims, turns "" into null, caps length. */
 export const optText = (max: number) =>
@@ -235,11 +236,27 @@ export const submissionSchema = z.object({
   portal: optText(300).optional(),
   confirmed_on: optDay.optional(),
   confirmation_ref: optText(200).optional(),
+  contacted_on: optDay.optional(),
+  rtr_expires_on: optDay.optional(),
   notes: optText(5000),
 });
 
 /** A submission stays with its job, whatever the form says. */
 export const submissionEditSchema = submissionSchema.omit({ job_id: true });
+
+/** The two short forms on the page of a submission. */
+export const nextStepSchema = submissionSchema.pick({ next_step: true, follow_up_on: true });
+export const submissionNotesSchema = submissionSchema.pick({ notes: true });
+
+/** `starts_at` as typed: interviewTime() reads it in the person's time zone. */
+export const interviewSchema = z.object({
+  starts_at: reqText(40, "Date and time"),
+  kind: z.enum(INTERVIEW_KINDS, "Choose a kind"),
+  interviewer: optText(200),
+  round: optText(80),
+  notes: optText(5000),
+});
+export const interviewEditSchema = interviewSchema.extend({ status: z.enum(INTERVIEW_STATUSES, "Choose a result") });
 
 export const submissionStatusSchema = z.object({
   id: z.uuid(),

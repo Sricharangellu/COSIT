@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { jobSearchEnabled } = await import("@/lib/env");
-const { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } = await import("./submission-actions");
+const { createSubmission, deleteSubmission, followedUp, saveNextStep, saveNotes, setSubmissionStatus, updateSubmission } = await import("./submission-actions");
 
 startEachTest();
 const OTHER = "6f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -307,7 +307,7 @@ describe("entries logged on a submission", () => {
   });
 
   it("stay when they also belong elsewhere and the submission is deleted", async () => {
-    expect(await remove()).toEqual({ ok: true });
+    await expect(remove()).rejects.toThrow(`redirect /app/jobs/${JOB}`); // its page is gone
     expect(db.tables.submissions).toHaveLength(0);
     expect(linked()).toEqual(["alone"]);
   });
@@ -320,5 +320,88 @@ describe("entries logged on a submission", () => {
     db.refuse = (table) => (table === "activities" ? "57014" : null);
     expect((await remove()).error).toMatch(/^Nothing was deleted\./);
     expect(db.tables.submissions).toHaveLength(1);
+  });
+});
+
+describe("first contact and the end of a right to represent", () => {
+  const save = (more: Record<string, string>) =>
+    updateSubmission({}, form({ id: ID, vendor_id: VENDOR, $status_before: "prospect", $version: SEEN_AT, status: "prospect", rtr: "not_requested", contacted_on: "", ...more }));
+  const add = (more: Record<string, string>) => {
+    db.tables.submissions = [];
+    return createSubmission({}, form({ job_id: JOB, vendor_id: VENDOR, ...more }));
+  };
+  const today = new Date().toISOString().slice(0, 10);
+
+  it("saves the day of the first contact, and keeps its time while the day is the same", async () => {
+    expect(await save({ contacted_on: "2026-01-05" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe("2026-01-05T12:00:00.000Z");
+    submission().contacted_at = SENT_AT;
+    expect(await save({ contacted_on: "2026-01-02" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe(SENT_AT);
+    expect(await save({ contacted_on: "" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBeNull();
+    expect(submission()).not.toHaveProperty("contacted_on");
+  });
+  it("saves today as now, also for a new submission", async () => {
+    expect(await add({ contacted_on: today })).toEqual({ ok: true });
+    expect(Math.abs(Date.parse(String(submission().contacted_at)) - Date.now())).toBeLessThan(5000);
+  });
+  it("refuses a day in the future and a contact without a vendor", async () => {
+    expect((await save({ contacted_on: "2999-01-01" })).fieldErrors).toEqual({ contacted_on: "The first contact cannot be in the future" });
+    expect((await save({ contacted_on: "2026-01-05", vendor_id: "" })).fieldErrors).toEqual({ contacted_on: "Choose a vendor, or leave this empty" });
+    expect(submission().contacted_at).toBeUndefined();
+  });
+  it("lets a submission whose vendor was deleted keep the day", async () => {
+    Object.assign(submission(), { vendor_id: null, contacted_at: SENT_AT });
+    expect(await save({ contacted_on: "2026-01-02", vendor_id: "" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe(SENT_AT);
+  });
+  it("keeps the expiry only while the RTR is signed", async () => {
+    expect(await save({ rtr: "signed", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+    expect(submission().rtr_expires_on).toBe("2027-02-01");
+    for (const rtr of ["pending", "not_requested", "declined"]) {
+      submission().rtr_expires_on = "2027-02-01";
+      expect(await save({ rtr, rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+      expect(submission().rtr_expires_on).toBeNull();
+    }
+    expect(await add({ rtr: "pending", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+    expect(submission().rtr_expires_on).toBeNull();
+  });
+  it("leaves both alone when the form does not have them", async () => {
+    Object.assign(submission(), { rtr: "signed", rtr_expires_on: "2027-02-01", contacted_at: SENT_AT });
+    expect(await updateSubmission({}, form({ id: ID, vendor_id: VENDOR, $status_before: "prospect", $version: SEEN_AT, status: "prospect", rtr: "signed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ rtr_expires_on: "2027-02-01", contacted_at: SENT_AT });
+  });
+});
+
+describe("the short forms on the page of a submission", () => {
+  const seen = { id: ID, $status_before: "prospect", $version: SEEN_AT };
+  it("save their own fields only", async () => {
+    Object.assign(submission(), { notes: "Old", next_step: "Call" });
+    expect(await saveNotes({}, form({ ...seen, notes: "New", status: "accepted", next_step: "Changed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ notes: "New", next_step: "Call", status: "prospect" });
+    expect(await saveNextStep({}, form({ ...seen, next_step: "Write", follow_up_on: "2027-01-05", notes: "Changed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ notes: "New", next_step: "Write", follow_up_on: "2027-01-05" });
+  });
+  it("save nothing when the submission changed meanwhile, is gone, or the form is damaged", async () => {
+    submission().updated_at = "2026-01-01T10:00:00.123457+00:00";
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved: this submission changed/);
+    submission().status = "submitted";
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved: the status changed to Submitted/);
+    expect((await saveNotes({}, form({ id: ID, notes: "New" }))).error).toMatch(/^Nothing was saved/);
+    expect(submission().notes).toBeNull();
+    db.tables.submissions = [];
+    expect((await saveNextStep({}, form({ ...seen, next_step: "x" }))).error).toBe("That no longer exists. Refresh the page.");
+  });
+  it("say it when the save fails", async () => {
+    db.refuse = (_, change) => (change === "update" ? "57014" : null);
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved\./);
+  });
+  it("record a follow-up without the job search, and say when the next one is", async () => {
+    db.tables.search_preferences = [];
+    const state = await followedUp({}, form({ id: ID }));
+    const next = String(submission().follow_up_on);
+    expect(Date.parse(next) - Date.parse(new Date().toISOString().slice(0, 10))).toBe(7 * 86_400_000);
+    expect(state).toEqual({ ok: true, message: expect.stringMatching(/^Follow-up recorded\. Next one on [A-Z][a-z]{2} \d+(, \d{4})?\.$/) });
   });
 });
