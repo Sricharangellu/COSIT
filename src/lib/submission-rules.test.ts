@@ -91,6 +91,7 @@ describe("the page of a submission", () => {
     expect(backTo("/app/pipeline")).toEqual({ href: "/app/pipeline", label: "Pipeline" });
     expect(backTo("/app")).toEqual({ href: "/app", label: "Dashboard" });
     expect(backTo(`/app/companies/${id}`)).toEqual({ href: `/app/companies/${id}`, label: "Vendor" });
+    expect(["?kind=vendor", "?view=all&kind=in:vendor&sort=name", "?view=all", "?kind=in:vendor,client"].map((q) => backTo(`/app/companies${q}`)?.label)).toEqual(["Vendors", "Vendors", "Companies", "Companies"]);
     for (const bad of [undefined, "", ["/app", "/app"], "https://evil.test", "//evil.test", "/app/../w/1", "/app\\evil", "javascript:alert(1)", "/app/export", "/application", "/app/companies/x", `/app/tasks/${id}`, `/app?${"x".repeat(5000)}`])
       expect(backTo(bad), String(bad).slice(0, 40)).toBeNull();
   });

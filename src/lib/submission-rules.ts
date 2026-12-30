@@ -82,7 +82,7 @@ export const submissionHref = (s: { id: string; job_id?: string }, from?: string
 
 const LISTS: Record<string, string> = {
   "": "Dashboard", "/submissions": "Submissions", "/pipeline": "Pipeline", "/today": "Today", "/tasks": "Tasks", "/jobs": "Jobs",
-  "/companies": "Vendors & companies", "/contacts": "Contacts", "/search": "Search",
+  "/companies": "Companies", "/contacts": "Contacts", "/search": "Search",
 };
 const RECORDS: Record<string, string> = { "/companies": "Vendor", "/contacts": "Contact", "/jobs": "Job" };
 
@@ -93,5 +93,6 @@ export function backTo(from: unknown): { href: string; label: string } | null {
   if (!parts) return null;
   const labels = parts[2] ? RECORDS : LISTS;
   const page = parts[1] ?? "";
+  if (!parts[2] && page === "/companies" && /[?&]kind=(in:)?vendor(&|$)/.test(from)) return { href: from, label: "Vendors" };
   return Object.hasOwn(labels, page) ? { href: from, label: labels[page]! } : null;
 }

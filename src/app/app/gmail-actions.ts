@@ -52,7 +52,7 @@ export async function syncGmail(): Promise<FormState> {
     // While emails remain, the old time stays.
     const time = result.readUntil === null ? {} : { last_synced_at: new Date(result.readUntil).toISOString() };
     const { error } = await supabase.from("gmail_connections").update({ ...time, last_error: null }).eq("user_id", user.id).eq("google_email", conn.google_email);
-    // The emails are saved. Only the time shown on the Profile page is old.
+    // The emails are saved. Only the time shown on the Settings page is old.
     if (error) logError("gmail sync time", error);
     const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", new Date(startedAt - 90 * 86_400_000).toISOString());
     if (old.error) logError("gmail sync result", old.error);
@@ -148,10 +148,10 @@ export async function saveSuggestedContact(_: FormState, formData: FormData): Pr
     if (conn) {
       const { added, readUntil } = await logEmailsFor(supabase, user.id, conn, await accessTokenFor(conn), [contact as SyncContact], Date.now());
       logged = added;
-      if (readUntil === null) rest = " Not everything is read yet. Press Sync now on your Profile page in a minute to continue.";
+      if (readUntil === null) rest = " Not everything is read yet. Press Sync now on your Settings page in a minute to continue.";
     }
   } catch (e) {
-    rest = ` Their emails could not be logged. Press Sync now on your Profile page to try again. Reference: ${logError("gmail new contact", e)}`;
+    rest = ` Their emails could not be logged. Press Sync now on your Settings page to try again. Reference: ${logError("gmail new contact", e)}`;
   }
 
   revalidatePath("/app", "layout");
@@ -201,7 +201,7 @@ export async function loadSuggestions(value: string): Promise<SuggestionsResult>
   } catch (e) {
     return { ok: false, error: failure(e).error! };
   }
-  if (!conn) return { ok: false, notConnected: true, error: "Connect Gmail on your Profile page to see suggestions." };
+  if (!conn) return { ok: false, notConnected: true, error: "Connect Gmail on your Settings page to see suggestions." };
   await storePageFilter(supabase, "gmail_suggestions", { period: value, field: "last_email" }); // a problem is logged, and only the memory is lost
   try {
     const { contactSuggestions, storeSuggestions } = await import("@/lib/gmail-sync");

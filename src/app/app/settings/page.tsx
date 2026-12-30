@@ -17,7 +17,7 @@ import { loadPreferences } from "../_components/search-data";
 import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";
 
-export const metadata: Metadata = { title: "Profile" };
+export const metadata: Metadata = { title: "Settings" };
 /** Seconds. Also for the actions on this page: a Gmail sync can take most of it. */
 export const maxDuration = 60;
 
@@ -66,7 +66,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Profile" description={user.email} />
+      <PageHeader title="Settings" description={user.email} />
       <Card>
         <CardTitle>About you</CardTitle>
         <ActionForm requireChanges action={updateProfile} className="space-y-4" resetOnSuccess={false} successMessage="Profile saved.">

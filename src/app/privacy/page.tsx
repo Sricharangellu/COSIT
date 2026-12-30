@@ -42,7 +42,7 @@ export default async function PrivacyPage() {
           <strong>Who can see your data.</strong> Database rules (row-level security) stop other users from reading or changing your records. The
           owner of COSIT runs the database and can technically open the data stored there.
         </p>
-        {jobSearch ? <p>You can download everything you recorded, with your resume files, on the Profile page at any time.</p> : null}
+        {jobSearch ? <p>You can download everything you recorded, with your resume files, on the Settings page at any time.</p> : null}
         <p>We do not sell your data and we do not share it with recruiters, vendors or employers.</p>
         <p>
           <strong>Gmail (optional).</strong> If you choose Connect Gmail, you grant COSIT read-only access to your Gmail through Google. We send

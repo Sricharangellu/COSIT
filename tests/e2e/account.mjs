@@ -27,7 +27,7 @@ await runInBrowser("Account test", async ({ base, person, shot, signUp, step }) 
   };
   const profile = async (page) => {
     await page.goto(`${base}/app/settings`);
-    await page.getByRole("heading", { name: "Profile" }).waitFor();
+    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
   };
   const loggedOut = async (page) => {
     await page.goto(`${base}/app/settings`);

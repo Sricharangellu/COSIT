@@ -517,7 +517,7 @@ describe("saveSuggestedContact", () => {
     gmailFails = () => new Response("", { status: 500 });
     const result = await save({});
     expect(result.ok).toBe(true);
-    expect(result.message).toBe("John saved. Their emails could not be logged. Press Sync now on your Profile page to try again. Reference: abcd1234");
+    expect(result.message).toBe("John saved. Their emails could not be logged. Press Sync now on your Settings page to try again. Reference: abcd1234");
     gmailFails = () => null;
     expect(await syncGmail()).toEqual({ ok: true, message: "1 new email logged." });
   });
@@ -525,7 +525,7 @@ describe("saveSuggestedContact", () => {
   it("keeps what it read when Google's limit per minute is reached", async () => {
     mailbox = mails(60, "john_doe@test.invalid", 20);
     gmailFails = () => (read.length >= 30 ? new Response("", { status: 429 }) : null);
-    expect((await save({})).message).toBe("John saved with 20 emails logged. Not everything is read yet. Press Sync now on your Profile page in a minute to continue.");
+    expect((await save({})).message).toBe("John saved with 20 emails logged. Not everything is read yet. Press Sync now on your Settings page in a minute to continue.");
     gmailFails = () => null;
     expect(await syncGmail()).toEqual({ ok: true, message: "40 new emails logged." });
   });
@@ -533,7 +533,7 @@ describe("saveSuggestedContact", () => {
   it("says when more than 200 emails remain, and the next sync logs them", async () => {
     connection().last_synced_at = daysAgo(1);
     mailbox = mails(201, "john_doe@test.invalid", 20);
-    expect((await save({})).message).toBe("John saved with 200 emails logged. Not everything is read yet. Press Sync now on your Profile page in a minute to continue.");
+    expect((await save({})).message).toBe("John saved with 200 emails logged. Not everything is read yet. Press Sync now on your Settings page in a minute to continue.");
     expect(await syncGmail()).toEqual({ ok: true, message: "1 new email logged." });
   });
 });

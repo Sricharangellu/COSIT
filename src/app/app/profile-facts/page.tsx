@@ -22,7 +22,7 @@ export default async function FactsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: "/app/settings", label: "Profile" }}
+        back={{ href: "/app/settings", label: "Settings" }}
         title="Skills and experience"
         description={`Scores use only what you confirmed here.${waiting ? ` ${waiting} not confirmed yet.` : ""}`}
       />
