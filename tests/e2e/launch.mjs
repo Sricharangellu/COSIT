@@ -30,12 +30,14 @@ await runInBrowser(
     await signUp(ann, "Ann");
     await ann.getByRole("heading", { name: /^Welcome/ }).waitFor();
     await ann.goto(`${base}/app/companies`);
-    await ann.getByLabel("Name", { exact: true }).fill("Vendor A");
+    const company = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save company" }) });
+    await company.getByLabel("Name", { exact: true }).fill("Vendor A");
     await ann.getByRole("button", { name: "Save company" }).click();
     await ann.waitForURL(/companies\/[0-9a-f-]{36}/);
     await ann.goto(`${base}/app/contacts`);
-    await ann.getByLabel("Name", { exact: true }).fill("Rita");
-    await ann.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
+    const contact = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save contact" }) });
+    await contact.getByLabel("Name", { exact: true }).fill("Rita");
+    await contact.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
     await ann.getByRole("button", { name: "Save contact" }).click();
     await ann.waitForURL(/contacts\/[0-9a-f-]{36}/);
     await ann.goto(`${base}/app/jobs/new?by=hand`);
@@ -46,6 +48,10 @@ await runInBrowser(
     await form.getByLabel("Vendor").selectOption({ label: "Vendor A" });
     await form.getByRole("button", { name: "Add submission" }).click();
     await ann.getByText("Submissions (1)").waitFor();
+    assert.equal(await ann.getByText(/· Reference|^Skills:/).count(), 0);
+    await api.pool.query("update public.jobs set reference_id = 'JR-1042', salary_min = 60, salary_max = 70, salary_unit = 'hourly', skills = '{SQL,Power BI}'");
+    await ann.reload();
+    for (const text of [/Reference JR-1042/, /\$60\.00\/hr to \$70\.00\/hr/, /Skills: SQL, Power BI\./]) await ann.locator("main").getByText(text).first().waitFor();
     await ann.goto(`${base}/app/pipeline`);
     await ann.getByText("BI Developer").first().waitFor();
     await ann.goto(`${base}/app/tasks`);

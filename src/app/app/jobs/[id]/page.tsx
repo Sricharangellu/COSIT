@@ -35,6 +35,7 @@ import { TaskForm, TaskList } from "../../_components/task-list";
 import { StatusBadge } from "../../_components/status";
 import { StatusMenu } from "../../_components/status-menu";
 import { loadChoices } from "../../_components/submission-choices";
+import { findSimilarJobs } from "../../_components/similar-jobs-data";
 
 export const metadata: Metadata = { title: "Job" };
 
@@ -89,7 +90,9 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {job.location ? <span>· {job.location}</span> : null}
             {job.work_mode ? <span>· {WORK_MODE_LABEL[job.work_mode]}</span> : null}
             {job.employment_type ? <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span> : null}
-            {search ? <SearchFacts job={job} /> : null}
+            <PayAndReference job={job} />
+            {search && job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
+            {search && job.source ? <span>· {job.source}</span> : null}
             {job.duration ? <span>· {job.duration}</span> : null}
             {job.status !== "open" ? <Badge>{JOB_STATUS_LABEL[job.status]}</Badge> : null}
             {job.source_url ? (
@@ -136,8 +139,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <p className="font-semibold">You may have this job twice</p>
           <ul className="mt-1 space-y-1">
             {search.similar.map((s) => (
-              <li key={s.id}>
-                <Link href={`/app/jobs/${s.id}`} className="underline">{s.title}</Link>: {s.reason.toLowerCase()}
+              <li key={s.href} className="wrap-anywhere">
+                <Link href={s.href} className="underline">{s.label}</Link>: {[...s.reasons, s.differs?.toLowerCase()].filter(Boolean).join(", ")}
               </li>
             ))}
           </ul>
@@ -158,6 +161,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}
       {search ? <RequirementsCard job={job} /> : null}
+      {!search && job.skills.length + job.preferred_skills.length ? (
+        <p className="text-sm wrap-anywhere text-slate-700">
+          {[job.skills.length ? `Skills: ${job.skills.join(", ")}.` : null, job.preferred_skills.length ? `Preferred: ${job.preferred_skills.join(", ")}.` : null].filter(Boolean).join(" ")}
+        </p>
+      ) : null}
       {search && !sent ? <ResumeCard jobId={id} suggestion={search.suggestion} any={search.resumes.length > 0} asks={job.skills.length + job.preferred_skills.length > 0} /> : null}
 
       <Card>
@@ -283,14 +291,14 @@ async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
   const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
     loadMe(supabase),
     supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle<SavedScore>(),
-    supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
+    findSimilarJobs(supabase, { link: job.source_url, reference: job.reference_id, title: job.title, company: job.end_client?.name ?? null, description: job.description, location: job.location }, job.id),
     loadVersionOptions(supabase),
     suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
     supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
     all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
   ]);
   const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
-  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: maybe(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: maybe(saved), similar };
 }
 
 /** Where an application went, and whether it was received. */
@@ -300,13 +308,12 @@ function Receipt({ s }: { s: Submission }) {
   return facts.length ? <p className="mt-1 text-sm wrap-anywhere text-slate-600">{facts.join(" · ")}</p> : null;
 }
 
-function SearchFacts({ job }: { job: Job }) {
+function PayAndReference({ job }: { job: Job }) {
   const range = [...new Set([job.salary_min, job.salary_max].filter((v) => v !== null))].map((v) => formatRate(v, job.salary_unit)).join(" to ");
   return (
     <>
       {range || job.pay_note ? <span className="wrap-anywhere">· {range || job.pay_note}</span> : null}
-      {job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
-      {job.source ? <span>· {job.source}</span> : null}
+      {job.reference_id ? <span className="wrap-anywhere">· Reference {job.reference_id}</span> : null}
     </>
   );
 }
