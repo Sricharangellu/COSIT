@@ -5,6 +5,7 @@ import { choiceKey } from "@/lib/filter-form";
 import { idsIn, readChoices, type ListDef, type ListPage, type ListState } from "@/lib/filters";
 import { must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
+import type { Stage } from "@/lib/stages";
 import { openView, type OwnView, type View } from "@/lib/views";
 import { all } from "./search-data";
 
@@ -62,6 +63,17 @@ export async function loadList<T>(supabase: SupabaseClient, def: ListDef, state:
   const page = Math.max(1, Math.ceil(total / size));
   const last = await read(page);
   return { rows: must<T[]>(last), total: last.count ?? 0, page };
+}
+
+/** The first rows of each column of the board, and how many it has. The filters are those of the table, so both show the same number. */
+export async function loadColumns<T>(supabase: SupabaseClient, def: ListDef, state: Order, stages: readonly Stage[], select: string, size: number): Promise<{ stage: Stage; rows: T[]; total: number }[]> {
+  const ctx = await context();
+  return Promise.all(
+    stages.map(async (stage) => {
+      const result = await applySort(query(supabase, def, state, select, ctx).eq("pipeline_stage", stage), def, state).range(0, size - 1);
+      return { stage, rows: must<T[]>(result), total: result.count ?? 0 };
+    }),
+  );
 }
 
 /**

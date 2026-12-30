@@ -83,7 +83,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         <SearchBox />
         <main id="main-content" tabIndex={-1} className="px-4 py-6 outline-none sm:px-8 sm:py-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          {/* The board needs all the width there is. */}
+          <div className="mx-auto max-w-6xl has-data-wide:max-w-none">{children}</div>
         </main>
       </div>
     </div>

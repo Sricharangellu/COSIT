@@ -7,15 +7,13 @@ export type NavEntry = {
   phone?: string;
   /** Only while COSIT_JOB_SEARCH is on. */
   jobSearch?: true;
-  /** The page is not there yet. Take this off together with adding the page. */
-  waiting?: true;
 };
 
 const ENTRIES: NavEntry[] = [
   { href: "/app", label: "Dashboard", phone: "Home" },
   { href: "/app/today", label: "Today", jobSearch: true },
   { href: "/app/jobs", label: "Jobs", phone: "Jobs" },
-  { href: "/app/submissions", label: "Submissions", phone: "Submissions", waiting: true },
+  { href: "/app/submissions", label: "Submissions", phone: "Submissions" },
   { href: "/app/pipeline", label: "Pipeline", phone: "Pipeline" },
   { href: "/app/companies?kind=vendor", label: "Vendors" },
   { href: "/app/contacts?who=recruiters", label: "Recruiters" },
@@ -25,7 +23,7 @@ const ENTRIES: NavEntry[] = [
 ];
 
 export function navEntries({ jobSearch, workspaces }: { jobSearch: boolean; workspaces: boolean }): NavEntry[] {
-  const shown = ENTRIES.filter((e) => !e.waiting && (jobSearch || !e.jobSearch));
+  const shown = ENTRIES.filter((e) => jobSearch || !e.jobSearch);
   return workspaces ? [...shown, { href: "/workspaces", label: "Workspaces" }] : shown;
 }
 
