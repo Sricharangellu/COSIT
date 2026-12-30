@@ -232,10 +232,22 @@ for (const jobSearch of [false, true]) await runInBrowser(
     // ---- timeline ----
     await open(ann, main);
     const log = form("Log it");
+    assert.equal(await log.getByLabel("What happened").isVisible(), false, "folded, so that the history is visible at once");
+    await card("Timeline").getByText("Log a call, email or note").focus();
+    await ann.keyboard.press("Enter");
     assert.equal(await log.getByLabel("What happened").isVisible(), true);
+    await log.getByRole("button", { name: "Log it" }).click();
+    await log.locator("[data-field-error]").first().waitFor();
+    api.refuse((call) => call.startsWith("POST /rest/v1/activities"));
+    await log.getByLabel("What happened").fill("Not saved yet");
+    await log.getByRole("button", { name: "Log it" }).click();
+    await log.getByRole("alert").waitFor();
+    assert.equal(await log.getByLabel("What happened").inputValue(), "Not saved yet", "open, with what was typed");
+    api.refuse(null);
     await log.getByLabel("Type").selectOption("call");
     await log.getByLabel("What happened").fill("Talked about the rate");
     await log.getByRole("button", { name: "Log it" }).click();
+    await log.getByRole("status").filter({ hasText: "Logged." }).waitFor();
     await card("Timeline").getByRole("listitem").filter({ hasText: "Talked about the rate" }).waitFor();
     const all = await lines();
     for (const line of [/^Call Talked about the rate$/, /^Interview missed: Jul 6, 2027, 9:00 AM$/, /^Interview completed: Jul 6, 2027, 9:00 AM$/, /^Interview moved from Jul 5, 2027, 2:30 PM to Jul 6, 2027, 9:00 AM$/, /^Interview cancelled: Nov 7, 2027, 1:30 AM$/, /^Interview scheduled for Jul 5, 2027, 2:30 PM$/,

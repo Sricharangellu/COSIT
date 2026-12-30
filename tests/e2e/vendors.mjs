@@ -54,9 +54,10 @@ await runInBrowser(
     assert.equal(await total("companies"), 1, "a double click adds one");
     await open("/app/companies?kind=client");
     await ann.getByText("Add a company").click();
-    assert.equal(await ann.getByLabel("Relationship").isVisible(), false);
-    await ann.getByLabel("Type", { exact: true }).selectOption("vendor");
-    assert.equal(await ann.getByLabel("Relationship").isVisible(), true);
+    const other = formWith("Save company");
+    assert.equal(await other.getByLabel("Relationship").isVisible(), false);
+    await other.getByLabel("Type", { exact: true }).selectOption("vendor");
+    assert.equal(await other.getByLabel("Relationship").isVisible(), true);
     step("a vendor keeps relationship, address, email and phone. The relationship is asked for vendors only");
 
     const openAdd = async () => {
@@ -146,7 +147,7 @@ await runInBrowser(
     await open(`/app/companies/${newStaff}`);
     await ann.getByText("Submissions through NewStaff (0)").waitFor();
     await open(`/app/jobs/${job}`);
-    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff" }).count(), 2);
+    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff", exact: true }).count(), 2);
     step("a recruiter who changes vendor keeps the old submissions with the old vendor on every page, and both pages tell the story");
 
     await sql("update public.companies set kind = 'employer' where id = $1", [tech.id]);
@@ -219,13 +220,11 @@ await runInBrowser(
     await until(() => focused(button("Bring back")), "the focus is at Bring back");
     await open("/app/companies?kind=vendor");
     assert.deepEqual(await names(), ["NewStaff", "TECHSTAFF LLC"]);
-    await ann.getByLabel("Show").selectOption("archived");
-    await button("Search").click();
+    await ann.getByLabel("Show", { exact: true }).selectOption("Archived");
     await ann.getByRole("heading", { name: "Vendors (1)" }).waitFor();
     assert.deepEqual(await names(), ["TechStaff"]);
     await ann.locator("tbody").getByText("Archived", { exact: true }).waitFor();
-    await ann.getByLabel("Show").selectOption("all");
-    await button("Search").click();
+    await ann.getByLabel("Show", { exact: true }).selectOption("All");
     await ann.getByRole("heading", { name: "Vendors (3)" }).waitFor();
     await shot(ann, "vendors-5-all");
     step("a vendor is archived after a question with the counts, a failure says so, and the list shows in use, archived or all");
@@ -243,7 +242,7 @@ await runInBrowser(
     await edit.getByText("Saved.", { exact: true }).waitFor();
     assert.deepEqual(await sql("select company_id, title from public.contacts where id = $1", [omar]), [{ company_id: tech.id, title: "Lead" }]);
     await open(`/app/jobs/${job}`);
-    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff" }).count(), 2, "its submissions still name it");
+    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff", exact: true }).count(), 2, "its submissions still name it");
     await openAdd();
     await add.getByLabel("Name", { exact: true }).fill("TechStaff");
     await button("Save vendor").click();
@@ -264,13 +263,43 @@ await runInBrowser(
     assert(!(await offers("/app/tasks", null, "Contact (optional)")).join().includes("Rita"));
     await open(`/app/jobs/${job}`);
     assert((await ann.locator("main li p").getByRole("link", { name: "Rita Verma" }).count()) > 0, "submissions still name the recruiter");
-    await ann.getByText("Edit submission").first().click();
-    const submission = formWith("Save submission").first();
+    await open(`/app/submissions/${sent}`);
+    await ann.getByText("Edit submission").click();
+    const submission = formWith("Save submission");
+    assert((await submission.getByLabel("Recruiter").locator("option").allInnerTexts()).includes("Rita Verma (archived)"));
     assert.equal(await submission.getByLabel("Recruiter").inputValue(), rita);
     await submission.getByLabel("Next step").fill("Call on Monday");
     await submission.getByRole("button", { name: "Save submission" }).click();
     await submission.getByText("Saved.", { exact: true }).waitFor();
     assert.deepEqual(await sql("select distinct recruiter_id from public.submissions where job_id = $1", [job]), [{ recruiter_id: rita }], "saving does not drop an archived recruiter");
+    const offered = async () => {
+      await open(`/app/jobs/${job}`);
+      return (await ann.locator("form:has([name=job_id]) select:is([name=vendor_id], [name=recruiter_id]) option:not([hidden])").allTextContents()).join();
+    };
+    assert(!(await offered()).includes("Rita"), "a new submission does not offer an archived recruiter");
+    assert.match(await offered(), /Omar Diaz/);
+    await sql("update public.companies set archived_at = now() where id = $1", [newStaff]);
+    assert(!(await offered()).includes("NewStaff"), "nor an archived vendor");
+    assert.match(await offered(), /TechStaff/);
+    await sql("update public.companies set archived_at = null, relationship = 'avoid' where id = $1", [newStaff]);
+    await open(`/app/jobs/${job}`);
+    const adding = formWith("Add submission");
+    if (!(await adding.isVisible())) await ann.getByText("Add a vendor submission").click();
+    const warned = adding.getByText("You marked this vendor as do not use.");
+    assert.equal(await warned.count(), 0);
+    await adding.getByLabel("Vendor").selectOption({ label: "NewStaff" });
+    await warned.waitFor();
+    await adding.getByRole("button", { name: "Add submission" }).click();
+    await adding.getByText("Submission added.").waitFor();
+    await adding.getByRole("link", { name: "Open it" }).click();
+    await ann.waitForURL(/\/app\/submissions\/[0-9a-f-]{36}/);
+    await ann.getByText("via NewStaff").first().waitFor();
+    const [{ id: added }] = await sql("select id from public.submissions where vendor_id = $1", [newStaff]);
+    assert(ann.url().includes(added), "the link leads to the new one");
+    await sql("delete from public.submissions where id = $1", [added]);
+    await sql("update public.companies set relationship = null where id = $1", [newStaff]);
+    step("a vendor marked as do not use warns and does not block, and the message of a new submission links to it");
+
     await open(`/app/contacts/${rita}`);
     await button("Bring back").click();
     await button("Archive").waitFor();
@@ -287,11 +316,35 @@ await runInBrowser(
     await sql("insert into public.contacts (workspace_id, user_id, full_name, company_id) select $1, $2, 'Bulk person ' || lpad(n::text, 4, '0'), $3 from generate_series(1, 1100) n", [workspace, annId, newStaff]);
     await open("/app/companies?kind=vendor");
     await ann.getByRole("heading", { name: "Vendors (1,103)" }).waitFor();
+    assert.equal((await names()).length, 50);
+    await ann.getByText("1 to 50 of 1,103").waitFor();
+    await ann.getByRole("link", { name: "Next" }).click();
+    await ann.getByText("51 to 100 of 1,103").waitFor();
+    assert.equal((await names())[0], "Bulk 0051");
+    await open("/app/companies?kind=vendor&page=999");
+    await ann.getByText("1,101 to 1,103 of 1,103").waitFor();
     assert.equal((await names()).at(-1), "TechStaff");
-    assert.equal(new Set(await names()).size, 1103);
     await open("/app/contacts?who=recruiters");
     await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
-    assert.equal((await names()).at(-1), "Rita Verma");
+    await ann.getByLabel("Sort by").selectOption({ label: "Name, Z to A" });
+    await until(async () => (await names())[0] === "Rita Verma", "sorted in the database");
+    await ann.getByRole("searchbox", { name: "Search contacts" }).fill("person 0777");
+    await ann.keyboard.press("Enter");
+    await ann.getByRole("heading", { name: "Recruiters (1)" }).waitFor();
+    await ann.getByText("1 of 1,102 recruiters").waitFor();
+    assert.match(ann.url(), /who=in:recruiters/, "the search keeps the tab");
+    await button("Remove filter: Search: person 0777").click();
+    await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
+    await button("Filters").click();
+    const panel = ann.getByRole("form", { name: "Filters" });
+    assert.equal(await panel.getByText("Show", { exact: true }).count(), 0, "what the page has its own control for is not there twice");
+    await panel.getByLabel("Phone", { exact: true }).selectOption("filled");
+    await panel.getByRole("button", { name: "Apply" }).click();
+    await ann.getByRole("heading", { name: "Recruiters (1)" }).waitFor();
+    assert.deepEqual(await names(), ["Rita Verma"]);
+    await ann.getByRole("list", { name: "Filters in use" }).getByRole("button", { name: "Clear all" }).click();
+    await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
+    await button("Filters").click();
     await ann.getByText("Add a recruiter").click();
     await formWith("Save contact").getByLabel("Company", { exact: true }).selectOption({ label: "TechStaff" });
     await sql("delete from public.contacts where full_name like 'Bulk %'");
@@ -300,6 +353,16 @@ await runInBrowser(
     await ann.goto(`${base}/app/companies`);
     await ann.getByRole("heading", { name: "Something went wrong" }).waitFor();
     api.refuse(null);
+    await open("/app/companies?kind=vendor&relationship=in:avoid&nonsense=1");
+    await ann.getByRole("alert").filter({ hasText: "could not be used" }).waitFor();
+    await ann.getByText("No matches", { exact: true }).waitFor();
+    await open("/app");
+    for (const [name, title] of [["Vendors", /^Vendors \(3\)$/], ["Recruiters", /^Recruiters \(2\)$/]]) {
+      await ann.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+      await ann.getByRole("heading", { name: title }).waitFor();
+      assert.deepEqual(await ann.locator('aside [aria-current="page"]').allTextContents(), [name]);
+    }
+    step("vendors and recruiters are searched, filtered, sorted and paged, and the menu opens their tabs");
     step("lists and choices hold more than 1,000 records, and a failed read is an error, never an empty list");
 
     const long = "Vendor with a very long name for consulting and staffing services across North America";
@@ -327,8 +390,9 @@ await runInBrowser(
     }
     await open("/app/companies?show=all", bob);
     await bob.getByRole("heading", { name: "All companies (0)" }).waitFor();
-    await bob.locator("summary").click();
-    await bob.getByLabel("Name", { exact: true }).fill("NewStaff");
+    const first = bob.locator("form").filter({ has: bob.getByRole("button", { name: "Save company" }) });
+    if (!(await first.isVisible())) await bob.getByText("Add a company").click();
+    await first.getByLabel("Name", { exact: true }).fill("NewStaff");
     await bob.getByRole("button", { name: "Save company" }).click();
     await bob.waitForURL(/companies\/[0-9a-f-]{36}/);
     step("another person sees none of it, and is not told about it either");

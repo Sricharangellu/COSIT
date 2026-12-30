@@ -186,9 +186,9 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await enterTwice(form.getByLabel("Next step"));
     assert.equal((await rowsOf(other)).length, 1);
     const unsent = await insert("submissions", { job_id: other, vendor_id: a, status: "prospect" });
-    await open(ann, other);
-    const unsentItem = ann.locator(`#submission-${unsent}`);
-    await unsentItem.getByText("Edit submission").click();
+    await ann.goto(`${base}/app/submissions/${unsent}`);
+    await ann.getByText("Edit submission").click();
+    const unsentItem = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await unsentItem.getByLabel("Status", { exact: true }).selectOption("submitted");
     await enterTwice(unsentItem.getByLabel("Next step"));
     assert.equal((await rowsOf(other)).find((r) => r.id === unsent).status, "prospect");
@@ -204,7 +204,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await sql("update public.submissions set status = 'submitted', submitted_at = now(), recruiter_id = $2 where job_id = $1 and duplicate_reason is not null", [job, rita]);
     for (const path of ["/app/pipeline", `/app/companies/${a}`, `/app/contacts/${rita}`]) {
       await page(path);
-      assert.equal(await ann.locator("main li").filter({ hasText: "Data Engineer" }).getByText("Exception", { exact: true }).count(), 1, path);
+      assert.equal(await ann.locator("main li").filter({ hasText: "Data Engineer" }).getByText(/^Exception(: 2nd submission)?$/).count(), 1, path);
     }
     await page("/app/jobs");
     const listed = (title) => ann.locator("main li").filter({ hasText: title });
