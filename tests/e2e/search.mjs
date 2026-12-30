@@ -340,8 +340,10 @@ await runInBrowser(
     await ann.keyboard.press("Control+k");
     await ann.waitForURL(`${base}/app/search`);
     await shot(ann, "search-6-phone");
+    await field.waitFor();
     await ann.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-    assert.equal(await sideways(), 0, "nor with text of twice the size");
+    const wide = await ann.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => `${e.tagName} ${e.className} ${Math.round(e.getBoundingClientRect().right)}`));
+    assert.deepEqual([await sideways(), wide], [0, []], "nor with text of twice the size");
     await shot(ann, "search-8-large-text");
     step("on a phone, Search opens the page with the field ready, and nothing scrolls sideways at 320 px");
 

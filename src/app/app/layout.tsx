@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
       <a
-        href="#content"
+        href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-indigo-700 focus:shadow-lg"
       >
         Skip to content
@@ -82,7 +82,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
       <div className="min-w-0">
         <SearchBox />
-        <main id="content" tabIndex={-1} className="px-4 py-6 outline-none sm:px-8 sm:py-8">
+        <main id="main-content" tabIndex={-1} className="px-4 py-6 outline-none sm:px-8 sm:py-8">
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>

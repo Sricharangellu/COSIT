@@ -10,6 +10,7 @@ The parts that exist in code. Use them before making new ones, and do not add a 
 | `Badge` | `src/components/ui.tsx` | Status |
 | `ActionForm`, `SubmitButton` | `src/components/action-form.tsx` | Forms on the personal pages |
 | `ConfirmButton` | `src/components/action-form.tsx` | Deleting on the personal pages. Confirms in place |
+| Menu entries | `src/app/app/_components/nav-entries.ts` | A new personal page: its one line here serves desktop and phone |
 | `CrmForm` | `src/app/w/[id]/_crm/form.tsx` | Forms on workspace pages, and "save as a new contact". Still confirms with the browser's `confirm()` |
 
 - **Color:** slate for text and surfaces, indigo for the main action and links. Badges: green good, amber warning, red problem,
