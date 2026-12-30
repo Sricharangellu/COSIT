@@ -161,6 +161,15 @@ do $$ declare n bigint; begin
   assert pg_temp.events(pg_temp.v('its'), n) = array['vendor a deleted company>-'], 'a deleted vendor';
   assert not exists (select 1 from public.job_events where actor_id is distinct from auth.uid()), 'every entry names the person';
 end $$;
+-- A date sent goes only with going back to Prospect. Without it the submission and its job could be deleted, and the history with them.
+select pg_temp.refused($q$update public.submissions set submitted_at = null where id = pg_temp.v('logged')$q$, 'The date sent stays', 'P0001');
+select pg_temp.refused($q$update public.submissions set submitted_at = null, status = 'rejected' where id = pg_temp.v('logged')$q$, 'The date sent stays', 'P0001');
+do $$ begin
+  update public.submissions set submitted_at = now() - interval '1 day' where id = pg_temp.v('logged');
+  update public.submissions set submitted_at = null, status = 'prospect' where id = pg_temp.v('logged');
+  assert (select submitted_at is null from public.submissions where id = pg_temp.v('logged')), 'a mistake can be corrected';
+  update public.submissions set submitted_at = now(), status = 'submitted' where id = pg_temp.v('logged');
+end $$;
 -- One job, two submissions: each has its own entries.
 do $$ begin
   assert not exists (select 1 from public.job_events e join public.submissions s on s.id = e.submission_id where e.job_id <> s.job_id), 'entries belong to one submission';

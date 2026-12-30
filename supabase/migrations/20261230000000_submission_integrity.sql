@@ -44,6 +44,10 @@ begin
   if tg_op = 'UPDATE' then
     -- Its history belongs to the job as well and would go with it. guard_submission() says the same for organizations.
     if new.job_id <> old.job_id then raise exception 'The job of a submission cannot change. Add a new submission to the other job.'; end if;
+    -- Without its date a sent submission could be deleted, with its history. Going back to Prospect says that it was never sent.
+    if old.submitted_at is not null and new.submitted_at is null and new.status <> 'prospect' then
+      raise exception 'The date sent stays while the submission counts as sent. Set the status back to Prospect to remove it.';
+    end if;
     moved := new.vendor_id is distinct from old.vendor_id;
     if moved then
       new.duplicate_of := null;                                         -- another vendor: no longer an exception
