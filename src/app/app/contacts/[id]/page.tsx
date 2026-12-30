@@ -51,7 +51,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <PageHeader
-        back={recruiter ? { href: "/app/contacts?who=recruiters", label: "Recruiters" } : { href: "/app/contacts", label: "All contacts" }}
+        back={recruiter ? { href: "/app/contacts?who=recruiters", label: "Recruiters" } : { href: "/app/contacts?view=all", label: "All contacts" }}
         title={contact.full_name}
         description={
           <span>

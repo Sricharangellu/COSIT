@@ -10,12 +10,15 @@ import { deleteView, renameView, replaceView, saveView, setDefaultView, type Vie
 import { useList } from "./list-nav";
 
 const SELECT_ID = "view";
+/** What to press in the menu to see the view that opens first. */
+const MENU: Record<ListPage, string | null> = { submissions: null, jobs: "Jobs", companies: "Vendors", contacts: "Recruiters" };
 
 /**
  * Chooses, saves and manages views. `path` is the page they open on: the table and the board share theirs. `view` and `changed` come from
- * openList(), `query` is viewQuery() of what is shown now. `children`: what stands in the same row.
+ * openList(), `query` is viewQuery() of what is shown now. `note`: what the person sees that a view does not hold. `children`: what stands in
+ * the same row.
  */
-export function ViewBar({ page, path, view, changed, own, query, children }: { page: ListPage; path: string; view: View; changed: boolean; own: OwnView[]; query: string; children?: ReactNode }) {
+export function ViewBar({ page, path, view, changed, own, query, note, children }: { page: ListPage; path: string; view: View; changed: boolean; own: OwnView[]; query: string; note?: string; children?: ReactNode }) {
   const { go, pending } = useList();
   const [choice, setChoice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -108,16 +111,17 @@ export function ViewBar({ page, path, view, changed, own, query, children }: { p
           {said}
         </p>
       </div>
+      {note ? <p className="max-w-3xl text-sm text-slate-600">{note}</p> : null}
 
       {saving ? (
         <ActionForm action={save} resetOnSuccess={false} className="max-w-xl space-y-3 rounded-lg bg-white p-4 shadow-sm ring-1 ring-slate-200">
           <input type="hidden" name="page" value={page} />
           <input type="hidden" name="query" value={query} />
-          <Field label="Name" htmlFor="view-name" hint="Keeps the filters, sorting and columns of now. Only you can see it.">
+          <Field label="Name" htmlFor="view-name" hint={`Keeps the ${MENU[page] ? "tab, search, filters and sorting" : "filters, sorting and columns"} of now. Only you can see it.`}>
             <Input id="view-name" name="name" required maxLength={MAX_VIEW_NAME} autoFocus />
           </Field>
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="first" className="size-4" /> Open this first
+            <input type="checkbox" name="first" className="size-4" /> Open this first{MENU[page] ? `, when you choose ${MENU[page]} in the menu` : ""}
           </label>
           <div className="flex gap-2">
             <SubmitButton>Save view</SubmitButton>
@@ -145,7 +149,7 @@ function ManagedView({ page, view, remove, say }: { page: ListPage; view: OwnVie
   const [renaming, setRenaming] = useState(false);
   const first = async (state: FormState, formData: FormData) => {
     const result = await setDefaultView(state, formData);
-    if (result.ok) say(view.is_default ? "The list opens with everything again." : `${view.name} opens first now.`);
+    if (result.ok) say(view.is_default ? "The list opens as usual again." : `${view.name} opens first now.`);
     return result;
   };
   const rename = async (state: FormState, formData: FormData) => {

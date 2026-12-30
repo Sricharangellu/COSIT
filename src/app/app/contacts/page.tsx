@@ -10,16 +10,17 @@ import { CONTACT_LIST, CONTACT_READ, LISTS, type ContactRow, type ListName } fro
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
 import { count } from "@/lib/vendors";
-import { openRecords } from "@/lib/views";
+import { viewQuery } from "@/lib/views";
 import { createContact } from "../contact-actions";
 import { loadCompanyChoices } from "../_components/company-data";
 import { ContactFields } from "../_components/contact-fields";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadChoices, loadList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ListCount, ListFrame, ListLink, ListPages, ListRows, ListSearch, SortSelect } from "../_components/list-nav";
 import { LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
 import { defaultFilter, loadPageFilter, type PageFilter } from "../_components/page-filter";
+import { ViewBar } from "../_components/view-bar";
 import { ContactsFilter } from "./contacts-filter";
 
 export const metadata: Metadata = { title: "Contacts" };
@@ -46,7 +47,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
   const now = new Date();
   const dates = calendar(filter, now, timeZone);
   const def = LISTS[dates.list];
-  const asked = openRecords(def, toParams(params));
+  const { state: asked, view, changed, own } = await openList(supabase, def, toParams(params), CONTACT_LIST);
   const recruiters = asked.filters.some((f) => f.key === "who");
   const show = asked.filters.filter((f) => f.key === "show");
   const total = (filters: Filter[]) => countList(supabase, CONTACT_LIST, { q: "", filters });
@@ -93,6 +94,17 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
           </ActionForm>
         </Details>
 
+        {inAll || show.length || own.length ? (
+          <ViewBar
+            page={def.page}
+            path={PATH}
+            view={{ id: view.id, name: view.name, query: view.query }}
+            changed={changed}
+            own={own}
+            query={viewQuery(CONTACT_LIST, state)}
+            note={dates.always ? "The date filter below is on. It is not part of a view: it stays on, whichever view you open, until you clear it. To keep dates in a view, use \"Added\" or \"Last contact\" under \"Filters\"." : undefined}
+          />
+        ) : null}
         <nav aria-label="Kinds of contacts" className="flex flex-wrap gap-1">
           <ListLink href={tab("recruiters")} aria-current={recruiters ? "page" : undefined} className={tabClass(recruiters)}>Recruiters ({number(inRecruiters)})</ListLink>
           <ListLink href={tab(null)} aria-current={recruiters ? undefined : "page"} className={tabClass(!recruiters)}>All contacts ({number(inAll)})</ListLink>

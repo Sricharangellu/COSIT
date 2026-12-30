@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cleared, listHref, parseList, writeList, type ListPage } from "./filters";
-import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, JOB_LIST_PLAIN, SUBMISSION_LIST } from "./list-defs";
-import { checkViewQuery, openJobs, openRecords, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
+import { cleared, listHref, parseList, writeList, type ListDef, type ListPage } from "./filters";
+import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, JOB_LIST_PLAIN, LISTS, SUBMISSION_LIST, VIEW_LISTS } from "./list-defs";
+import { checkViewQuery, MENU_ADDRESS, openPage, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
 
 const MINE: OwnView = { id: "aaaaaaaa-0000-4000-8000-000000000001", name: "Good rates", query: "rate=min:65&rate_unit=in:hourly&sort=title&columns=title,rate", is_default: true };
 const GONE = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -75,7 +75,7 @@ describe("saving", () => {
 });
 
 describe("the jobs page", () => {
-  const jobs = (address: string) => openJobs(JOB_LIST, new URLSearchParams(address));
+  const jobs = (address: string) => openPage(JOB_LIST, new URLSearchParams(address), []).state;
   const runs = (address: string) => viewQuery(JOB_LIST, jobs(address));
   it("opens the open jobs, and only what the address says", () => {
     expect(runs("")).toBe("status=in:open");
@@ -95,13 +95,13 @@ describe("the jobs page", () => {
   });
   it("names a view it does not have, and a stage without the job search", () => {
     expect(jobs("view=x-1").ignored).toEqual(["View"]);
-    expect(openJobs(JOB_LIST_PLAIN, new URLSearchParams("stage=approved")).ignored).toEqual(["stage"]);
+    expect(openPage(JOB_LIST_PLAIN, new URLSearchParams("stage=approved"), []).state.ignored).toEqual(["stage"]);
   });
 });
 
-describe("openRecords", () => {
+describe("the pages of companies and contacts", () => {
   const open = (def: typeof COMPANY_LIST | typeof CONTACT_LIST, query: string) => {
-    const state = openRecords(def, new URLSearchParams(query));
+    const { state } = openPage(def, new URLSearchParams(query), []);
     return [writeList(def, { ...state, view: null }), ...state.ignored];
   };
   it("reads the links from before", () => {
@@ -112,5 +112,72 @@ describe("openRecords", () => {
   it("reads its own, and names what it does not know", () => {
     expect(open(COMPANY_LIST, "view=all&kind=in:vendor,client&page=2")).toEqual(["kind=in:vendor,client&page=2"]);
     expect(open(COMPANY_LIST, "kind=nonsense&view=abc")).toEqual(["", "Type", "View"]);
+  });
+});
+
+describe("saved views on jobs, companies and contacts", () => {
+  const own = (query: string, is_default = true): OwnView => ({ id: MINE.id, name: "Mine", query, is_default });
+  const seen = (def: ListDef, address: string, views: OwnView[] = []) => {
+    const { state, view, changed } = openPage(def, new URLSearchParams(address), views);
+    return [view.name, changed, viewQuery(def, state), ...state.ignored];
+  };
+  const JOBS = own("status=in:closed&sort=title");
+  const CLIENTS = own("kind=in:client");
+  const GMAIL = own("email=has:gmail");
+
+  it("the menu opens the default view, else its own list", () => {
+    expect(seen(JOB_LIST, "")).toEqual(["Open jobs", false, "status=in:open"]);
+    expect(seen(JOB_LIST, "", [JOBS])).toEqual(["Mine", false, JOBS.query]);
+    expect(seen(COMPANY_LIST, MENU_ADDRESS.companies)).toEqual(["Vendors", false, "kind=in:vendor"]);
+    expect(seen(COMPANY_LIST, MENU_ADDRESS.companies, [CLIENTS])).toEqual(["Mine", false, CLIENTS.query]);
+    expect(seen(CONTACT_LIST, MENU_ADDRESS.contacts)).toEqual(["Recruiters", false, "who=in:recruiters"]);
+    expect(seen(CONTACT_LIST, MENU_ADDRESS.contacts, [GMAIL])).toEqual(["Mine", false, GMAIL.query]);
+    expect(seen(COMPANY_LIST, MENU_ADDRESS.companies, [{ ...CLIENTS, is_default: false }])[0]).toBe("Vendors");
+  });
+  it("an address without conditions opens the default view too, else everything", () => {
+    expect(seen(COMPANY_LIST, "")).toEqual(["All companies", false, ""]);
+    expect(seen(COMPANY_LIST, "", [CLIENTS])[0]).toBe("Mine");
+  });
+  it("a condition, a link from before or a chosen view always wins over the default", () => {
+    expect(seen(JOB_LIST, "status=all", [JOBS])).toEqual(["All jobs", false, ""]);
+    expect(seen(JOB_LIST, "view=all", [JOBS])).toEqual(["All jobs", false, ""]);
+    expect(seen(JOB_LIST, "stage=approved", [JOBS])).toEqual(["All jobs", true, "stage=in:approved"]);
+    expect(seen(COMPANY_LIST, "kind=vendor", [CLIENTS])).toEqual(["Vendors", false, "kind=in:vendor"]);
+    expect(seen(COMPANY_LIST, `${MENU_ADDRESS.companies}&q=tech`, [CLIENTS])).toEqual(["Vendors", true, "q=tech&kind=in:vendor"]);
+    expect(seen(CONTACT_LIST, "who=recruiters", [GMAIL])).toEqual(["Recruiters", false, "who=in:recruiters"]);
+    expect(seen(CONTACT_LIST, "q=rita", [GMAIL])).toEqual(["All contacts", true, "q=rita"]);
+    expect(seen(CONTACT_LIST, "view=recruiters", [GMAIL])).toEqual(["Recruiters", false, "who=in:recruiters"]);
+  });
+  it("names the ready-made view that the address shows, and what was changed in it", () => {
+    expect(seen(JOB_LIST, "view=all&status=in:open")).toEqual(["Open jobs", false, "status=in:open"]);
+    expect(seen(JOB_LIST, "view=all&status=in:open&sort=title")).toEqual(["Open jobs", true, "status=in:open&sort=title"]);
+    expect(seen(COMPANY_LIST, "view=all&kind=in:client")).toEqual(["All companies", true, "kind=in:client"]);
+  });
+  it("stays the one opened in the links of the page, also when everything was taken out", () => {
+    for (const [def, address, views] of [[JOB_LIST, "", [JOBS]], [COMPANY_LIST, MENU_ADDRESS.companies, [CLIENTS]], [CONTACT_LIST, MENU_ADDRESS.contacts, []], [JOB_LIST, "", []]] as [ListDef, string, OwnView[]][]) {
+      const first = openPage(def, new URLSearchParams(address), views);
+      const again = (state: typeof first.state) => openPage(def, new URLSearchParams(listHref("/x", def, state).split("?")[1]), views);
+      expect(again(first.state)).toEqual(first);
+      expect(again({ ...first.state, filters: [] }).state.filters).toEqual([]);
+    }
+  });
+  it("says when a view is gone", () => expect(seen(COMPANY_LIST, `view=${GONE}`, [CLIENTS])).toEqual(["All companies", false, "", "View"]));
+
+  // The date filter of Contacts brings an order of its own.
+  const withDates = (address: string, views: OwnView[] = [], def = LISTS.contacts_added) => openPage(def, new URLSearchParams(address), views, CONTACT_LIST);
+  it("a view of one's own keeps its order while the date filter is on, and a ready-made one follows the dates", () => {
+    expect(withDates("", [GMAIL]).state.sort).toBe("name");
+    expect(withDates(MENU_ADDRESS.contacts).state.sort).toBe("-added");
+    const { state } = withDates("", [GMAIL]);
+    expect(withDates(listHref("/x", LISTS.contacts_added, state).split("?")[1]!, [GMAIL])).toMatchObject({ changed: false, state: { sort: "name" } });
+    expect(withDates(`view=${MINE.id}&email=has:gmail&sort=-added`, [GMAIL]).changed).toBe(true);
+  });
+  it("saves the order that the dates brought, except the one that needs them", () => {
+    expect(viewQuery(VIEW_LISTS.contacts, withDates("who=recruiters").state)).toBe("who=in:recruiters&sort=-added");
+    const waiting = viewQuery(VIEW_LISTS.contacts, withDates("who=recruiters", [], LISTS.contacts_waiting).state);
+    expect(checkViewQuery(VIEW_LISTS.contacts, waiting)).toEqual({ query: "who=in:recruiters", ignored: [] });
+  });
+  it("saves newest first as such, so that it stays when jobs get a match", () => {
+    expect(viewQuery(VIEW_LISTS.jobs, openPage(JOB_LIST_PLAIN, new URLSearchParams("status=open"), []).state)).toBe("status=in:open&sort=-added");
   });
 });

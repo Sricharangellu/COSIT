@@ -363,6 +363,75 @@ await runInBrowser(
       assert.deepEqual(await ann.locator('aside [aria-current="page"]').allTextContents(), [name]);
     }
     step("vendors and recruiters are searched, filtered, sorted and paged, and the menu opens their tabs");
+
+    // ---- saved views
+    const menu = (name) => ann.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+    const heading = (name) => ann.getByRole("heading", { name, exact: true }).waitFor();
+    const shownView = () => ann.getByLabel("View", { exact: true }).locator("option:checked").innerText();
+    const saveAs = async (name) => {
+      await button("Save as a view").click();
+      const form = formWith("Save view");
+      await form.getByLabel("Name", { exact: true }).fill(name);
+      await form.getByLabel("Open this first").check();
+      await form.getByRole("button", { name: "Save view" }).dblclick();
+      await ann.waitForURL((u) => /^[0-9a-f-]{36}$/.test(u.searchParams.get("view") ?? ""));
+    };
+    await menu("Vendors");
+    await heading("Vendors (3)");
+    assert.equal(await shownView(), "Vendors");
+    assert.equal(await ann.getByText("Changed", { exact: true }).count(), 0, "the menu changed nothing");
+    await ann.waitForFunction(() => document.title.startsWith("Vendors"));
+    await ann.getByRole("link", { name: "End clients", exact: true }).click();
+    await heading("End clients (1)");
+    await ann.waitForFunction(() => document.title.startsWith("End clients"));
+    await saveAs("My clients");
+    await shot(ann, "vendors-7-view");
+    await open("/app");
+    await menu("Vendors");
+    await heading("End clients (1)");
+    assert.equal(await shownView(), "My clients (opens first)");
+    await ann.getByRole("link", { name: "Vendors", exact: true }).last().click();
+    await heading("Vendors (3)");
+    await button("Update My clients").waitFor();
+    for (const [address, title, name] of [["?kind=vendor", "Vendors (3)", "Vendors"], ["?view=all", "All companies (4)", "All companies"], ["?view=vendors", "Vendors (3)", "Vendors"], ["?kind=vendor&from=menu&q=new", "Vendors (1)", "Vendors"]]) {
+      await open(`/app/companies${address}`);
+      await heading(title);
+      assert.equal(await shownView(), name, address);
+    }
+    await menu("Recruiters");
+    await heading("Recruiters (2)");
+    assert.equal(await shownView(), "Recruiters");
+    step("a view of vendors opens first from the menu, a link with a condition wins, and Recruiters is not touched by it");
+
+    const dates = ann.locator("form").filter({ has: ann.getByLabel("Period") });
+    const note = ann.getByText("The date filter below is on. It is not part of a view");
+    assert.equal(await note.count(), 0);
+    await dates.getByLabel("Period").selectOption("last:30");
+    await dates.getByRole("button", { name: "Apply" }).click();
+    await note.waitFor();
+    await saveAs("Newest recruiters");
+    assert.deepEqual(await sql("select query from public.saved_views where page = 'contacts'"), [{ query: "who=in:recruiters&sort=-added" }], "with the order that the dates brought");
+    await note.waitFor();
+    await shot(ann, "vendors-8-dates");
+    await dates.getByRole("button", { name: "Clear filter" }).click();
+    await note.waitFor({ state: "detached" });
+    await open("/app");
+    await menu("Recruiters");
+    await heading("Recruiters (2)");
+    assert.equal(await shownView(), "Newest recruiters (opens first)");
+    assert.equal(await ann.getByLabel("Sort by").inputValue(), "-added");
+    await open("/app/contacts?view=all");
+    await heading("All contacts (3)");
+    await ann.getByLabel("View", { exact: true }).focus();
+    await ann.getByLabel("View", { exact: true }).selectOption({ label: "Newest recruiters (opens first)" });
+    await ann.keyboard.press("Tab");
+    await ann.keyboard.press("Enter");
+    await heading("Recruiters (2)");
+    api.refuse((c) => c.startsWith("GET /rest/v1/saved_views"));
+    await ann.goto(`${base}/app/contacts`);
+    await ann.getByRole("heading", { name: "Something went wrong" }).waitFor();
+    api.refuse(null);
+    step("a view of contacts says that the date filter is no part of it, keeps its order, and views that cannot be read are an error");
     step("lists and choices hold more than 1,000 records, and a failed read is an error, never an empty list");
 
     const long = "Vendor with a very long name for consulting and staffing services across North America";
@@ -373,6 +442,10 @@ await runInBrowser(
         await open(path);
         await ann.locator("main details").evaluateAll((all) => all.forEach((d) => (d.open = true)));
         assert.equal(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${path} fits ${width}`);
+        if (await button("Save as a view").count()) {
+          await button("Save as a view").click();
+          assert.equal(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${path} with the form for a view fits ${width}`);
+        }
         const search = ann.getByLabel(/^Search (companies|contacts)$/);
         if (await search.count()) assert((await search.boundingBox()).width >= 150, `${path}: the search field is usable at ${width}`);
         await shot(ann, `vendors-6-${width}${path.replace(/[0-9a-f-]{36}/, "one").replace(/[/?=]/g, "-")}`);
@@ -390,6 +463,7 @@ await runInBrowser(
     }
     await open("/app/companies?show=all", bob);
     await bob.getByRole("heading", { name: "All companies (0)" }).waitFor();
+    assert.equal(await bob.getByText("My clients").count(), 0);
     const first = bob.locator("form").filter({ has: bob.getByRole("button", { name: "Save company" }) });
     if (!(await first.isVisible())) await bob.getByText("Add a company").click();
     await first.getByLabel("Name", { exact: true }).fill("NewStaff");

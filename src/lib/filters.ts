@@ -251,7 +251,7 @@ const conditionText = (f: Filter) => (ALONE.has(f.op) ? f.op : `${f.op}:${f.valu
 /** Commas and colons need no code in an address, and are easier to read without. */
 const encode = (pairs: string[][]) => new URLSearchParams(pairs).toString().replaceAll("%2C", ",").replaceAll("%3A", ":");
 
-const sortColumn = (def: ListDef, sort: string) => def.columns.find((c) => c.sort && c.key === sort.replace(/^-/, ""));
+export const sortColumn = (def: ListDef, sort: string) => def.columns.find((c) => c.sort && c.key === sort.replace(/^-/, ""));
 export const tableColumns = (def: ListDef) => def.columns.filter((c) => !c.exportOnly && !c.sortOnly);
 
 export function parseList(def: ListDef, params: URLSearchParams): ListState {

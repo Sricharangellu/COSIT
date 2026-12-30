@@ -73,7 +73,7 @@ export async function deleteView(_: FormState, formData: FormData): Promise<Form
   return finish(await supabase.from("saved_views").delete().eq("id", getId(formData)).select("id"), "Nothing was deleted.");
 }
 
-/** Without `id`: the page opens with everything again. */
+/** Without `id`: the page has no default any more. */
 export async function setDefaultView(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const page = pageSchema.safeParse(formData.get("page"));

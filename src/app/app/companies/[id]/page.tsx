@@ -57,7 +57,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <PageHeader
-        back={vendor ? { href: "/app/companies?kind=vendor", label: "Vendors" } : { href: "/app/companies", label: "All companies" }}
+        back={vendor ? { href: "/app/companies?kind=vendor", label: "Vendors" } : { href: "/app/companies?view=all", label: "All companies" }}
         title={company.name}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere">

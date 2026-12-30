@@ -1,4 +1,5 @@
-// The menu of the personal pages, in its order. An entry shows only when its page exists: nav-entries.test.ts compares them.
+// The menu of the personal pages, in its order. "from=menu": MENU_ADDRESS in views.ts, where a default view may open instead.
+// An entry shows only when its page exists: nav-entries.test.ts compares them.
 
 export type NavEntry = {
   href: string;
@@ -15,8 +16,8 @@ const ENTRIES: NavEntry[] = [
   { href: "/app/jobs", label: "Jobs", phone: "Jobs" },
   { href: "/app/submissions", label: "Submissions", phone: "Submissions" },
   { href: "/app/pipeline", label: "Pipeline", phone: "Pipeline" },
-  { href: "/app/companies?kind=vendor", label: "Vendors" },
-  { href: "/app/contacts?who=recruiters", label: "Recruiters" },
+  { href: "/app/companies?kind=vendor&from=menu", label: "Vendors" },
+  { href: "/app/contacts?who=recruiters&from=menu", label: "Recruiters" },
   { href: "/app/resumes", label: "Resumes", jobSearch: true },
   { href: "/app/tasks", label: "Tasks" },
   { href: "/app/settings", label: "Settings" },

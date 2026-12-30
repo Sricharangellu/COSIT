@@ -8,24 +8,38 @@ import { chipsOf, cleared, ignoredText, listHref, sortOptions, without, writeLis
 import { COMPANY_LIST, COMPANY_READ, type CompanyRow } from "@/lib/list-defs";
 import { getTimeZone } from "@/lib/request-timezone";
 import { COMPANY_KIND_PLURAL, RELATIONSHIP_LABEL, RELATIONSHIP_TONE, count } from "@/lib/vendors";
-import { openRecords } from "@/lib/views";
+import { openPage, viewQuery } from "@/lib/views";
 import { createCompany } from "../company-actions";
 import { CompanyFields } from "../_components/company-fields";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadChoices, loadList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ListCount, ListFrame, ListLink, ListPages, ListRows, ListSearch, SortSelect } from "../_components/list-nav";
 import { LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
-
-export const metadata: Metadata = { title: "Vendors & companies" };
+import { ViewBar } from "../_components/view-bar";
 
 const PATH = "/app/companies";
 const def = COMPANY_LIST;
 const number = (n: number) => n.toLocaleString("en-US");
 
+/** The tab of the page. None is right when several types are asked for. */
+function kindOf(state: ListState) {
+  const kinds = state.filters.filter((f) => f.key === "kind");
+  const kind = COMPANY_KINDS.find((k) => kinds.length === 1 && kinds[0]!.op === "in" && kinds[0]!.value === k) ?? null;
+  return { kinds, kind, title: kind ? COMPANY_KIND_PLURAL[kind] : kinds.length ? "Companies" : "All companies" };
+}
+
+/** From the address alone: the menu loads this title ahead on every page, so it must not read the database. "Companies" when only a view knows. */
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const params = toParams(await searchParams);
+  const { state } = openPage(def, params, []);
+  const unknown = !state.filters.length && (!params.size || state.ignored.includes("View"));
+  return { title: unknown ? "Companies" : kindOf(state).title };
+}
+
 export default async function CompaniesPage({ searchParams }: { searchParams: SearchParams }) {
   const { supabase } = await requireUser();
-  const asked = openRecords(def, toParams(await searchParams));
+  const { state: asked, view, changed, own } = await openList(supabase, def, toParams(await searchParams));
   const show = asked.filters.filter((f) => f.key === "show");
   const [list, everything, { choices, names }, timeZone] = await Promise.all([
     loadList<CompanyRow>(supabase, def, asked, COMPANY_READ.join()),
@@ -39,9 +53,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
   const clear = listHref(PATH, def, cleared(state, def));
   const sorts = sortOptions(def);
 
-  const kinds = state.filters.filter((f) => f.key === "kind");
-  /** The tab. None is right when the panel asks for several types. */
-  const kind = COMPANY_KINDS.find((k) => kinds.length === 1 && kinds[0]!.op === "in" && kinds[0]!.value === k) ?? null;
+  const { kinds, kind, title } = kindOf(state);
   const vendors = kind === "vendor";
   const what = vendors ? "vendor" : "company";
   const people = vendors ? "recruiter" : "contact";
@@ -50,7 +62,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
   return (
     <ListFrame>
       <PageHeader
-        title={`${kind ? COMPANY_KIND_PLURAL[kind] : kinds.length ? "Companies" : "All companies"} (${number(list.total)})`}
+        title={`${title} (${number(list.total)})`}
         description={vendors ? "The staffing vendors you work with." : "Staffing vendors, end clients and direct employers."}
       />
       <div className="space-y-4">
@@ -62,6 +74,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Se
           </ActionForm>
         </Details>
 
+        {everything || show.length || own.length ? <ViewBar page={def.page} path={PATH} view={{ id: view.id, name: view.name, query: view.query }} changed={changed} own={own} query={viewQuery(def, state)} /> : null}
         <nav aria-label="Types of companies" className="flex flex-wrap gap-1">
           {[...COMPANY_KINDS, null].map((k) => {
             const current = k ? kind === k : !kinds.length;

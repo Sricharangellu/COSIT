@@ -355,6 +355,67 @@ for (const jobSearch of [false, true]) await runInBrowser(
     assert.equal(/Stage|Best match/.test(jobs.lines[0]), jobSearch && !jobs.lines[0].includes("Best match"));
     await shot(page, `filters-6-jobs${jobSearch ? "-js" : ""}`);
     step("jobs have the same filters, count, pages and file");
+
+    const shownView = () => page.getByLabel("View", { exact: true }).locator("option:checked").innerText();
+    const menu = (name) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+    assert.equal(await shownView(), "All jobs");
+    await page.getByText("Changed", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Save as a view" }).click();
+    api.refuse((call) => call.startsWith("POST /rest/v1/saved_views"));
+    await saving.getByLabel("Name").fill("Austin");
+    await saving.getByLabel("Open this first, when you choose Jobs in the menu").check();
+    await saving.getByRole("button", { name: "Save view" }).click();
+    await saving.getByRole("alert").first().waitFor();
+    assert.equal(await saving.getByLabel("Name").inputValue(), "Austin");
+    assert(await saving.getByLabel("Open this first").isChecked(), "a failed save keeps the choice too");
+    api.refuse(null);
+    await saving.getByRole("button", { name: "Save view" }).dblclick();
+    await page.waitForURL((u) => /^[0-9a-f-]{36}$/.test(u.searchParams.get("view") ?? ""));
+    assert.deepEqual(await sql("select page, name, query, is_default from public.saved_views"), [{ page: "jobs", name: "Austin", query: `location=has:austin${jobSearch ? "" : "&sort=-added"}`, is_default: true }]);
+    await open("/app");
+    await menu("Jobs");
+    await count("1 of 1,248 jobs");
+    assert.equal(await shownView(), "Austin (opens first)");
+    await shot(page, `filters-7-jobs-view${jobSearch ? "-js" : ""}`);
+    assert.equal((await download(page.getByRole("link", { name: "Export CSV" }))).lines.length, 2, "the file holds the view");
+    for (const [address, found, name] of [["?status=all", "1,248 jobs", "All jobs"], ["?view=all", "1,248 jobs", "All jobs"], ["?status=open", "1,247 of 1,248 jobs", "Open jobs"], ["?view=all&title=has:bulk", "1,234 of 1,248 jobs", "All jobs"]]) {
+      await open(`/app/jobs${address}`);
+      await count(found);
+      assert.equal(await shownView(), name, address);
+    }
+    await open("/app/jobs");
+    await page.getByRole("navigation", { name: "Job status" }).getByRole("link", { name: "Closed", exact: true }).click();
+    await page.getByRole("button", { name: "Update Austin" }).click();
+    await page.getByRole("status").filter({ hasText: "View updated." }).waitFor();
+    await until(async () => (await sql("select query from public.saved_views"))[0].query.includes("status=in:closed"), "the view is saved again");
+    await page.getByText("Manage views").click();
+    await page.getByRole("button", { name: "Rename Austin" }).click();
+    await page.getByLabel("New name").fill("Closed in Austin");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await page.getByRole("button", { name: /^Do not open first/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("status").filter({ hasText: "The list opens as usual again." }).waitFor();
+    await menu("Jobs");
+    await count("1,247 of 1,248 jobs");
+    assert.equal(await shownView(), "Open jobs");
+    assert.equal(await page.getByText("Changed", { exact: true }).count(), 0);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.getByRole("button", { name: "Save as a view" }).click();
+    await fits("jobs with the form for a view");
+    await shot(page, `filters-8-jobs-phone${jobSearch ? "-js" : ""}`);
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.getByLabel("View", { exact: true }).selectOption({ label: "Closed in Austin" });
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await count("1 of 1,248 jobs");
+    if (!(await page.getByRole("button", { name: "Delete Closed in Austin" }).isVisible())) await page.getByText("Manage views").click();
+    await page.getByRole("button", { name: "Delete Closed in Austin" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.waitForURL((u) => u.searchParams.get("view") === "all");
+    await count("1,248 jobs");
+    await open("/app/jobs", bob.page);
+    await count("1 of 1 job", bob.page);
+    assert.equal(await bob.page.getByText("Austin").count(), 0);
+    step("views of jobs: saved, opened first by the menu but not by a link with a condition, updated, renamed, deleted");
   },
   { companies: false, jobSearch },
 );

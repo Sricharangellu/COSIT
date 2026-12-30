@@ -8,14 +8,15 @@ import { chipsOf, cleared, ignoredText, listHref, sortOptions, without, type Lis
 import { scoreJob, type Posting } from "@/lib/job-score";
 import { JOB_STAGES, JOB_STAGE_LABEL } from "@/lib/job-search";
 import { EMPLOYMENT_TYPE_LABEL, JOB_STATUSES, JOB_STATUS_LABEL, findDuplicateSubmissions, furthestSubmission, type SubmissionStatus } from "@/lib/domain";
-import { JOB_LIST_MATCHED, JOB_LIST_PLAIN, JOB_READ, type JobRow } from "@/lib/list-defs";
-import { openJobs } from "@/lib/views";
+import { JOB_LIST_MATCHED, JOB_LIST_PLAIN, JOB_READ, VIEW_LISTS, type JobRow } from "@/lib/list-defs";
+import { viewQuery } from "@/lib/views";
 import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
-import { countList, loadAll, loadChoices, loadList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { countList, loadAll, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ExportLink, ListCount, ListFrame, ListLink, ListPages, ListRows, SortSelect } from "../_components/list-nav";
 import { POSTING, all, loadMe } from "../_components/search-data";
 import { ScoreBadge, StageBadge, StatusBadge } from "../_components/status";
+import { ViewBar } from "../_components/view-bar";
 
 export const metadata: Metadata = { title: "Jobs" };
 
@@ -29,7 +30,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
   const stages = jobSearchEnabled();
   const def = stages ? JOB_LIST_MATCHED : JOB_LIST_PLAIN;
   const list = stages ? "jobs_matched" : "jobs";
-  const asked = openJobs(def, toParams(await searchParams));
+  const { state: asked, view, changed, own } = await openList(supabase, def, toParams(await searchParams));
   const postings = (ids?: string[]) =>
     all<Scored>((from, to) => {
       const query = supabase.from("jobs").select(`id, ${POSTING}`);
@@ -85,6 +86,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SearchP
         }
       />
       <div className="space-y-4">
+        {everything || own.length ? <ViewBar page={def.page} path={PATH} view={{ id: view.id, name: view.name, query: view.query }} changed={changed} own={own} query={viewQuery(VIEW_LISTS.jobs, state)} /> : null}
         <nav aria-label="Job status" className="flex flex-wrap gap-1">
           {[...JOB_STATUSES, null].map((s) => (
             <ListLink
