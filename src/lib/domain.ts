@@ -56,7 +56,7 @@ export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
-/** Columns shown on the pipeline board, in order. */
+/** Those that are not closed, in order. */
 export const PIPELINE_COLUMNS: SubmissionStatus[] = [
   "prospect",
   "submitted",
@@ -124,25 +124,6 @@ export function wouldDuplicate<T extends SubmissionLike>(
 ): T | null {
   if (!SENT_TO_CLIENT.has(nextStatus)) return null;
   return submissions.find((s) => s.id !== submissionId && SENT_TO_CLIENT.has(s.status)) ?? null;
-}
-
-export type PipelineStats = {
-  total: number;
-  byStatus: Record<SubmissionStatus, number>;
-  active: number;
-};
-
-/** Counts by current status. No rates: a rejected submission does not say whether there was an interview first. */
-export function pipelineStats(submissions: { status: SubmissionStatus }[]): PipelineStats {
-  const byStatus = Object.fromEntries(SUBMISSION_STATUSES.map((s) => [s, 0])) as Record<
-    SubmissionStatus,
-    number
-  >;
-  for (const { status } of submissions) byStatus[status] += 1;
-  const active = submissions.filter(
-    (s) => !CLOSED_STATUSES.includes(s.status) && s.status !== "accepted",
-  ).length;
-  return { total: submissions.length, byStatus, active };
 }
 
 /** The submission that got furthest. A closed one only when no other is left. */
