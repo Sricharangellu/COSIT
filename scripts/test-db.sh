@@ -24,7 +24,7 @@ same_as_migrations() { # <apply or trial script> <expected middle part>
 }
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
-# The migrations from 20261227000000 on have no release script yet. Add theirs here when they get one.
+# The scripts of 20261227000000 to 20261230200000 are made and tried by scripts/release-sql.mjs, further down.
 for v in 20261222000000 20261223000000 20261224000000 20261225000000 20261226000000; do
   f=$(ls supabase/migrations/"$v"_*.sql)
   echo "-- ===== $(basename "$f" .sql)"
@@ -46,6 +46,7 @@ for pair in "20261226300000 suggestions" "20261226400000 filters"; do
   same_as_migrations "supabase/release/${name}_apply.sql" "$body"
   same_as_migrations "supabase/release/${name}_trial.sql" "$body"
 done
+node scripts/release-sql.mjs --check
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
