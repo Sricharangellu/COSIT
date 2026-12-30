@@ -1,78 +1,79 @@
-import { must } from "@/lib/query";
-import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Badge, Details, EmptyState, PageHeader, buttonClass, cn, formatDate } from "@/components/ui";
+import { Badge, Details, EmptyState, PageHeader, buttonClass, formatDate } from "@/components/ui";
+import { parsePeriod, periodInstants } from "@/lib/activity-period";
 import { requireUser } from "@/lib/auth";
-import { containsText, needsFollowUp } from "@/lib/domain";
-import type { ContactListRow } from "@/lib/types";
+import { needsFollowUp } from "@/lib/domain";
+import { chipsOf, cleared, ignoredText, listHref, sortOptions, without, writeList, type Filter, type ListState } from "@/lib/filters";
+import { CONTACT_LIST, CONTACT_READ, LISTS, type ContactRow, type ListName } from "@/lib/list-defs";
+import { getTimeZone } from "@/lib/request-timezone";
+import { dayKey } from "@/lib/timezone";
 import { count } from "@/lib/vendors";
+import { openRecords } from "@/lib/views";
 import { createContact } from "../contact-actions";
 import { loadCompanyChoices } from "../_components/company-data";
 import { ContactFields } from "../_components/contact-fields";
-import { defaultFilter, loadPageFilter } from "../_components/page-filter";
-import { all } from "../_components/search-data";
-import { ShowSelect, listHref, readShow } from "../_components/show-select";
-import { parsePeriod, periodInstants } from "@/lib/activity-period";
-import { dayKey } from "@/lib/timezone";
+import { FilterChips } from "../_components/filter-chips";
+import { FilterButton, FilterPanel } from "../_components/filter-panel";
+import { countList, loadChoices, loadList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
+import { ListCount, ListFrame, ListLink, ListPages, ListRows, ListSearch, SortSelect } from "../_components/list-nav";
+import { LeftOut, ShowSelect, tabClass, withOnly } from "../_components/list-parts";
+import { defaultFilter, loadPageFilter, type PageFilter } from "../_components/page-filter";
 import { ContactsFilter } from "./contacts-filter";
 
 export const metadata: Metadata = { title: "Contacts" };
 
-const COLUMNS = "id, full_name, title, email, phone, company_id, company_name, last_contacted_at, archived_at";
-type Row = Pick<ContactListRow, "id" | "full_name" | "title" | "email" | "phone" | "company_id" | "company_name" | "last_contacted_at" | "archived_at">;
-/** A contact at a vendor, or one who handles a submission. */
-const RECRUITER = "company_kind.eq.vendor,submission_count.gt.0";
+const PATH = "/app/contacts";
+const number = (n: number) => n.toLocaleString("en-US");
 
-export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string; who?: string; show?: string }> }) {
-  const { supabase } = await requireUser();
-  const sp = await searchParams;
-  const q = String(sp.q ?? "").trim().slice(0, 100);
-  const recruiters = sp.who === "recruiters";
-  const show = readShow(sp.show);
-  const [filter, timeZone] = await Promise.all([loadPageFilter(supabase, "contacts"), getTimeZone()]);
-  const now = new Date();
+/** The calendar filter, which COSIT remembers for this page: the list it needs, with its order, and the condition. */
+function calendar(filter: PageFilter, now: Date, timeZone: string): { list: ListName; always?: string[] } {
   const period = periodInstants(parsePeriod(filter.period)!, now, timeZone);
-  /** One tab, without the search and the dates. */
-  const tab = (onlyRecruiters: boolean, columns: string, options?: { count: "exact"; head: true }) => {
-    let query = supabase.from("contact_list").select(columns, options);
-    if (onlyRecruiters) query = query.or(RECRUITER);
-    if (show === "in-use") query = query.is("archived_at", null);
-    if (show === "archived") query = query.not("archived_at", "is", null);
-    return query;
-  };
-  const total = async (onlyRecruiters: boolean) => {
-    const result = await tab(onlyRecruiters, "id", { count: "exact", head: true });
-    must({ ...result, data: true });
-    return result.count ?? 0;
-  };
-  const rows = (from: number, to: number) => {
-    let query = tab(recruiters, COLUMNS);
-    if (filter.field === "not_contacted") {
-      // Of all time: never. Those who waited longest come first.
-      query = period ? query.or(`last_contacted_at.is.null,last_contacted_at.lt.${new Date(period.start).toISOString()}`) : query.is("last_contacted_at", null);
-      query = query.order("last_contacted_at", { nullsFirst: true });
-    } else if (period) {
-      const column = filter.field === "created" ? "created_at" : "last_contacted_at";
-      query = query.gte(column, new Date(period.start).toISOString()).lt(column, new Date(period.end).toISOString()).order(column, { ascending: false });
-    }
-    if (q) query = query.or(containsText(["full_name", "email", "title"], q));
-    return query.order("full_name").order("id").range(from, to);
-  };
-  const filtered = period !== null || filter.field === "not_contacted";
-  const [contacts, companies, inRecruiters, inAll] = await Promise.all([all<Row>(rows), loadCompanyChoices(supabase), total(true), total(false)]);
-  const what = recruiters ? "recruiter" : "contact";
+  const at = (time: number | string | Date) => `"${new Date(time).toISOString()}"`;
+  if (filter.field === "not_contacted") {
+    // Of all time: never. Those who waited longest come first.
+    return { list: "contacts_waiting", always: [`last_contacted_at.is.null${period ? `,last_contacted_at.lt.${at(period.start)}` : ""}`] };
+  }
+  if (!period) return { list: "contacts" };
+  const [list, column] = filter.field === "created" ? (["contacts_added", "created_at"] as const) : (["contacts_contacted", "last_contacted_at"] as const);
+  return { list, always: [`and(${column}.gte.${at(period.start)},${column}.lt.${at(period.end)})`] };
+}
+
+export default async function ContactsPage({ searchParams }: { searchParams: SearchParams }) {
+  const { supabase } = await requireUser();
+  const [params, filter, timeZone] = await Promise.all([searchParams, loadPageFilter(supabase, "contacts"), getTimeZone()]);
+  const now = new Date();
+  const dates = calendar(filter, now, timeZone);
+  const def = LISTS[dates.list];
+  const asked = openRecords(def, toParams(params));
+  const recruiters = asked.filters.some((f) => f.key === "who");
+  const show = asked.filters.filter((f) => f.key === "show");
+  const total = (filters: Filter[]) => countList(supabase, CONTACT_LIST, { q: "", filters });
+  const [list, companies, inRecruiters, inAll, { choices, names }] = await Promise.all([
+    loadList<ContactRow>(supabase, { ...def, always: dates.always }, asked, CONTACT_READ.join()),
+    loadCompanyChoices(supabase),
+    total(withOnly(show, "who", "recruiters")),
+    total(show),
+    loadChoices(supabase, def, asked),
+  ]);
+  const state: ListState = { ...asked, page: list.page };
+  const href = (change: Partial<ListState>) => listHref(PATH, def, { ...state, ...change });
+  const tab = (who: string | null) => href({ filters: withOnly(state.filters, "who", who), page: 1 });
+  const chips = chipsOf(def, state, names).map((c) => ({ ...c, href: listHref(PATH, def, without(def, state, c.key)) }));
+  const clear = listHref(PATH, def, cleared(state, def));
+  const sorts = sortOptions(def);
+  const everything = recruiters ? inRecruiters : inAll;
   const others = inAll - inRecruiters;
 
   return (
-    <div className="space-y-6">
+    <ListFrame>
       <PageHeader
-        title={`${recruiters ? "Recruiters" : "All contacts"} (${contacts.length.toLocaleString("en-US")})`}
+        title={`${recruiters ? "Recruiters" : "All contacts"} (${number(list.total)})`}
         description={recruiters ? "People at your vendors, and everyone who handles a submission." : "Recruiters, account managers and hiring managers."}
         action={
           <div className="flex flex-wrap gap-2">
-            {contacts.length > 0 || inAll > 0 || filtered ? (
+            {inAll > 0 || show.length ? (
               <a href="/app/contacts/export" download className={buttonClass.secondary}>
                 Export all (CSV)
               </a>
@@ -83,124 +84,114 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           </div>
         }
       />
+      <div className="space-y-4">
+        <Details summary={`Add a ${recruiters ? "recruiter" : "contact"}`} open={!inAll && !show.length}>
+          <ActionForm action={createContact} className="space-y-4">
+            <input type="hidden" name="$redirect" value="detail" />
+            <ContactFields companies={companies} />
+            <SubmitButton>Save contact</SubmitButton>
+          </ActionForm>
+        </Details>
 
-      <Details summary={`Add a ${what}`} open={inAll === 0 && show === "in-use"}>
-        <ActionForm action={createContact} className="space-y-4">
-          <input type="hidden" name="$redirect" value="detail" />
-          <ContactFields companies={companies} />
-          <SubmitButton>Save contact</SubmitButton>
-        </ActionForm>
-      </Details>
-
-      <div className="space-y-2">
         <nav aria-label="Kinds of contacts" className="flex flex-wrap gap-1">
-          <Tab href={listHref("/app/contacts", { who: "recruiters", q, show })} current={recruiters}>Recruiters ({inRecruiters})</Tab>
-          <Tab href={listHref("/app/contacts", { q, show })} current={!recruiters}>All contacts ({inAll})</Tab>
+          <ListLink href={tab("recruiters")} aria-current={recruiters ? "page" : undefined} className={tabClass(recruiters)}>Recruiters ({number(inRecruiters)})</ListLink>
+          <ListLink href={tab(null)} aria-current={recruiters ? undefined : "page"} className={tabClass(!recruiters)}>All contacts ({number(inAll)})</ListLink>
         </nav>
         {recruiters && others > 0 ? (
           <p className="text-sm text-slate-600">
             {count(others, "contact")} {others === 1 ? "is" : "are"} not at a vendor.{" "}
-            <Link href={listHref("/app/contacts", { q, show })} className="text-indigo-600 hover:underline">Show all contacts</Link>
+            <ListLink href={tab(null)} className="text-indigo-600 hover:underline">Show all contacts</ListLink>
           </p>
         ) : null}
-      </div>
-
-      <form className="flex max-w-xl flex-wrap items-center gap-2">
-        {recruiters ? <input type="hidden" name="who" value="recruiters" /> : null}
-        <ShowSelect value={show} />
-        <label htmlFor="contact-search" className="sr-only">Search contacts</label>
-        <input
-          key={q}
-          id="contact-search"
-          name="q"
-          defaultValue={q}
-          placeholder="Search name, email or title"
-          className="block min-w-0 flex-1 basis-40 rounded-md border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300 ring-inset"
-        />
-        <button type="submit" className={buttonClass.secondary}>Search</button>
-        {q || show !== "in-use" ? <Link href={listHref("/app/contacts", { who: recruiters ? "recruiters" : null })} className={buttonClass.ghost}>Clear</Link> : null}
-      </form>
-
-      <ContactsFilter current={filter} initial={defaultFilter("contacts")} today={dayKey(now, timeZone)} timeZone={timeZone} />
-
-      {contacts.length === 0 ? (
-        <EmptyState title={q || filtered || inAll > 0 || show !== "in-use" ? "No matches" : "No contacts yet"}>
-          {filtered ? (
-            "No contact fits this filter. Choose another period or press Clear filter to see all contacts."
-          ) : q ? (
-            "Try a different search."
-          ) : show === "archived" ? (
-            "Nobody here is archived."
-          ) : inAll > 0 ? (
-            "None of your contacts is at a vendor or handles a submission yet."
-          ) : (
-            <>
-              Add the recruiters you work with, or{" "}
-              <Link href="/app/contacts/suggestions" className="text-indigo-600 hover:underline">
-                pick them from your Gmail
-              </Link>
-              .
-            </>
-          )}
-        </EmptyState>
-      ) : (
-        <div className="overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">{recruiters ? "Vendor" : "Company"}</th>
-                <th className="hidden px-4 py-3 lg:table-cell">Email</th>
-                <th className="hidden px-4 py-3 lg:table-cell">Phone</th>
-                <th className="px-4 py-3">Last contact</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {contacts.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <Link href={`/app/contacts/${c.id}`} className="font-medium hover:text-indigo-700">
-                      {c.full_name}
-                    </Link>{" "}
-                    {c.archived_at ? <Badge>Archived</Badge> : null}
-                    {c.title ? <p className="text-xs text-slate-500">{c.title}</p> : null}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {c.company_id ? (
-                      <Link href={`/app/companies/${c.company_id}`} className="line-clamp-2 wrap-anywhere hover:text-indigo-700">
-                        {c.company_name}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">
-                    {c.email ? <a href={`mailto:${c.email}`} className="hover:text-indigo-700">{c.email}</a> : "—"}
-                  </td>
-                  <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">
-                    {c.phone ? <a href={`tel:${c.phone}`} className="hover:text-indigo-700">{c.phone}</a> : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {needsFollowUp(c.last_contacted_at, now) ? (
-                      <Badge tone="amber">{c.last_contacted_at ? formatDate(c.last_contacted_at, false, timeZone) : "Never"}</Badge>
-                    ) : (
-                      <span className="text-slate-600">{formatDate(c.last_contacted_at, false, timeZone)}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <LeftOut>{ignoredText(state.ignored)}</LeftOut>
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch path={PATH} label="Search contacts" placeholder="Search" q={state.q} kept={writeList(def, { ...state, q: "", page: 1 })} />
+          <FilterButton count={chips.length} />
+          <ShowSelect path={PATH} def={def} state={state} />
+          <SortSelect options={sorts} value={state.sort} hrefs={Object.fromEntries(sorts.map((o) => [o.value, href({ sort: o.value, page: 1 })]))} />
         </div>
-      )}
-    </div>
-  );
-}
-
-function Tab({ href, current, children }: { href: string; current: boolean; children: React.ReactNode }) {
-  return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={cn("rounded-md px-3 py-1.5 text-sm", current ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-200")}>
-      {children}
-    </Link>
+        <FilterPanel list={dates.list} path={PATH} state={state} choices={choices} />
+        <ContactsFilter current={filter} initial={defaultFilter("contacts")} today={dayKey(now, timeZone)} timeZone={timeZone} />
+        <FilterChips chips={chips} clear={clear} />
+        <ListCount>
+          {chips.length || dates.always ? `${number(list.total)} of ` : ""}{count(everything, recruiters ? "recruiter" : "contact")}
+        </ListCount>
+        <ListRows>
+          {list.rows.length ? (
+            <div className="overflow-x-auto rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500 uppercase">
+                  <tr>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">{recruiters ? "Vendor" : "Company"}</th>
+                    <th className="hidden px-4 py-3 lg:table-cell">Email</th>
+                    <th className="hidden px-4 py-3 lg:table-cell">Phone</th>
+                    <th className="px-4 py-3">Last contact</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {list.rows.map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3">
+                        <Link href={`/app/contacts/${c.id}`} className="font-medium hover:text-indigo-700">
+                          {c.full_name}
+                        </Link>{" "}
+                        {c.archived_at ? <Badge>Archived</Badge> : null}
+                        {c.title ? <p className="text-xs text-slate-500">{c.title}</p> : null}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {c.company_id ? (
+                          <Link href={`/app/companies/${c.company_id}`} className="line-clamp-2 wrap-anywhere hover:text-indigo-700">
+                            {c.company_name}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">
+                        {c.email ? <a href={`mailto:${c.email}`} className="hover:text-indigo-700">{c.email}</a> : "—"}
+                      </td>
+                      <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">
+                        {c.phone ? <a href={`tel:${c.phone}`} className="hover:text-indigo-700">{c.phone}</a> : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {needsFollowUp(c.last_contacted_at, now) ? (
+                          <Badge tone="amber">{c.last_contacted_at ? formatDate(c.last_contacted_at, false, timeZone) : "Never"}</Badge>
+                        ) : (
+                          <span className="text-slate-600">{formatDate(c.last_contacted_at, false, timeZone)}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState title={chips.length || dates.always || show.length || inAll ? "No matches" : "No contacts yet"}>
+              {dates.always ? (
+                "No contact fits this filter. Choose another period or press Clear filter to see all contacts."
+              ) : chips.length ? (
+                <>
+                  Remove a filter above, or clear all. <ListLink href={clear} className="text-indigo-700 underline">Clear all filters</ListLink>
+                </>
+              ) : show.length ? (
+                "Nobody here is archived."
+              ) : inAll ? (
+                "None of your contacts is at a vendor or handles a submission yet."
+              ) : (
+                <>
+                  Add the recruiters you work with, or{" "}
+                  <Link href="/app/contacts/suggestions" className="text-indigo-600 hover:underline">
+                    pick them from your Gmail
+                  </Link>
+                  .
+                </>
+              )}
+            </EmptyState>
+          )}
+        </ListRows>
+        <ListPages page={state.page} size={PAGE_SIZE} total={list.total} previous={href({ page: state.page - 1 })} next={href({ page: state.page + 1 })} />
+      </div>
+    </ListFrame>
   );
 }

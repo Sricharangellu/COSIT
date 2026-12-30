@@ -7,18 +7,16 @@ import { visibleColumns, type Column, type Field, type ListDef, type ListPage, t
 import { JOB_STAGE_LABEL, JOB_STAGES } from "@/lib/job-search";
 import { STAGE_LABEL, STAGES, type Stage } from "@/lib/stages";
 import { dayKey } from "@/lib/timezone";
-import type { Company, CompanyListRow, ContactListRow, JobListRow, SubmissionListRow } from "@/lib/types";
+import type { CompanyListRow, ContactListRow, JobListRow, SubmissionListRow } from "@/lib/types";
+import { RELATIONSHIP_LABEL, RELATIONSHIPS } from "@/lib/vendors";
 
 // What can be filtered, sorted, shown and exported on each list. No I/O here. A column that is not here never reaches a query.
 /** Nothing is left to do for these. */
 export const OVER: Stage[] = ["hired", "rejected", "withdrawn"];
-/** Mirrors companies.relationship. */
-const RELATIONSHIPS = { active: "Active", preferred: "Preferred", paused: "Paused", avoid: "Do not use" } as const satisfies Record<NonNullable<Company["relationship"]>, string>;
 
 type JobPart = Pick<JobListRow, "reference_id" | "source_url" | "location" | "work_mode" | "employment_type" | "source" | "platform" | "end_client_id" | "company_name">;
 
 const optionsOf = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((value) => ({ value, label: labels[value] }));
-const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
 const SIZE: [string, string] = ["lowest first", "highest first"];
 const STEPS: [string, string] = ["first step first", "last step first"];
 const day = (at: string | null, timeZone: string) => (at ? dayKey(new Date(at), timeZone) : null);
@@ -53,7 +51,7 @@ export const SUBMISSION_LIST: ListDef<SubmissionListRow> = {
     { key: "title", label: "Title", group: "Job", type: "text", column: "job_title" },
     ...JOB_DETAILS,
     { key: "vendor", label: "Vendor", group: "Vendor", type: "choice", column: "vendor_id", from: "companies", none: "Direct application" },
-    { key: "relationship", label: "Relationship", group: "Vendor", type: "choice", column: "vendor_relationship", options: optionsOf(keysOf(RELATIONSHIPS), RELATIONSHIPS), none: "Not set" },
+    { key: "relationship", label: "Relationship", group: "Vendor", type: "choice", column: "vendor_relationship", options: optionsOf(RELATIONSHIPS, RELATIONSHIP_LABEL), none: "Not set" },
     { key: "recruiter", label: "Recruiter", group: "Recruiter", type: "choice", column: "recruiter_id", from: "contacts", none: "No recruiter" },
     { key: "recruiter_name", label: "Recruiter name", group: "Recruiter", type: "text", column: "recruiter_name" },
     { key: "recruiter_email", label: "Recruiter email", group: "Recruiter", type: "text", column: "recruiter_email" },
@@ -140,6 +138,12 @@ export const JOB_LIST_PLAIN: ListDef<JobListRow> = {
   columns: JOB_LIST.columns.filter((c) => c.key !== "stage"),
 };
 
+/** What was archived is left out until someone asks for it. */
+const SHOW: Field<Pick<CompanyListRow, "archived_at">> = {
+  key: "show", label: "Show", group: "Show", type: "choice", column: "archived_at", outside: true, absent: "used",
+  options: [{ value: "used", label: "In use", when: "archived_at.is.null" }, { value: "archived", label: "Archived", when: "archived_at.not.is.null" }],
+};
+
 export const COMPANY_LIST: ListDef<CompanyListRow> = {
   page: "companies",
   noun: ["company", "companies"],
@@ -147,16 +151,16 @@ export const COMPANY_LIST: ListDef<CompanyListRow> = {
   fields: [
     { key: "name", label: "Name", group: "Company", type: "text", column: "name" },
     { key: "kind", label: "Type", group: "Company", type: "choice", column: "kind", options: optionsOf(COMPANY_KINDS, COMPANY_KIND_LABEL) },
-    { key: "relationship", label: "Relationship", group: "Company", type: "choice", column: "relationship", options: optionsOf(keysOf(RELATIONSHIPS), RELATIONSHIPS), none: "Not set" },
+    { key: "relationship", label: "Relationship", group: "Company", type: "choice", column: "relationship", options: optionsOf(RELATIONSHIPS, RELATIONSHIP_LABEL), none: "Not set" },
     { key: "location", label: "Location", group: "Company", type: "text", column: "location" },
-    { key: "archived", label: "Archived", group: "Company", type: "flag", column: "archived_at", flag: "filled" },
+    SHOW,
     { key: "last_activity", label: "Last activity", group: "Dates", type: "time", column: "last_activity_at" },
     { key: "added", label: "Added", group: "Dates", type: "time", column: "created_at" },
   ],
   columns: [
     { key: "name", label: "Name", shown: true, fixed: true, sort: ["name"], text: (r) => r.name },
     { key: "kind", label: "Type", shown: true, sort: ["kind"], text: (r) => COMPANY_KIND_LABEL[r.kind] },
-    { key: "relationship", label: "Relationship", shown: true, sort: ["relationship"], text: (r) => labelOf(RELATIONSHIPS, r.relationship) },
+    { key: "relationship", label: "Relationship", shown: true, sort: ["relationship"], text: (r) => labelOf(RELATIONSHIP_LABEL, r.relationship) },
     { key: "recruiters", label: "Recruiters", shown: true, sort: ["recruiter_count"], ends: SIZE, text: (r) => String(r.recruiter_count) },
     { key: "submissions", label: "Submissions", shown: true, sort: ["submission_count"], ends: SIZE, text: (r) => String(r.submission_count) },
     { key: "open", label: "Open submissions", sort: ["open_submission_count"], ends: SIZE, text: (r) => String(r.open_submission_count) },
@@ -177,11 +181,13 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
   noun: ["contact", "contacts"],
   source: "contact_list",
   fields: [
+    // A contact at a vendor, or one who handles a submission.
+    { key: "who", label: "Kind of contact", group: "Contact", type: "choice", column: "company_kind", outside: true, options: [{ value: "recruiters", label: "Recruiters", when: "company_kind.eq.vendor,submission_count.gt.0" }] },
+    SHOW,
     { key: "name", label: "Name", group: "Contact", type: "text", column: "full_name" },
     { key: "email", label: "Email", group: "Contact", type: "text", column: "email" },
     { key: "phone", label: "Phone", group: "Contact", type: "text", column: "phone", phone: true },
     { key: "company", label: "Company", group: "Contact", type: "choice", column: "company_id", from: "companies", none: "No company" },
-    { key: "archived", label: "Archived", group: "Contact", type: "flag", column: "archived_at", flag: "filled" },
     { key: "last_contact", label: "Last contact", group: "Dates", type: "time", column: "last_contacted_at" },
     { key: "last_activity", label: "Last activity", group: "Dates", type: "time", column: "last_activity_at" },
     { key: "added", label: "Added", group: "Dates", type: "time", column: "created_at" },
@@ -202,6 +208,15 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
   phoneColumn: "phone",
 };
 
+// With the calendar filter of the page, that date sorts the list until the person chooses another order. The page adds the dates themselves.
+const CONTACT_LIST_ADDED: ListDef<ContactListRow> = { ...CONTACT_LIST, defaultSort: "-added" };
+const CONTACT_LIST_CONTACTED: ListDef<ContactListRow> = { ...CONTACT_LIST, defaultSort: "-last_contact" };
+const CONTACT_LIST_WAITING: ListDef<ContactListRow> = {
+  ...CONTACT_LIST,
+  columns: [{ key: "waiting", label: "Waiting longest", sortOnly: true, sort: ["last_contacted_at", "full_name"], emptyFirst: true, text: () => null }, ...CONTACT_LIST.columns],
+  defaultSort: "waiting",
+};
+
 /** What the pages and files read, instead of everything: notes and descriptions are long. */
 export const SUBMISSION_READ = [
   "id", "job_id", "job_title", "company_name", "vendor_id", "vendor_name", "recruiter_name", "rate", "rate_unit", "status", "pipeline_stage", "rtr", "rtr_expires_on", "submitted_at",
@@ -212,10 +227,17 @@ export const JOB_READ = [
   "id", "title", "company_name", "status", "stage", "submission_count", "sent_count", "location", "work_mode", "employment_type", "reference_id", "source", "posted_on", "created_at",
 ] as const satisfies readonly (keyof JobListRow)[];
 export type JobRow = Pick<JobListRow, (typeof JOB_READ)[number]>;
+export const COMPANY_READ = ["id", "name", "kind", "location", "relationship", "archived_at", "recruiter_count", "submission_count", "last_activity_at"] as const satisfies readonly (keyof CompanyListRow)[];
+export type CompanyRow = Pick<CompanyListRow, (typeof COMPANY_READ)[number]>;
+export const CONTACT_READ = ["id", "full_name", "title", "email", "phone", "company_id", "company_name", "last_contacted_at", "archived_at"] as const satisfies readonly (keyof ContactListRow)[];
+export type ContactRow = Pick<ContactListRow, (typeof CONTACT_READ)[number]>;
 
 /** By name, because a definition holds functions and so cannot go from the server to the browser. */
-export type ListName = ListPage | "jobs_matched";
-export const LISTS: Record<ListName, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
+export type ListName = ListPage | "jobs_matched" | "contacts_added" | "contacts_contacted" | "contacts_waiting";
+export const LISTS: Record<ListName, ListDef> = {
+  submissions: SUBMISSION_LIST, jobs: JOB_LIST_PLAIN, jobs_matched: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST,
+  contacts_added: CONTACT_LIST_ADDED, contacts_contacted: CONTACT_LIST_CONTACTED, contacts_waiting: CONTACT_LIST_WAITING,
+};
 /** All a saved view of the page may use. */
 export const VIEW_LISTS: Record<ListPage, ListDef> = { submissions: SUBMISSION_LIST, jobs: JOB_LIST_MATCHED, companies: COMPANY_LIST, contacts: CONTACT_LIST };
 

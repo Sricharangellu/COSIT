@@ -76,12 +76,3 @@ export function earlierCompanies(now: string | null, notes: (Pick<Activity, "kin
   }
   return [...found.values()].filter((c) => c.id !== now);
 }
-
-// ---- submissions --------------------------------------------------------------------------------------------------
-/** The same words as submissionMarks() on the job page. `number` is that of submission_list. */
-export function submissionMark(number: number | null, exception: boolean): string | null {
-  const n = number ?? 1;
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const numbered = n > 1 ? `${n}${(!teen && { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th"} submission` : null;
-  return exception ? ["Exception", numbered].filter(Boolean).join(": ") : numbered;
-}

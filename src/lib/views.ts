@@ -67,3 +67,16 @@ export function openJobs(def: ListDef, params: URLSearchParams): ListState {
   const state = parseList(def, given);
   return { ...state, view: "all", ignored: state.view && state.view !== "all" ? [...state.ignored, "View"] : state.ignored };
 }
+
+const BEFORE: Record<string, (value: string) => string> = {
+  kind: (v) => (/^[a-z]+$/.test(v) ? `in:${v}` : v),
+  who: (v) => (v === "recruiters" ? "in:recruiters" : v),
+  show: (v) => (v === "all" ? "in:used,archived" : v === "archived" ? "in:archived" : v),
+};
+
+/** Companies and contacts, which have no saved views on their page. Also reads the links from before and those of the menu: ?kind=vendor, ?who=recruiters, ?show=all. */
+export function openRecords(def: ListDef, params: URLSearchParams): ListState {
+  const given = new URLSearchParams([...params].map(([key, value]) => [key, Object.hasOwn(BEFORE, key) ? BEFORE[key]!(value) : value]));
+  const state = parseList(def, given);
+  return { ...state, view: "all", ignored: state.view && state.view !== "all" ? [...state.ignored, "View"] : state.ignored };
+}

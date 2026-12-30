@@ -4,7 +4,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { Input, Select, buttonClass, cn } from "@/components/ui";
 import { FIRST_DAY } from "@/lib/activity-period";
 import { choiceKey, dateNeeds, emptyEntry, entriesOf, filtersOf, KEEP, NUMBER_RULES, numbersNeeded, textNeeded, type Entries, type Entry } from "@/lib/filter-form";
-import { chipsOf, dateRules, listHref, TEXT_RULES, writeList, type Field, type ListState } from "@/lib/filters";
+import { chipsOf, cleared, dateRules, listHref, TEXT_RULES, writeList, type Field, type ListState } from "@/lib/filters";
 import { LISTS, type ListName } from "@/lib/list-defs";
 import type { Choice } from "./list-data";
 import { COUNT_ID, FILTER_BUTTON_ID, useList } from "./list-nav";
@@ -48,7 +48,9 @@ function PanelForm({ list, path, state, choices }: { list: ListName; path: strin
     setEntries((all) => ({ ...all, [key]: { ...all[key]!, ...entry } }));
     setErrors((now) => Object.fromEntries(Object.entries(now).filter(([k]) => k !== key)));
   };
-  const groups = [...new Set(def.fields.map((f) => f.group))];
+  // What the page has its own control for stays as it is.
+  const fields = def.fields.filter((f) => !f.outside);
+  const groups = [...new Set(fields.map((f) => f.group))];
   const units = new Set(def.fields.map((f) => f.unit));
 
   const apply = () => {
@@ -82,7 +84,7 @@ function PanelForm({ list, path, state, choices }: { list: ListName; path: strin
         {groups.map((group) => (
           <fieldset key={group} className="min-w-0 space-y-4 border-t border-slate-200 pt-3">
             <legend className="pr-3 text-sm font-semibold text-slate-900">{group}</legend>
-            {def.fields.filter((f) => f.group === group && !units.has(f.key)).map((f) => (
+            {fields.filter((f) => f.group === group && !units.has(f.key)).map((f) => (
               <FieldRow
                 key={f.key}
                 field={f}
@@ -120,8 +122,9 @@ function PanelForm({ list, path, state, choices }: { list: ListName; path: strin
           className={buttonClass.secondary}
           onClick={() => {
             setErrors({});
-            setEntries(entriesOf(def, []));
-            if (state.filters.length || state.q) go(listHref(path, def, { ...state, q: "", filters: [], page: 1 }), { focus: FILTER_BUTTON_ID });
+            const empty = cleared(state, def);
+            setEntries(entriesOf(def, empty.filters));
+            if (state.filters.length > empty.filters.length || state.q) go(listHref(path, def, empty), { focus: FILTER_BUTTON_ID });
           }}
         >
           Clear all

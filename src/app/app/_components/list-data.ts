@@ -39,9 +39,10 @@ const context = async (): Promise<QueryContext> => ({ now: new Date(), timeZone:
 const query = (supabase: SupabaseClient, def: ListDef, state: Conditions, select: string, ctx: QueryContext, options: { count: "exact"; head?: boolean } = { count: "exact" }) =>
   applyFilters(supabase.from(def.source).select(select, options), def, state, ctx);
 
-/** How many records fit. For all of them, leave out `state`. */
+/** How many records fit. For all of them, also archived ones, leave out `state`. */
 export async function countList(supabase: SupabaseClient, def: ListDef, state?: Conditions): Promise<number> {
-  const result = state && (state.q || state.filters.length) ? await query(supabase, def, state, "id", await context(), { count: "exact", head: true }) : await supabase.from(def.page).select("id", { count: "exact", head: true });
+  const narrow = state && (state.q || state.filters.length || def.always || def.fields.some((f) => f.absent));
+  const result = narrow ? await query(supabase, def, state, "id", await context(), { count: "exact", head: true }) : await supabase.from(def.page).select("id", { count: "exact", head: true });
   must({ ...result, data: true });
   return result.count ?? 0;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleared, listHref, parseList, writeList, type ListPage } from "./filters";
 import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, JOB_LIST_PLAIN, SUBMISSION_LIST } from "./list-defs";
-import { checkViewQuery, openJobs, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
+import { checkViewQuery, openJobs, openRecords, openView, READY_VIEWS, viewQuery, type OwnView } from "./views";
 
 const MINE: OwnView = { id: "aaaaaaaa-0000-4000-8000-000000000001", name: "Good rates", query: "rate=min:65&rate_unit=in:hourly&sort=title&columns=title,rate", is_default: true };
 const GONE = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -96,5 +96,21 @@ describe("the jobs page", () => {
   it("names a view it does not have, and a stage without the job search", () => {
     expect(jobs("view=x-1").ignored).toEqual(["View"]);
     expect(openJobs(JOB_LIST_PLAIN, new URLSearchParams("stage=approved")).ignored).toEqual(["stage"]);
+  });
+});
+
+describe("openRecords", () => {
+  const open = (def: typeof COMPANY_LIST | typeof CONTACT_LIST, query: string) => {
+    const state = openRecords(def, new URLSearchParams(query));
+    return [writeList(def, { ...state, view: null }), ...state.ignored];
+  };
+  it("reads the links from before", () => {
+    expect(open(COMPANY_LIST, "kind=vendor&q=tech")).toEqual(["q=tech&kind=in:vendor"]);
+    expect(open(COMPANY_LIST, "show=all")).toEqual(["show=in:used,archived"]);
+    expect(open(CONTACT_LIST, "who=recruiters&show=archived&q=")).toEqual(["who=in:recruiters&show=in:archived"]);
+  });
+  it("reads its own, and names what it does not know", () => {
+    expect(open(COMPANY_LIST, "view=all&kind=in:vendor,client&page=2")).toEqual(["kind=in:vendor,client&page=2"]);
+    expect(open(COMPANY_LIST, "kind=nonsense&view=abc")).toEqual(["", "Type", "View"]);
   });
 });

@@ -229,3 +229,15 @@ describe("definitions", () => {
     }
   });
 });
+
+describe("conditions with their own control on the page", () => {
+  const open = (query: string) => parseList(CONTACT_LIST, new URLSearchParams(query));
+  it("have no chip and stay after Clear all", () => {
+    const state = open("who=in:recruiters&show=in:archived&email=has:x&q=rita");
+    expect(chipsOf(CONTACT_LIST, state, new Map()).map((c) => c.key)).toEqual(["q", "email"]);
+    expect(writeList(CONTACT_LIST, cleared(state, CONTACT_LIST))).toBe("who=in:recruiters&show=in:archived");
+  });
+  it("cannot be turned round, and says so", () => {
+    expect(open("who=out:recruiters&show=empty")).toMatchObject({ filters: [], ignored: ["Kind of contact", "Show"] });
+  });
+});

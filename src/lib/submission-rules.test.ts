@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SubmissionStatus } from "./domain";
-import { ACTIVE_STATUSES, backTo, duplicateReasonSchema, firstOnRoute, isActive, routeNames, sameRoute, submissionHref, submissionMarks } from "./submission-rules";
+import { ACTIVE_STATUSES, backTo, duplicateReasonSchema, firstOnRoute, isActive, routeNames, sameRoute, submissionHref, submissionMark, submissionMarks } from "./submission-rules";
 
 const row = (id: string, status: SubmissionStatus, day: number, vendor_id: string | null = "a", duplicate_reason: string | null = null) => ({
   id, status, vendor_id, duplicate_reason, created_at: `2026-01-0${day}T10:00:00+00:00`,
@@ -94,4 +94,8 @@ describe("the page of a submission", () => {
     for (const bad of [undefined, "", ["/app", "/app"], "https://evil.test", "//evil.test", "/app/../w/1", "/app\\evil", "javascript:alert(1)", "/app/export", "/application", "/app/companies/x", `/app/tasks/${id}`, `/app?${"x".repeat(5000)}`])
       expect(backTo(bad), String(bad).slice(0, 40)).toBeNull();
   });
+});
+
+it("submissionMark says the same for a row that knows its number", () => {
+  expect([submissionMark(1, false), submissionMark(null, false), submissionMark(2, false), submissionMark(3, true), submissionMark(1, true)]).toEqual([null, null, "2nd submission", "Exception: 3rd submission", "Exception"]);
 });

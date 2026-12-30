@@ -31,9 +31,15 @@ export const duplicateReasonSchema = z
   .min(3, "Write at least 3 characters")
   .max(500, "Must be 500 characters or fewer");
 
-export function ordinal(n: number): string {
+function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   return `${n}${(!teen && { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th"}`;
+}
+
+/** "2nd submission", "Exception: 2nd submission" or "Exception". `number`: which one it is through the same vendor. The first has no mark. */
+export function submissionMark(number: number | null, exception: boolean): string | null {
+  const numbered = (number ?? 1) > 1 ? `${ordinal(number!)} submission` : null;
+  return exception ? ["Exception", numbered].filter(Boolean).join(": ") : numbered;
 }
 
 /** What to call the later submissions of one job through the same vendor. The first one has no mark. `rows`: all submissions of the job. */
@@ -43,9 +49,8 @@ export function submissionMarks(rows: (RouteRow & { duplicate_reason: string | n
   for (const s of rows.toSorted(newestFirst).reverse()) {
     const n = (count.get(s.vendor_id) ?? 0) + 1;
     count.set(s.vendor_id, n);
-    const numbered = n > 1 ? `${ordinal(n)} submission` : null;
-    if (s.duplicate_reason) marks.set(s.id, numbered ? `Exception: ${numbered}` : "Exception");
-    else if (numbered) marks.set(s.id, numbered);
+    const mark = submissionMark(n, Boolean(s.duplicate_reason));
+    if (mark) marks.set(s.id, mark);
   }
   return marks;
 }

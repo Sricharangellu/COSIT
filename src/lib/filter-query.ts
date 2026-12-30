@@ -79,6 +79,8 @@ function between(field: Field, { from, to }: { from: string; to: string }, { tim
 
 function choices(field: Field, op: "in" | "out", value: string): string[] {
   const picked = readChoices(value);
+  const whole = field.options?.filter((o) => o.when && picked.includes(o.value)).map((o) => o.when!);
+  if (whole?.length) return whole;
   const none = picked.includes(null);
   const byColumn = new Map<string, string[]>();
   for (const v of picked) {
@@ -109,17 +111,23 @@ export function applyFilters<Q extends { or(filters: string): unknown }>(query: 
   const days = { ...ctx, today: dayKey(ctx.now, ctx.timeZone) };
   let result = query;
   const add = (anyOf: string) => (result = result.or(anyOf) as Q);
-  for (const f of filters) add(condition(fieldOf(def, f.key)!, f, days).join(","));
+  const usual = def.fields.filter((f) => f.absent && !filters.some((x) => x.key === f.key)).map((f): Filter => ({ key: f.key, op: "in", value: f.absent! }));
+  const addFilter = (f: Filter) => add(condition(fieldOf(def, f.key)!, f, days).join(","));
+  filters.forEach(addFilter);
   if (def.phoneColumn && isPhone(state.q)) add(`${contains(def.textColumns, state.q)},${def.phoneColumn}.${matches(digits(state.q))}`);
   else for (const word of state.q.split(/\s+/).filter(Boolean)) add(contains(def.textColumns, word));
+  usual.forEach(addFilter);
+  def.always?.forEach(add);
   return result;
 }
 
-/** Empty values last, both ways. The id settles ties, so that no record is on two pages or on none. */
+/** Empty values last, both ways, except for `emptyFirst`. The id settles ties, so that no record is on two pages or on none. */
 export function applySort<Q extends { order(column: string, options: { ascending: boolean; nullsFirst: boolean }): unknown }>(query: Q, def: ListDef, state: Pick<ListState, "sort">): Q {
   const find = (sort: string) => def.columns.find((c) => c.sort && c.key === sort.replace(/^-/, ""));
   const sort = find(state.sort) ? state.sort : def.defaultSort;
+  const by = find(sort)!;
+  const up = !sort.startsWith("-");
   let result = query;
-  for (const column of [...find(sort)!.sort!, "id"]) result = result.order(column, { ascending: column === "id" || !sort.startsWith("-"), nullsFirst: false }) as Q;
+  for (const column of [...by.sort!, "id"]) result = result.order(column, { ascending: column === "id" || up, nullsFirst: Boolean(by.emptyFirst) && up }) as Q;
   return result;
 }

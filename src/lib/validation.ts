@@ -400,6 +400,8 @@ export type FormState = {
   message?: string;
   duplicateId?: string;
   linkExpired?: boolean;
+  /** The page of the record that was added. The form links to it after its message. */
+  open?: string;
   link?: string;
   conflict?: SubmissionConflict;
   /** A question to answer before saving. */

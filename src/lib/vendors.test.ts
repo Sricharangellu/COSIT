@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveCompanyQuestion, archiveContactQuestion, contactFilter, contactReasons, count, earlierCompanies, submissionMark } from "./vendors";
+import { archiveCompanyQuestion, archiveContactQuestion, contactFilter, contactReasons, count, earlierCompanies } from "./vendors";
 
 const none = { submission_count: 0, open_submission_count: 0, recruiter_count: 0 };
 
@@ -43,10 +43,4 @@ describe("where a person worked before", () => {
   it("covers a person who left without a new company", () => {
     expect(earlierCompanies(null, [moved(a, "2026-01-02", "Rita no longer works at A.")])).toHaveLength(1);
   });
-});
-
-it("marks later submissions and exceptions with the words of the job page", () => {
-  expect([submissionMark(1, false), submissionMark(2, false), submissionMark(3, true), submissionMark(1, true), submissionMark(null, false), submissionMark(12, false)]).toEqual([
-    null, "2nd submission", "Exception: 3rd submission", "Exception", null, "12th submission",
-  ]);
 });

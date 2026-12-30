@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui";
 import { formatRate } from "@/lib/domain";
 import type { SubmissionListRow } from "@/lib/types";
-import { submissionMark } from "@/lib/vendors";
+import { submissionMark } from "@/lib/submission-rules";
 import { StatusBadge } from "./status";
 
 /** What the rows need, for the select of submission_list. */

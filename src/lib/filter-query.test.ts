@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyFilters, applySort, startOfDay } from "./filter-query";
 import { parseList, writeList, type ListDef } from "./filters";
-import { CONTACT_LIST, JOB_LIST, SUBMISSION_LIST } from "./list-defs";
+import { COMPANY_LIST, CONTACT_LIST, JOB_LIST, LISTS, SUBMISSION_LIST } from "./list-defs";
 
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
 const B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -93,7 +93,7 @@ describe("conditions", () => {
   });
 
   it("from the search: every word, in any column", async () => {
-    expect(await conditions("q=rita+acme", { def: CONTACT_LIST })).toEqual(["rita", "acme"].map((w) => `or=(${["full_name", "email", "title", "company_name", "linkedin_url", "notes"].map((c) => `${c}.ilike."%${w}%"`).join()})`));
+    expect(await conditions("q=rita+acme", { def: CONTACT_LIST })).toEqual([...["rita", "acme"].map((w) => `or=(${["full_name", "email", "title", "company_name", "linkedin_url", "notes"].map((c) => `${c}.ilike."%${w}%"`).join()})`), "or=(archived_at.is.null)"]);
     expect((await conditions("q=555-1234", { def: CONTACT_LIST }))[0]).toMatch(/notes\.ilike\."%555-1234%",phone\.imatch\."5/);
   });
 
@@ -188,5 +188,27 @@ describe("sorting", () => {
   });
   it("never takes a column from the address", async () => {
     expect(await order("sort=-notes")).toBe("last_activity_at.desc.nullslast,id.asc.nullslast");
+  });
+});
+
+describe("in use, archived and recruiters", () => {
+  const used = "or=(archived_at.is.null)";
+  it("leaves out what is archived until the address says otherwise", async () => {
+    expect(await conditions("", { def: COMPANY_LIST })).toEqual([used]);
+    expect(await conditions("kind=in:vendor", { def: COMPANY_LIST })).toEqual(['or=(kind.in.("vendor"))', used]);
+    expect(await conditions("show=in:archived", { def: COMPANY_LIST })).toEqual(["or=(archived_at.not.is.null)"]);
+    expect(await conditions("show=in:used,archived", { def: CONTACT_LIST })).toEqual(["or=(archived_at.is.null,archived_at.not.is.null)"]);
+  });
+  it("a recruiter is someone at a vendor, or who handles a submission", async () => {
+    expect(await conditions("who=in:recruiters&show=in:archived", { def: CONTACT_LIST })).toEqual(["or=(company_kind.eq.vendor,submission_count.gt.0)", "or=(archived_at.not.is.null)"]);
+  });
+  it("adds the conditions of the page itself", async () => {
+    expect(await conditions("", { def: { ...CONTACT_LIST, always: ["last_contacted_at.is.null"] } })).toEqual([used, "or=(last_contacted_at.is.null)"]);
+  });
+  it("puts those who were never contacted first, when that is what is asked", () => {
+    const order = vi.fn();
+    const query = { order: (...given: unknown[]) => (order(...given), query) };
+    applySort(query, LISTS.contacts_waiting, { sort: LISTS.contacts_waiting.defaultSort });
+    expect(order.mock.calls[0]).toEqual(["last_contacted_at", { ascending: true, nullsFirst: true }]);
   });
 });

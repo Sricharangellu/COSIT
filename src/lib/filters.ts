@@ -27,7 +27,13 @@ const COMPARES: ReadonlySet<Op> = new Set(["min", "max", "above", "below"]);
 
 type ColumnOf<Row> = keyof Row & string;
 /** `column`: a choice that is stored in another column than the rest of its list. */
-export type Option<Row = never> = { value: string; label: string; column?: ColumnOf<Row> };
+export type Option<Row = never> = {
+  value: string;
+  label: string;
+  column?: ColumnOf<Row>;
+  /** What it finds, as an or() condition, when that is no value of a column. All options of a field have one, or none. */
+  when?: string;
+};
 export type Field<Row = never> = {
   key: string;
   label: string;
@@ -51,6 +57,10 @@ export type Field<Row = never> = {
   late?: { word: string; column: ColumnOf<Row>; over: string[] };
   /** A choice that means something only while this count is zero: a job that was sent has left the stages before that. */
   until?: ColumnOf<Row>;
+  /** The page has its own control for it, such as tabs. It has no chip, is not in the panel, and "Clear all" keeps it. */
+  outside?: true;
+  /** The choice that counts while the address says nothing about this field. */
+  absent?: string;
   /** Yes means: the column has a value, or is above zero. */
   flag?: "filled" | "positive";
 };
@@ -67,6 +77,8 @@ export type Column<Row = never> = {
   sortOnly?: true;
   /** What it sorts by. Without it, it cannot be sorted. */
   sort?: ColumnOf<Row>[];
+  /** Upwards, records without a value come first. */
+  emptyFirst?: true;
   /** The first press puts the newest first. */
   newest?: true;
   /** What the two directions are called, the ascending one first. Without it: "A to Z" and "Z to A", or "oldest first" and "newest first". */
@@ -89,6 +101,8 @@ export type ListDef<Row = never> = {
   /** Where the words of the search are looked for. */
   textColumns: ColumnOf<Row>[];
   phoneColumn?: ColumnOf<Row>;
+  /** Conditions of the page itself, for or(). Never from the address. */
+  always?: string[];
 };
 
 /** `value` is as in the address. Lists: readChoices() and writeChoices(). */
@@ -150,6 +164,7 @@ function clean(field: Field, { key, op, value }: Filter): { filter: Filter; part
   if (field.type === "text") return ok(typed(value));
   if (field.type === "number") return ok(/^\d{1,8}(\.\d{1,2})?$/.test(value) ? String(Number(value)) : null);
   if (field.type === "choice") {
+    if (op === "out" && field.options?.some((o) => o.when)) return null;
     const all = readChoices(value);
     if (all.length > MAX_CHOICES) return null;
     const good = new Set(all.map((v) => choice(field, v)).filter((v) => v !== undefined));
@@ -337,8 +352,8 @@ export function without(def: ListDef, state: ListState, key: string): ListState 
   return { ...state, filters: state.filters.filter((f) => f.key !== key && f.key !== unit), page: 1 };
 }
 
-/** "Clear all": sorting and columns stay. */
-export const cleared = (state: ListState): ListState => ({ ...state, q: "", filters: [], page: 1 });
+/** "Clear all": sorting and columns stay, and what the page has its own control for. */
+export const cleared = (state: ListState, def?: ListDef): ListState => ({ ...state, q: "", filters: def ? state.filters.filter((f) => fieldOf(def, f.key)?.outside) : [], page: 1 });
 
 /** The records whose names chipsOf() needs. */
 export function idsIn(def: ListDef, state: ListState): Record<"companies" | "contacts", string[]> {
@@ -351,7 +366,7 @@ export function chipsOf(def: ListDef, state: ListState, names: ReadonlyMap<strin
   const chips = state.q ? [{ key: "q", label: `Search: ${state.q}` }] : [];
   for (const field of def.fields) {
     const own = state.filters.filter((f) => f.key === field.key);
-    if (!own.length) continue;
+    if (!own.length || field.outside) continue;
     // The unit stands in the chip of its amount.
     const amount = def.fields.find((f) => f.unit === field.key);
     if (amount && state.filters.some((f) => f.key === amount.key && COMPARES.has(f.op))) continue;

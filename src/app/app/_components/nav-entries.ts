@@ -17,9 +17,8 @@ const ENTRIES: NavEntry[] = [
   { href: "/app/jobs", label: "Jobs", phone: "Jobs" },
   { href: "/app/submissions", label: "Submissions", phone: "Submissions", waiting: true },
   { href: "/app/pipeline", label: "Pipeline", phone: "Pipeline" },
-  { href: "/app/companies", label: "Vendors" },
-  // Becomes "Recruiters" when the page can show only recruiters.
-  { href: "/app/contacts", label: "Contacts" },
+  { href: "/app/companies?kind=vendor", label: "Vendors" },
+  { href: "/app/contacts?who=recruiters", label: "Recruiters" },
   { href: "/app/resumes", label: "Resumes", jobSearch: true },
   { href: "/app/tasks", label: "Tasks" },
   { href: "/app/settings", label: "Settings" },
@@ -31,4 +30,7 @@ export function navEntries({ jobSearch, workspaces }: { jobSearch: boolean; work
 }
 
 /** Also for the pages below an entry: a job marks Jobs. */
-export const isCurrent = (href: string, path: string) => path === href || (href !== "/app" && path.startsWith(`${href}/`));
+export function isCurrent(href: string, path: string): boolean {
+  const page = href.split("?")[0]!;
+  return path === page || (page !== "/app" && path.startsWith(`${page}/`));
+}

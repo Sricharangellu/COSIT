@@ -10,7 +10,7 @@ import { listHref, nextSort, visibleColumns, writeList, type ListState } from "@
 import { addDays } from "@/lib/job-search";
 import { OVER, SUBMISSION_LIST, type SubmissionRow as TableRow } from "@/lib/list-defs";
 import { STAGE_LABEL, type Stage } from "@/lib/stages";
-import { ordinal } from "@/lib/submission-rules";
+import { submissionMark } from "@/lib/submission-rules";
 import type { FormState } from "@/lib/validation";
 import { bulkFollowUp, bulkMove, type BulkState } from "../submissions/bulk-actions";
 import { ExportLink, useList } from "./list-nav";
@@ -31,9 +31,8 @@ function StageLabel({ row }: { row: TableRow }) {
 
 /** "Exception: 2nd submission". The first one has no mark. */
 function Mark({ row }: { row: TableRow }) {
-  const numbered = (row.submission_number ?? 1) > 1 ? `${ordinal(row.submission_number!)} submission` : null;
-  if (row.duplicate_reason) return <Badge tone="amber">{numbered ? `Exception: ${numbered}` : "Exception"}</Badge>;
-  return numbered ? <Badge>{numbered}</Badge> : null;
+  const mark = submissionMark(row.submission_number, Boolean(row.duplicate_reason));
+  return mark ? <Badge tone={row.duplicate_reason ? "amber" : "slate"}>{mark}</Badge> : null;
 }
 
 /** Words next to a date that needs something. Nothing once the submission is over. */

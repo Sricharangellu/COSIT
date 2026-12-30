@@ -353,7 +353,7 @@ await runInBrowser(
     await menu.focus();
     await ann.keyboard.press("Enter");
     const inside = ann.getByRole("navigation", { name: "More pages" });
-    assert.deepEqual(await inside.getByRole("link").allTextContents(), ["Vendors", "Contacts", "Tasks", "Settings", "Workspaces"]);
+    assert.deepEqual(await inside.getByRole("link").allTextContents(), ["Vendors", "Recruiters", "Tasks", "Settings", "Workspaces"]);
     for (const link of await inside.getByRole("link").all()) assert((await link.boundingBox()).height >= 44);
     await shot(ann, "search-7-menu");
     await ann.keyboard.press("Escape");

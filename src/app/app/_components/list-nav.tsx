@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
-import { Select, buttonClass, cn } from "@/components/ui";
+import { Input, Select, buttonClass, cn } from "@/components/ui";
 
 // What the parts of a list share: they change the address, and until the new rows are there the old ones stay.
 
@@ -69,15 +69,16 @@ export function ListRows({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sorting without headings, for phones and for lists of cards. `hrefs`: where each choice leads. */
-export function SortSelect({ options, value, hrefs, className }: { options: { value: string; label: string }[]; value: string; hrefs: Record<string, string>; className?: string }) {
+type JumpProps = { options: { value: string; label: string }[]; value: string; hrefs: Record<string, string>; className?: string };
+/** Changes the list as soon as something is chosen. `hrefs`: where each choice leads. */
+export function JumpSelect({ id, label, options, value, hrefs, className }: JumpProps & { id: string; label: string }) {
   const { go } = useList();
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <label htmlFor="sort-by" className="shrink-0 text-sm text-slate-600">
-        Sort by
+      <label htmlFor={id} className="shrink-0 text-sm text-slate-600">
+        {label}
       </label>
-      <Select id="sort-by" value={value} onChange={(e) => go(hrefs[e.target.value]!)}>
+      <Select id={id} value={value} onChange={(e) => go(hrefs[e.target.value]!)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -85,6 +86,30 @@ export function SortSelect({ options, value, hrefs, className }: { options: { va
         ))}
       </Select>
     </div>
+  );
+}
+
+/** Sorting without headings, for phones and for lists of cards. */
+export const SortSelect = (props: JumpProps) => <JumpSelect id="sort-by" label="Sort by" {...props} />;
+
+/** The search of a list. `kept`: the rest of the address, which stays. Without scripts it is an ordinary form. */
+export function ListSearch({ path, label, placeholder, q, kept }: { path: string; label: string; placeholder: string; q: string; kept: string }) {
+  const { go, pending } = useList();
+  return (
+    <form
+      action={path}
+      role="search"
+      className="flex min-w-0 grow basis-64 items-center gap-2 sm:max-w-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const typed = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+        go(`${path}?${kept}${typed ? `&${new URLSearchParams({ q: typed })}` : ""}`, { focus: COUNT_ID });
+      }}
+    >
+      {[...new URLSearchParams(kept)].map(([name, value]) => <input key={`${name} ${value}`} type="hidden" name={name} value={value} />)}
+      <Input key={q} name="q" type="search" aria-label={label} placeholder={placeholder} defaultValue={q} maxLength={100} className="py-1.5" />
+      <button type="submit" disabled={pending} className={buttonClass.secondary}>Search</button>
+    </form>
   );
 }
 

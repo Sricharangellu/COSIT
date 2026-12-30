@@ -40,6 +40,8 @@ rename the heading to the date.
   the job. New on a submission: the first contact with the vendor, and the day a signed right to represent ends, with a warning a week before
 - Submissions as one table at `/app/submissions`: filters that combine, chips to take each one out, sorting, columns, pages, saved views with one
   that opens first, a CSV file of everything that matches, and one change for several submissions. Jobs has the same filters, pages and file
+- Vendors and recruiters have the same search, filters, sorting and pages, and the menu opens the tab of each. "Submission added." links to the new
+  one, a vendor marked "Do not use" warns in the submission form, and a job shows its reference ID, pay and skills also with `COSIT_JOB_SEARCH` off
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use

@@ -6,12 +6,12 @@ The parts that exist in code. Use them before making new ones, and do not add a 
 | --- | --- | --- |
 | `Input`, `Textarea`, `Select`, `Field` | `src/components/ui.tsx` | Every form field. `Field` adds the label, required mark and error |
 | `buttonClass` | `src/components/ui.tsx` | `primary` once per form, `secondary`, `danger`, `ghost` |
-| `Card`, `CardTitle`, `PageHeader`, `EmptyState`, `Details` | `src/components/ui.tsx` | Page structure |
+| `Card`, `CardTitle`, `PageHeader`, `EmptyState`, `Details` | `src/components/ui.tsx` | Page structure. `Details plain` inside a card: no second frame |
 | `Badge` | `src/components/ui.tsx` | Status |
 | `ActionForm`, `SubmitButton` | `src/components/action-form.tsx` | Forms on the personal pages |
 | `ConfirmButton` | `src/components/action-form.tsx` | Deleting on the personal pages. Confirms in place. `variant="secondary"` for what can be undone, such as archiving |
 | Menu entries | `src/app/app/_components/nav-entries.ts` | A new personal page: its one line here serves desktop and phone |
-| `ListFrame`, `FilterPanel`, `FilterChips`, `ViewBar`, `ListPages`, `ExportLink` | `src/app/app/_components/` | Lists with filters. The address holds the state (`src/lib/filters.ts`), a definition in `src/lib/list-defs.ts` says what can be filtered, `list-data.ts` reads |
+| `ListFrame`, `FilterPanel`, `FilterChips`, `ListSearch`, `JumpSelect`, `ViewBar`, `ListPages`, `ExportLink` | `src/app/app/_components/` | Lists with filters. The address holds the state (`src/lib/filters.ts`), a definition in `src/lib/list-defs.ts` says what can be filtered, `list-data.ts` reads |
 | `CrmForm` | `src/app/w/[id]/_crm/form.tsx` | Forms on workspace pages, and "save as a new contact". Still confirms with the browser's `confirm()` |
 
 - **Color:** slate for text and surfaces, indigo for the main action and links. Badges: green good, amber warning, red problem,
