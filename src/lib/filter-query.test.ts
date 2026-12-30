@@ -184,7 +184,7 @@ describe("sorting", () => {
   const order = async (address: string) => (await sent(address)).find(([k]) => k === "order")![1];
   it("puts empty values last both ways, and settles ties", async () => {
     expect(await order("sort=company")).toBe("company_name.asc.nullslast,id.asc.nullslast");
-    expect(await order("sort=-stage")).toBe("status.desc.nullslast,rtr.desc.nullslast,id.asc.nullslast");
+    expect(await order("sort=-stage")).toBe("status.desc.nullslast,rtr.desc.nullslast,pipeline_stage.desc.nullslast,id.asc.nullslast");
   });
   it("never takes a column from the address", async () => {
     expect(await order("sort=-notes")).toBe("last_activity_at.desc.nullslast,id.asc.nullslast");

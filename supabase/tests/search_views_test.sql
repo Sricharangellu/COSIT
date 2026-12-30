@@ -98,7 +98,7 @@ select pg_temp.refused($q$delete from public.job_list$q$, 'job_list', null);
 -- ---------- search ----------
 create function pg_temp.found(q text, stages text[] default '{}', n int default 5) returns text language sql as $$
   select string_agg(kind || ' ' || title || coalesce(' [' || found_in || ']', ''), '; ' order by kind, title, detail) from public.search_all(q, stages, n) $$;
-do $$ begin
+do $$ declare twice uuid; original uuid; begin
   assert pg_temp.found('senior') = 'job Senior Data Engineer; submission Senior Data Engineer; submission Senior Data Engineer', 'a title';
   assert pg_temp.found('ENGINEER  labs') = pg_temp.found('senior'), 'every word, in any order and any field, capitals or not';
   assert pg_temp.found('engineer nothere') is null, 'every word must appear';
@@ -131,6 +131,12 @@ do $$ begin
   update public.contacts set archived_at = now();
   assert (select detail from public.search_all('rita') where kind = 'contact') = 'Acme Staffing · Archived';
   assert (select detail from public.search_all('remote_role') where kind = 'submission') = 'Direct application';
+  -- Two through one vendor, with the same title and stage, are told apart.
+  insert into public.jobs (user_id, title) values (auth.uid(), 'Twice via one') returning id into twice;
+  insert into public.submissions (user_id, job_id, vendor_id) values (auth.uid(), twice, pg_temp.v('b')) returning id into original;
+  insert into public.submissions (user_id, job_id, vendor_id, duplicate_of, duplicate_reason) values (auth.uid(), twice, pg_temp.v('b'), original, 'Another team');
+  assert (select array_agg(detail like '%Exception' order by id = original) from public.search_all('Twice via') where kind = 'submission') = array[true, false], 'an exception is marked';
+  delete from public.jobs where id = twice;
 end $$;
 -- Five per group, with the count of the whole group. Vendors and other companies are two groups.
 insert into public.companies (user_id, name, kind) select auth.uid(), 'Gamma ' || n, 'vendor' from generate_series(1, 7) n;
