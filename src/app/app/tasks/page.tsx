@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { Card, CardTitle, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { taskState } from "@/lib/domain";
-import type { Company, Task } from "@/lib/types";
+import type { Contact, Task } from "@/lib/types";
+import { loadCompanyChoices } from "../_components/company-data";
+import { all } from "../_components/search-data";
 import { TaskForm, TaskList } from "../_components/task-list";
 
 export const metadata: Metadata = { title: "Tasks" };
@@ -12,12 +14,12 @@ export const metadata: Metadata = { title: "Tasks" };
 export default async function TasksPage() {
   const { supabase } = await requireUser();
   const timeZone = await getTimeZone();
-  const [openRes, doneRes, jobsRes, contactsRes, companiesRes] = await Promise.all([
+  const [openRes, doneRes, jobsRes, contacts, companies] = await Promise.all([
     supabase.from("tasks").select("*").is("completed_at", null).order("due_at", { ascending: true, nullsFirst: false }),
     supabase.from("tasks").select("*").not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(20),
     supabase.from("jobs").select("id, title").order("title"),
-    supabase.from("contacts").select("id, full_name").order("full_name"),
-    supabase.from("companies").select("id, name, kind").order("name"),
+    all<Pick<Contact, "id" | "full_name" | "archived_at">>((from, to) => supabase.from("contacts").select("id, full_name, archived_at").order("full_name").order("id").range(from, to)),
+    loadCompanyChoices(supabase),
   ]);
   const open = must(openRes) as Task[];
   const now = new Date();
@@ -30,7 +32,7 @@ export default async function TasksPage() {
       <PageHeader title="Tasks" description="Follow-ups and reminders across your search." />
       <Card>
         <TaskForm
-          choices={{ jobs: must(jobsRes), contacts: must(contactsRes), companies: must(companiesRes) as Company[] }}
+          choices={{ jobs: must(jobsRes), contacts, companies }}
         />
       </Card>
       {overdue.length > 0 ? (

@@ -81,8 +81,9 @@ await runInBrowser(
     await ann.waitForURL(/resumes\/[0-9a-f-]{36}/);
     assert.match(await addVersion({ note: "For backend work", text: "Java, Docker" }), /Version added/);
     await ann.goto(`${base}/app/jobs/new`);
+    await ann.getByLabel("Paste the text of the posting").fill("Requirements\nPython, Spark and Airflow");
+    await ann.getByRole("button", { name: "Read the posting" }).click();
     await ann.getByLabel("Job title").fill("Data Engineer");
-    await ann.getByLabel("Description", { exact: true }).fill("Requirements\nPython, Spark and Airflow");
     await ann.getByRole("button", { name: "Save job" }).click();
     await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
     const jobUrl = ann.url().split("?")[0];

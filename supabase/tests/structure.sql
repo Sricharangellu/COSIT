@@ -6,6 +6,7 @@ with items(part, item) as (
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v') and a.attnum > 0 and not a.attisdropped
   union all select 'constraints', format('%s %s %s', conrelid::regclass, conname, pg_get_constraintdef(oid)) from pg_constraint where connamespace = 'public'::regnamespace and conrelid <> 0
   union all select 'indexes', indexdef from pg_indexes where schemaname = 'public'
+  union all select 'views', format('%s %s %s', c.relname, c.reloptions, pg_get_viewdef(c.oid)) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
   union all select 'policies', format('%s %s %s %s %s %s %s', tablename, policyname, permissive, roles, cmd, qual, with_check) from pg_policies where schemaname = 'public'
   union all select 'row security', format('%s %s %s', relname, relrowsecurity, relforcerowsecurity) from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p')
   union all select 'functions', replace(pg_get_functiondef(oid), chr(13), '') from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'

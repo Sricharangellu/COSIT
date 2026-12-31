@@ -29,17 +29,23 @@ await runInBrowser(
     await ann.getByRole("heading", { name: /^Welcome/ }).waitFor();
 
     const fill = async (values) => {
-      await open(ann, "/app/jobs/new");
+      await open(ann, "/app/jobs/new?by=hand");
       for (const [label, value] of Object.entries(values)) await ann.getByLabel(label, { exact: true }).fill(value);
       await ann.getByRole("button", { name: "Save job" }).click();
     };
-    await fill({ "Job title": "Senior ML Engineer", Company: "Example Labs", "Pay from (USD)": "200", "Pay to (USD)": "100" });
+    await open(ann, "/app/jobs/new");
+    await ann.getByLabel("Paste the text of the posting").fill(JD);
+    await ann.getByRole("button", { name: "Read the posting" }).click();
+    await ann.getByText("Nothing is saved yet. Check what we read, then save.").waitFor();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "PyTorch, Python");
+    assert.equal(await ann.getByLabel("Description", { exact: true }).inputValue(), JD);
+    for (const [label, value] of [["Job title", "Senior ML Engineer"], ["Company", "Example Labs"], ["Pay from (USD)", "200"], ["Pay to (USD)", "100"]]) await ann.getByLabel(label, { exact: true }).fill(value);
+    await ann.getByRole("button", { name: "Save job" }).click();
     await ann.getByText("The lowest pay is above the highest").waitFor();
     await ann.getByLabel("Pay from (USD)").fill("150,000");
     await ann.getByLabel("Pay to (USD)").fill("180,000");
     await ann.getByLabel("Work mode").selectOption("remote");
     await ann.getByLabel("Job posting link").fill("https://a.test/jobs/1");
-    await ann.getByLabel("Description", { exact: true }).fill(JD);
     await ann.getByRole("button", { name: "Save job" }).click();
     await onJob();
     const jobUrl = ann.url().split("?")[0];
@@ -54,12 +60,12 @@ await runInBrowser(
     step("a pasted job is read, and nothing is assumed about the person");
 
     await fill({ "Job title": "Sr. Machine Learning Engineer", Company: "example labs, inc.", "Job posting link": "https://b.test/jobs/9" });
-    await ann.getByText("You may already have this job.").waitFor();
+    await ann.getByText("You may already have this job").waitFor();
     await ann.getByRole("button", { name: "Same job: add the link to it" }).click();
     await ann.waitForURL(jobUrl);
     assert.equal(await ann.getByRole("link", { name: "Link 2" }).getAttribute("href"), "https://b.test/jobs/9");
     await fill({ "Job title": "Something else", "Job posting link": "http://www.b.test/jobs/9/?utm_source=x" });
-    await ann.getByText("(same link)").waitFor();
+    await ann.getByText("Matches: same link.").waitFor();
     assert.equal(await ann.getByRole("button", { name: /add the link/ }).count(), 0);
     await ann.getByRole("button", { name: "Save as a new job" }).click();
     await onJob();
@@ -113,11 +119,40 @@ await runInBrowser(
     await card("Match").getByText("85 Excellent").waitFor();
     await ann.getByLabel("Stage", { exact: true }).selectOption("approved");
     await ann.getByText(/When you chose approved on .*: 85/).waitFor();
-    await ann.getByRole("button", { name: "Read the description again" }).click();
+    const skills = async () => (await sql("select skills from public.jobs where title = 'Senior ML Engineer'"))[0].skills;
+    const readAgain = ann.getByRole("button", { name: "Read the description again" });
+    await ann.getByLabel("Required skills").fill("Python, COBOL, Go");
+    await readAgain.click();
+    await ann.getByText("Changed: required skills. Check the fields, then press Save requirements.").waitFor();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "PyTorch, Python");
+    await shot(ann, "job-intake-read-again");
+    await readAgain.click();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor(); // read twice: the first text is still the one to go back to
+    await ann.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "Python, COBOL, Go", "what was typed comes back");
+    assert.equal(await ann.getByText("Check the fields, then press").count(), 0);
+    assert(await readAgain.evaluate((b) => b === document.activeElement), "the keyboard stays in the form");
+    await readAgain.click();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor();
+    await ann.reload();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "Python, COBOL");
+    assert.deepEqual(await skills(), ["Python", "COBOL"], "reading saves nothing");
+    await card("Match").getByText("85 Excellent").waitFor();
+    // Back to the saved words by hand: saved, and the review is over although the page has nothing new to show.
+    await readAgain.click();
+    await ann.getByLabel("Required skills").fill("Python, COBOL");
+    await ann.getByRole("button", { name: "Save requirements" }).click();
+    await card("What it asks for").getByText("Saved.", { exact: true }).waitFor();
+    await ann.getByText("Check the fields, then press").waitFor({ state: "detached" });
+    await readAgain.click();
+    await card("What it asks for").getByText("Saved.", { exact: true }).waitFor({ state: "detached" });
+    await ann.getByRole("button", { name: "Save requirements" }).click();
     await card("Match").getByText("95 Excellent").waitFor();
+    assert.deepEqual(await skills(), ["PyTorch", "Python"]);
     await ann.getByText(/When you chose approved on .*: 85/).click();
     await ann.getByText(/Required, not confirmed: COBOL/).waitFor();
-    step("corrected skills change the score, and a decision keeps the score it was made with");
+    step("reading the description again only fills the form, corrected skills change the score, and a decision keeps the score it was made with");
 
     const csv = `title,company,urls,work_mode,employment_type,salary,description
 ML Engineer,Example Labs,https://a.test/jobs/1/,,,,
@@ -151,7 +186,7 @@ Data Analyst,New Co,https://c.test/2,,,,
     await open(ann, "/app/today");
     assert.match((await card("New jobs to review").getByRole("listitem").allInnerTexts())[0], /Data Analyst at New Co/);
     await ann.setViewportSize({ width: 375, height: 800 });
-    for (const [path, name] of [[new URL(jobUrl).pathname, "job"], ["/app/jobs/new", "new"], ["/app/jobs/import", "import"], ["/app/profile-facts", "facts"], ["/app/settings", "settings"]]) {
+    for (const [path, name] of [[new URL(jobUrl).pathname, "job"], ["/app/jobs/new", "new"], ["/app/jobs/new?by=hand", "form"], ["/app/jobs/import", "import"], ["/app/profile-facts", "facts"], ["/app/settings", "settings"]]) {
       await open(ann, path);
       assert(await ann.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${path} does not scroll sideways on a phone`);
       await shot(ann, `job-intake-phone-${name}`);

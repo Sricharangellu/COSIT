@@ -31,8 +31,11 @@ export async function createContact(_: FormState, formData: FormData): Promise<F
     });
     if (error) return failure(error);
     const similar = (data as { id: string; full_name: string; email: string | null; phone: string | null }[]).map((c) => ({
-      id: c.id,
+      href: `/w/${ctx.ws}/contacts/${c.id}`,
       label: [c.full_name, c.email, c.phone].filter(Boolean).join(", "),
+      reasons: [],
+      lines: [],
+      strong: false,
     }));
     if (similar.length) return { error: "This person may already be saved.", similar };
   }

@@ -1,8 +1,8 @@
 # Job search data dictionary
 
 The tables behind the personal job search, from `supabase/migrations/20261227000000_job_search.sql` `20261228000000_job_intake.sql`
-and `20261229000000_resume_files.sql`. The SQL is the source of truth. **Interview notes and questions have no screens yet**, and the others
-show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](../product/JOB_SEARCH_PHASE_A.md).
+and `20261229000000_resume_files.sql`. The SQL is the source of truth. **Interview questions have no screen yet.** The history of a submission and its interviews
+are on its own page. The others show only with `COSIT_JOB_SEARCH=on`. The rest comes in the later phases of [JOB_SEARCH_PHASE_A.md](../product/JOB_SEARCH_PHASE_A.md).
 
 Every record has an unguessable `id`, except `job_events` (a running number) and `search_preferences` (one row per person). All are private to one
 person, also when that person is in an organization.
@@ -30,8 +30,7 @@ person ─┬─ facts
 | | `content` | The text, for comparing and scoring |
 | | `file_name`, `file_type`, `file_size`, `file_sha256` | The file's details and fingerprint, worked out by the database. All or none |
 | `resume_files` | `data` | The file itself, PDF or Word, up to 1 MB. Apart, so that lists stay fast |
-| `job_events` | `kind` | `stage` (job), `status` (submission) or `resume` (version used) |
-| | `old_value`, `new_value`, `created_at` | What changed, and when |
+| `job_events` | | What changed, when and by whom: see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md#history) |
 | `profile_facts` | `kind`, `title`, `details`, `years` | A skill, job, project, degree, certificate or achievement |
 | | `skills` | The skills this fact is evidence for |
 | | `evidence` | Where it can be checked |
@@ -65,7 +64,7 @@ The date a job was discovered is its `created_at`.
 - Versions are added only through `add_resume_version()`, which looks at the file itself: PDF or Word without macros, 1 MB, 20 MB per person.
 - A resume cannot be deleted, only archived. Deleting the account removes everything.
 - A submission that was sent cannot be deleted, nor its job. Withdraw it instead. If it was marked as sent by mistake, set it back to
-  Prospect first. The history keeps both changes until the record is deleted.
+  "New opportunity" first. The history keeps both changes until the record is deleted.
 - An application can point to another resume version later, for example to correct a mistake. The history keeps the old one.
 - A suggestion from AI cannot be saved as already confirmed.
 - `similar_jobs()` warns about the same link (without tracking codes) or a similar title at the same company. It never blocks.
@@ -73,7 +72,7 @@ The date a job was discovered is its `created_at`.
 ## Dates of an application
 
 - `submitted_at` is the day the person gives, saved as noon in their time zone, or the moment the status changed. Not in the future.
-- `confirmed_on` is never before the date sent. Setting an application back to Prospect empties both.
+- `confirmed_on` is never before the date sent. Setting an application back to "New opportunity" empties both.
 - The history shows when something was recorded in COSIT, which can be later than the day it happened.
 
 ## Export

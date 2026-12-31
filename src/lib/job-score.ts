@@ -344,3 +344,11 @@ function sentenceWith(text: string, pattern: RegExp): string | null {
 
 export type Band = "Excellent" | "Strong" | "Possible" | "Low";
 export const bandOf = (score: number): Band => (score >= 85 ? "Excellent" : score >= 70 ? "Strong" : score >= 50 ? "Possible" : "Low");
+
+/** Each job of a list with its match. Without one: an application was sent, so its status counts, or the job could not be read. */
+export function withScores<T extends { id: string; sent_count: number }>(rows: T[], postings: (Posting & { id: string })[], me: Me | null): (T & { score: number | null })[] {
+  const posting = new Map(postings.map((p) => [p.id, p]));
+  return rows.map((j) => ({ ...j, score: me && !j.sent_count && posting.has(j.id) ? scoreJob(posting.get(j.id)!, me).score : null }));
+}
+/** Those without a match come last. Equal ones stay in the order they had. */
+export const bestFirst = <T extends { score: number | null }>(rows: T[]): T[] => rows.toSorted((a, b) => (b.score ?? -1) - (a.score ?? -1));

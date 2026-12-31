@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+## Enterprise engineering standards
+
+All engineering work follows [the enterprise engineering framework](docs/engineering/ENTERPRISE_ENGINEERING_FRAMEWORK.md), the repository operating manual [CLAUDE.md](CLAUDE.md), and relevant rules in `.claude/rules/`. Read the applicable product, architecture and workflow documents before making changes.
+
+Classify each task by the relevant disciplines, define acceptance criteria and verification, preserve existing requirements and security boundaries, and report actual evidence and gaps. Follow the established branch and approval process; never merge or release without the required owner approval. Do not add technologies just to satisfy the framework's list.

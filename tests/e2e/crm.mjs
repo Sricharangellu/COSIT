@@ -24,7 +24,7 @@ await runInBrowser("CRM test", async ({ api, base, supabaseUrl, create, invite, 
 
   // The job search pages and the personal workspace show the same records.
   await ann.goto(`${base}/app/contacts`);
-  await ann.getByLabel("Name", { exact: true }).fill("Private Pat");
+  await ann.locator("form").filter({ has: button(ann, "Save contact") }).getByLabel("Name", { exact: true }).fill("Private Pat");
   await button(ann, "Save contact").click();
   await ann.getByRole("heading", { name: "Private Pat" }).waitFor();
   await ann.goto(`${base}/workspaces`);

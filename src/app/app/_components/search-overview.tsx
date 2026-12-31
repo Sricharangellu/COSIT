@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Card, CardTitle, formatDate } from "@/components/ui";
 import { formatPercent } from "@/lib/domain";
-import { reachedStats, weeklyTrend, type Week } from "@/lib/job-search";
+import { reachedStats, weeklyTrend, type Rate, type Week } from "@/lib/job-search";
 import { loadProgress, loadWork, type Search } from "./search-data";
 
 /** The numbers and weekly trend of the whole search, from discovery to offer. */
@@ -10,15 +11,15 @@ export async function SearchOverview({ supabase, search, now, timeZone }: { supa
   const [events, work] = await Promise.all([loadProgress(supabase), loadWork(supabase, search, now, timeZone)]);
   const s = reachedStats(search.jobs, search.apps, events);
   const followUps = work.filter((w) => w.kind === "follow_up").length;
-  const stats: { label: string; value: string | number; href?: string }[] = [
+  const stats: { label: string; value: ReactNode; href?: string }[] = [
     { label: "Jobs discovered", value: s.discovered, href: "/app/jobs?status=all" },
     { label: "Qualified", value: s.qualified },
-    { label: "Applications sent", value: s.sent, href: "/app/pipeline" },
+    { label: "Applications sent", value: s.sent, href: "/app/submissions?view=all&submitted=filled" },
     { label: "Waiting for you", value: s.waiting, href: "/app/today" },
     { label: "Replies", value: s.replies },
-    { label: "Interviewing", value: s.interviewing, href: "/app/pipeline" },
+    { label: "Interviewing", value: s.interviewing, href: "/app/submissions?view=all&stage=in:interview" },
     { label: "Follow-ups due", value: followUps, href: "/app/today" },
-    { label: "Sent → interview → offer", value: `${formatPercent(s.interviewRate)} → ${formatPercent(s.offerRate)}` },
+    { label: "Sent → interview → offer", value: <><RateLine label="Interviews" rate={s.interviewRate} /><RateLine label="Offers" rate={s.offerRate} /></> },
   ];
   return (
     <>
@@ -40,6 +41,17 @@ export async function SearchOverview({ supabase, search, now, timeZone }: { supa
       </dl>
       <Trend weeks={weeklyTrend(search.apps, events, now, timeZone)} />
     </>
+  );
+}
+
+/** A share of the applications with a known result, and how many were left out. Missing answers are not failures. */
+function RateLine({ label, rate }: { label: string; rate: Rate }) {
+  const leftOut = [rate.waiting ? `${rate.waiting} waiting` : null, rate.unknown ? `${rate.unknown} without a known result` : null].filter(Boolean);
+  return (
+    <span className="mt-1 block text-xs font-normal text-slate-600">
+      {label}: <span className="text-sm font-semibold text-slate-900">{rate.value === null ? "Not enough data" : formatPercent(rate.value)}</span>
+      {leftOut.length ? <span className="block">{leftOut.join(", ")}, not counted</span> : null}
+    </span>
   );
 }
 

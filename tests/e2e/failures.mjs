@@ -1,6 +1,6 @@
 // A database call that fails must never look like an empty list or like "saved". How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 /** Opens each page once per database call it makes, with that one call refused. Each time the error page must appear. */
 async function refuseEveryRead({ api, base, page, paths }) {
@@ -48,7 +48,7 @@ await runInBrowser(
     const task = await insert("tasks", { title: "Call Rita", contact_id: contact });
     const activity = await insert("activities", { kind: "note", summary: "Talked", contact_id: contact });
 
-    const paths = ["/app", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/pipeline", "/app/tasks", "/app/contacts", `/app/contacts/${contact}`, "/app/companies", `/app/companies/${company}`, "/app/settings"];
+    const paths = ["/app", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/submissions", "/app/submissions?stage=in:submitted", "/app/pipeline", "/app/tasks", "/app/contacts", `/app/contacts/${contact}`, "/app/companies", `/app/companies/${company}`, "/app/settings"];
     const refused = await refuseEveryRead({ api, base, page: ann, paths });
     await shot(ann, "failures-1-page");
     step(`${refused} reads on ${paths.length} pages: each one that fails shows the error page`);
@@ -66,16 +66,17 @@ await runInBrowser(
       [`/app/contacts/${contact}`, "Delete this entry?", "activities", activity],
       [`/app/contacts/${contact}`, "Delete Rita", "contacts", contact],
       ["/app/tasks", "Delete this task?", "tasks", task],
-      [`/app/jobs/${draftJob}`, "Remove this submission?", "submissions", draft],
+      [`/app/submissions/${draft}`, "Remove this submission?", "submissions", draft],
       [`/app/jobs/${draftJob}`, "Delete this job", "jobs", draftJob],
       [`/app/companies/${unused}`, "Delete Vendor B", "companies", unused],
     ]) {
       const press = async () => {
         await ann.goto(base + path);
-        if (table === "submissions") await ann.getByText("Edit submission").click();
+        const details = { submissions: "Edit submission", contacts: "Edit contact details", companies: "Edit company details" }[table];
+        if (details) await ann.getByText(details).click();
         const name = { submissions: "Remove submission", jobs: "Delete job", tasks: 'Delete "Call Rita"' }[table] ?? "Delete";
         const buttons = ann.getByRole("button", { name, exact: true });
-        await (table === "activities" ? buttons.last() : buttons.first()).click();
+        await buttons.last().click();
         await ann.locator("form").filter({ hasText: button }).getByRole("button", { name: /^(Delete|Remove)/ }).click();
       };
       api.refuse((call) => call.startsWith("DELETE"));
@@ -96,25 +97,27 @@ await runInBrowser(
     assert(name.width > 50 && message.y >= name.y + name.height, "on a phone, the message is below the task's name");
     await shot(ann, "failures-4-tick");
     await ann.setViewportSize({ width: 1200, height: 900 });
-    for (const [path, status] of [[`/app/jobs/${job}`, ann.getByLabel("Change status")], ["/app/pipeline", ann.locator(`#pipe-${submission}`)]]) {
-      // Refused while reading the old date, then while saving.
-      for (const method of ["GET /rest/v1/submissions?select=submitted_at", "PATCH"]) {
+    for (const [path, place] of [[`/app/jobs/${job}`, ann.locator("main")], ["/app/pipeline", ann.locator(`#card-${submission}`)]]) {
+      // Refused while reading what is saved now, then while saving.
+      for (const method of ["GET /rest/v1/submissions?select=", "PATCH"]) {
         api.refuse(null);
         await ann.goto(base + path);
         api.refuse((call) => call.startsWith(method));
-        await status.selectOption("interviewing");
+        await moveTo(place, "interview");
         await alert(/Nothing was saved/);
-        assert.equal(await status.inputValue(), "submitted", "the list shows the saved status again");
+        assert.equal((await api.pool.query("select status from public.submissions where id = $1", [submission])).rows[0].status, "submitted");
+        if (path === "/app/pipeline") assert.equal(await ann.locator('section[data-column="submitted"]').locator(`#card-${submission}`).count(), 1, "the card is where it was");
       }
     }
     await shot(ann, "failures-5-pipeline");
     api.refuse((call) => call.startsWith("GET /rest/v1/submissions?select=submitted_at"));
-    await ann.goto(`${base}/app/jobs/${job}`);
+    await ann.goto(`${base}/app/submissions/${submission}`);
     await ann.getByText("Edit submission").click();
-    await ann.getByLabel("Next step").first().fill("Call on Monday");
+    const nextStep = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) }).getByLabel("Next step");
+    await nextStep.fill("Call on Monday");
     await ann.getByRole("button", { name: "Save submission" }).click();
     await alert(/Something went wrong saving that/);
-    assert.equal(await ann.getByLabel("Next step").first().inputValue(), "Call on Monday", "the typed text stays");
+    assert.equal(await nextStep.inputValue(), "Call on Monday", "the typed text stays");
     const row = (await api.pool.query("select status, next_step, submitted_at from public.submissions where id = $1", [submission])).rows[0];
     assert.deepEqual([row.status, row.next_step, row.submitted_at.toISOString()], ["submitted", null, "2026-01-02T10:00:00.000Z"]);
     step("a refused status, tick or edit says so, shows the saved value again and keeps the date");
@@ -128,6 +131,8 @@ await runInBrowser(
     await ann.goto(`${base}/app/jobs`);
     await ann.getByRole("link", { name: "Sent elsewhere" }).first().click();
     await ann.waitForURL(`${base}/app/jobs/${racedJob}`);
+    await ann.getByRole("link", { name: /^Open submission/ }).click();
+    await ann.waitForURL((url) => url.pathname === `/app/submissions/${raced}`);
     await ann.getByText("Edit submission").click();
     const old = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await old.getByLabel("Next step").fill("Call on Friday");
@@ -153,11 +158,14 @@ await runInBrowser(
 
     const deleteVendor = async (id, name) => {
       await ann.goto(`${base}/app/companies/${id}`);
-      await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+      await ann.getByText("Edit company details").click();
+      await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
       await ann.locator("form").filter({ hasText: `Delete ${name}?` }).getByRole("button", { name: "Delete", exact: true }).click();
     };
-    await deleteVendor(company, "Vendor A");
-    await alert(/You were sent to a job through this company/);
+    await ann.goto(`${base}/app/companies/${company}`);
+    await ann.getByText("Edit company details").click();
+    await ann.getByText(/^Used in \d+ submissions?, so it cannot be deleted\. Archive it instead\.$/).waitFor();
+    assert.equal(await ann.getByRole("button", { name: "Delete", exact: true }).count(), 0);
     assert(await exists("companies", company));
     // One unsent submission through Vendor B, on a job that also has a direct application.
     await api.pool.query("update public.submissions set vendor_id = $2 where id = $1", [raced, unused]);
@@ -187,8 +195,8 @@ await runInBrowser(
     // And with the database back, the same buttons work.
     api.refuse(null);
     await ann.goto(`${base}/app/jobs/${job}`);
-    await ann.getByLabel("Change status").selectOption("interviewing");
-    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
+    await moveTo(ann.locator("main"), "interview");
+    await ann.getByText("Interview", { exact: true }).first().waitFor();
     assert.equal((await api.pool.query("select submitted_at from public.submissions where id = $1", [submission])).rows[0].submitted_at.toISOString(), "2026-01-02T10:00:00.000Z");
     await ann.goto(`${base}/app/tasks`);
     await ann.getByRole("button", { name: 'Mark "Call Rita" done' }).click();
@@ -266,7 +274,7 @@ await runInBrowser(
 
     // The company cannot be saved: the typed job stays in the form, and no job is added.
     api.refuse(null);
-    await ann.goto(`${base}/app/jobs/new`);
+    await ann.goto(`${base}/app/jobs/new?by=hand`);
     await ann.getByLabel("Job title").fill("ML Engineer");
     await ann.getByLabel("Company", { exact: false }).first().fill("Invented Labs");
     for (const method of ["GET", "POST"]) {

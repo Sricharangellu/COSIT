@@ -13,13 +13,17 @@ export const EXPORT_TABLES: { file: string; table: string; select?: string; abou
   { file: "interview-questions", table: "interview_questions", about: "Questions and answers. interview_id: interviews" },
   { file: "tasks", table: "tasks", about: "Follow-ups" },
   { file: "activity", table: "activities", about: "Calls, emails, meetings and notes" },
-  { file: "history", table: "job_events", about: "Changes of stage, status and resume. job_id: jobs, submission_id: applications" },
+  { file: "history", table: "job_events", about: "What changed on jobs and applications, and when: stage, status, rate, right to represent, vendor, recruiter, dates, resume, notes (not their text), exceptions with their reason, and deleted applications. actor_id: who did it. job_id: jobs, submission_id: applications" },
   { file: "scores", table: "job_scores", about: "The score of a job when you approved or skipped it. job_id: jobs" },
   { file: "skills-and-experience", table: "profile_facts", about: "What you entered about yourself" },
   { file: "preferences", table: "search_preferences", about: "What you look for, and your day" },
   { file: "resumes", table: "resumes", about: "Resumes. job_id: jobs" },
   { file: "resume-versions", table: "resume_versions", about: "Versions with their text. resume_id: resumes, exported_file: the file in resume-files" },
+  { file: "saved-views", table: "saved_views", about: "Your saved views: the name, and the filters, sorting and columns as in the address of the page" },
 ];
+
+/** These belong to a person, not to a workspace. */
+export const BY_PERSON: ReadonlySet<string> = new Set(["gmail_suggestions", "saved_views"]);
 
 export type Row = Record<string, unknown>;
 /** Only say whose record it is, and in an export that is always the same person. */
