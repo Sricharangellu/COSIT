@@ -6,6 +6,8 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- A technology-independent enterprise engineering framework covering 15 disciplines, linked from the Claude and Codex instructions
+- Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
 - Add a job from its link or its text. COSIT shows what it found and what not, and saves only what you leave in the form. A title is enough,
   and a new company can be typed right there. The link reader does not open LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster: paste the text
 - Before a job is saved or changed, COSIT names similar ones with the reasons, their status and their submissions. It never merges or blocks
@@ -38,6 +40,7 @@ rename the heading to the date.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
 
 **Fixed**
+- Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
 - Bulk submission updates skip records that changed concurrently instead of overwriting a newer edit
 - The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say
   how many. Without any answer they say "Not enough data"

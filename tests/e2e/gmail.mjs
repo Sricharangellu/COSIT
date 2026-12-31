@@ -32,6 +32,35 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   assert.deepEqual(await values("sam@quantomtech.com"), ["Sam Lee", "", "", ""]);
   assert.equal(await ann.getByRole("main").getByRole("listitem").count(), 3);
   assert.match(await ann.getByRole("main").getByRole("listitem").first().innerText(), /rita@clifyx\.com[^]*Recruiter/);
+  // Local review controls must not reread Gmail, discard edits, or save skipped contacts.
+  const scan = await query("select last_scanned_at from public.gmail_connections");
+  const search = ann.getByLabel("Search suggestions");
+  await card("omar@genesis10.com").getByLabel("Title").fill("Account manager");
+  await search.fill("CLIFYX");
+  await ann.getByText("1 suggestion", { exact: true }).waitFor();
+  assert.equal(await card("rita@clifyx.com").count(), 1);
+  assert.equal(await card("omar@genesis10.com").count(), 0);
+  await ann.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await card("omar@genesis10.com").waitFor();
+  assert.equal(await card("omar@genesis10.com").getByLabel("Title").inputValue(), "Account manager");
+  await ann.getByLabel("Sender type").selectOption("recruiter");
+  await ann.getByText("1 suggestion", { exact: true }).waitFor();
+  assert.equal(await card("rita@clifyx.com").count(), 1);
+  await ann.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await search.fill("no matching person");
+  await ann.getByText("No matching suggestions", { exact: true }).waitFor();
+  await ann.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await card("omar@genesis10.com").getByRole("button", { name: "Skip", exact: true }).click();
+  await ann.getByText("2 to review · 0 saved · 1 skipped", { exact: true }).waitFor();
+  assert.equal(await card("omar@genesis10.com").count(), 0);
+  await ann.getByRole("button", { name: "Restore skipped (1)", exact: true }).click();
+  await card("omar@genesis10.com").waitFor();
+  assert.equal(await card("omar@genesis10.com").getByLabel("Title").inputValue(), "Account manager");
+  assert.equal((await query("select id from public.contacts")).length, 0);
+  assert.deepEqual(await query("select last_scanned_at from public.gmail_connections"), scan);
+  await ann.getByText("3 to review · 0 saved · 0 skipped", { exact: true }).waitFor();
+  step("search, sender filter, skip and restore preserve edited forms without saving contacts");
+
   await shot(ann, "gmail-suggestions");
   step("recruiters are shown with their details, what is unknown stays empty, and programs and Google Voice are left out");
 
@@ -47,6 +76,7 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await shot(ann, "gmail-suggestions-phone");
   await card("rita@clifyx.com").getByRole("button", { name: "Save contact" }).click();
   await ann.getByText("Rita Verma saved with 1 email logged.").waitFor();
+  await ann.getByText("2 to review · 1 saved · 0 skipped", { exact: true }).waitFor();
   const [rita] = await query("select c.full_name, c.title, c.phone, o.name from public.contacts c join public.companies o on o.id = c.company_id");
   assert.deepEqual(rita, { full_name: "Rita Verma", title: "Senior Technical Recruiter", phone: "(555) 010-7150", name: "Clifyx" });
   await ann.reload();
