@@ -42,6 +42,7 @@ rename the heading to the date.
 - A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
   Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
   (`20261226400000_page_filters.sql` before the app)
+- Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
 
 **Fixed**
 - The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
