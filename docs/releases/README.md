@@ -6,6 +6,8 @@ the page here records how it went out. The steps are in [EDD.md](../architecture
 | Release | What |
 | --- | --- |
 | [Dec 29, 2026](2026-12-29-launch.md) | Launch for job seekers |
+| [Dec 29, 2026](2026-12-29-monitoring-gmail.md) | Monitoring, Gmail suggestions and fixes |
+| [Draft, not released](draft-submissions-table.md) | Job search data, submissions table, vendors and search |
 
 ## What a release page contains
 

@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Card, CardTitle, Field, Input, Textarea, buttonClass, formatDate } from "@/components/ui";
+import { Card, CardTitle, formatDate } from "@/components/ui";
 import { MIN_JUDGED, PART_LABEL, understand, type Reason, type Score } from "@/lib/job-score";
 import { JOB_STAGE_LABEL } from "@/lib/job-search";
 import type { Job } from "@/lib/types";
-import { saveRequirements } from "../search-actions";
+import { RequirementsForm } from "./requirements-form";
 import { ScoreBadge } from "./status";
 
 export type SavedScore = { score: number | null; created_at: string; reasons: ({ part: string; why: string } & Partial<Reason>)[] };
@@ -70,28 +69,12 @@ export function RequirementsCard({ job }: { job: Job }) {
           ? "The description has no clear list of requirements, so these are skills it mentions. Please check them."
           : "Read from the description with word lists. Please check them against the posting."}
       </p>
-      <ActionForm key={JSON.stringify([job.skills, job.preferred_skills, job.min_years])} action={saveRequirements} resetOnSuccess={false} className="space-y-4">
-        <input type="hidden" name="id" value={job.id} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Required skills" htmlFor="need">
-            <Textarea id="need" name="skills" defaultValue={job.skills.join(", ")} />
-          </Field>
-          <Field label="Preferred skills" htmlFor="nice">
-            <Textarea id="nice" name="preferred_skills" defaultValue={job.preferred_skills.join(", ")} />
-          </Field>
-          <Field label="Years of experience" htmlFor="years">
-            <Input id="years" name="min_years" inputMode="decimal" defaultValue={job.min_years ?? ""} />
-          </Field>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <SubmitButton>Save requirements</SubmitButton>
-          {job.description ? (
-            <button type="submit" name="$read" value="1" className={buttonClass.secondary}>
-              Read the description again
-            </button>
-          ) : null}
-        </div>
-      </ActionForm>
+      <RequirementsForm
+        key={JSON.stringify([job.skills, job.preferred_skills, job.min_years])}
+        id={job.id}
+        saved={{ skills: job.skills.join(", "), preferred_skills: job.preferred_skills.join(", "), min_years: job.min_years === null ? "" : String(job.min_years) }}
+        found={job.description ? found : null}
+      />
     </Card>
   );
 }

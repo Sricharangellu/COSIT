@@ -50,12 +50,19 @@ async function ready(app) {
   assert((await fetch(base)).ok, "the app does not answer");
 }
 
+/** The menu "Move to" of one submission: chooses the status and presses Move. `asks`: an important move, so its question is answered too. */
+export async function moveTo(within, status, { asks = false } = {}) {
+  await within.getByRole("combobox", { name: /^Move to/ }).selectOption(status);
+  const move = (at) => at.getByRole("button", { name: "Move", exact: true }).click();
+  await move(within);
+  if (asks) await move(within.getByRole("group", { name: /^Move to .+\?$/ }));
+}
+
 /**
  * `companies: false` runs the app as job seekers get it at launch, without workspaces. `jobSearch` adds stages and the Today page.
- * `migrations: "all"` with `jobSearch: false` is the stage of a release in which the database is new and the job search still off.
+ * The database always has every migration: a release changes it first, and this version of the app needs it.
  */
-export async function runInBrowser(name, test, { companies = true, jobSearch = false, migrations = jobSearch ? "all" : "live" } = {}) {
-  assert(["all", "live"].includes(migrations), "migrations is all or live");
+export async function runInBrowser(name, test, { companies = true, jobSearch = false } = {}) {
   checkBuild();
   let app, api, browser, cleaning, starting, stopped;
   // Each step runs even if the one before fails, so that nothing is left for the next suite to meet.
@@ -85,8 +92,7 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
     // UTC here and for the app, as on Supabase and Vercel: a mistake with time zones must not hide on a computer in the browser's zone.
     sql(["-d", db, "-c", `alter database ${db} set timezone to 'UTC'`]);
     sql(["-d", db, "-f", "supabase/tests/stub_auth.sql"]);
-    const files = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n")
-      .filter((f) => migrations === "all" || f < "supabase/migrations/20261227"); // the live database does not have the job search yet
+    const files = execFileSync("bash", ["-c", "ls supabase/migrations/*.sql"], { cwd: root, encoding: "utf8" }).trim().split("\n");
     sql(["-d", db, ...files.flatMap((f) => ["-f", f])]);
     starting = startFakeSupabase(port(supabaseUrl), db);
     api = await starting;

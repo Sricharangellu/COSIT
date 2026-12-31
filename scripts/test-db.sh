@@ -4,6 +4,7 @@
 # Connects with the standard PG* environment variables (PGHOST, PGPORT, PGUSER, ...)
 # as a superuser, e.g. PGHOST=/tmp PGPORT=5433 PGUSER=postgres npm run test:db
 set -euo pipefail
+node scripts/local-only.mjs
 
 # A release script is one comment, "begin;", the migrations without their own begin and commit lines, and an end. The end of a trial run
 # must stop with an error before "commit;", so that nothing is saved.
@@ -24,7 +25,7 @@ same_as_migrations() { # <apply or trial script> <expected middle part>
 }
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
-# The job search migrations (20261227000000 and later) have no release script yet. Add theirs here when they get one.
+# The scripts of 20261227000000 to 20261230200000 are made and tried by scripts/release-sql.mjs, further down.
 for v in 20261222000000 20261223000000 20261224000000 20261225000000 20261226000000; do
   f=$(ls supabase/migrations/"$v"_*.sql)
   echo "-- ===== $(basename "$f" .sql)"
@@ -46,6 +47,7 @@ for pair in "20261226300000 suggestions" "20261226400000 filters"; do
   same_as_migrations "supabase/release/${name}_apply.sql" "$body"
   same_as_migrations "supabase/release/${name}_trial.sql" "$body"
 done
+node scripts/release-sql.mjs --check
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
@@ -67,3 +69,35 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/monitoring_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_search_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_intake_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/resume_files_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_integrity_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_workflow_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/search_views_test.sql
+
+# Eight people pressing "Add" at the same moment, in eight connections. Each keeps its transaction open for a moment, so that they overlap.
+# Last, because these records stay in the database until it is dropped.
+at_once() { # <what> <columns> <values>: exactly one of eight inserts is saved, and the others get 23505
+  local when before saved i errors pids=()
+  errors=$(mktemp)
+  before=$(psql -d "$DB" -XAtqc "select count(*) from public.submissions")
+  when=$(psql -d "$DB" -XAtqc "select clock_timestamp() + interval '600 ms'")
+  for i in 1 2 3 4 5 6 7 8; do
+    psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -o /dev/null -c "begin" \
+      -c "select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true), pg_sleep(greatest(0, extract(epoch from '$when'::timestamptz - clock_timestamp())))" \
+      -c "set local role authenticated" -c "insert into public.submissions (user_id, job_id, vendor_id, $2) values (auth.uid(), '30000000-0000-0000-0000-0000000000f1', '10000000-0000-0000-0000-0000000000f1', $3)" \
+      -c "select pg_sleep(0.1)" -c "commit" 2>> "$errors" &
+    pids+=($!)
+  done
+  for i in "${pids[@]}"; do wait "$i" || true; done
+  saved=$(($(psql -d "$DB" -XAtqc "select count(*) from public.submissions") - before))
+  if [[ $saved != 1 || $(grep -c 'ERROR:  23505' "$errors") != 7 ]]; then echo "8 at once, $1: $saved saved" >&2; cat "$errors" >&2; rm -f "$errors"; return 1; fi
+  rm -f "$errors"
+}
+psql -d "$DB" -q -v ON_ERROR_STOP=1 <<'SQL'
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'race@test.invalid');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false) \g /dev/null
+insert into public.companies (id, user_id, name) values ('10000000-0000-0000-0000-0000000000f1', auth.uid(), 'Vendor');
+insert into public.jobs (id, user_id, title) values ('30000000-0000-0000-0000-0000000000f1', auth.uid(), 'Job');
+SQL
+at_once "the same vendor" "status" "'submitted'"
+at_once "the same exception" "duplicate_of, duplicate_reason" "(select id from public.submissions where duplicate_of is null), 'Asked again'"
+echo "Simultaneous submissions passed"

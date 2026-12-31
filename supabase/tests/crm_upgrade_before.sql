@@ -10,8 +10,8 @@ insert into public.companies (id, user_id, name, updated_at) values
 insert into public.contacts (id, user_id, company_id, full_name) values
   ('20000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000e1', 'Rick');
 insert into public.jobs (id, user_id, title) values ('30000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e1', 'Dev');
-insert into public.submissions (user_id, job_id, vendor_id, recruiter_id, rate) values ('00000000-0000-0000-0000-0000000000e1',
-  '30000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000e1', '20000000-0000-0000-0000-0000000000e1', 65.50);
+insert into public.submissions (user_id, job_id, vendor_id, recruiter_id, rate, updated_at) values ('00000000-0000-0000-0000-0000000000e1',
+  '30000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000e1', '20000000-0000-0000-0000-0000000000e1', 65.50, '2026-01-02');
 insert into public.tasks (user_id, title, contact_id) values ('00000000-0000-0000-0000-0000000000e1', 'Call', '20000000-0000-0000-0000-0000000000e1');
 insert into public.activities (user_id, summary, contact_id) values ('00000000-0000-0000-0000-0000000000e1', 'Note', '20000000-0000-0000-0000-0000000000e1');
 -- The live database has this rule from pull request 9, which was applied by hand and is not one of the migrations here.

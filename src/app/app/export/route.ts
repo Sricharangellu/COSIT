@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
-import { EXPORT_TABLES, readme, rowsToCsv, type Row } from "@/lib/export";
+import { BY_PERSON, EXPORT_TABLES, readme, rowsToCsv, type Row } from "@/lib/export";
 import { logError } from "@/lib/log";
 import type { ResumeVersion } from "@/lib/job-search";
 import { must } from "@/lib/query";
@@ -57,7 +57,7 @@ async function* entries(supabase: SupabaseClient, workspace: string, user: { id:
   for (const { file, table, select = "*", about } of EXPORT_TABLES) {
     // Preferences have one row per person and no id.
     const order = table === "search_preferences" ? "workspace_id" : "id";
-    const [column, owner] = table === "gmail_suggestions" ? ["user_id", user.id] : ["workspace_id", workspace];
+    const [column, owner] = BY_PERSON.has(table) ? ["user_id", user.id] : ["workspace_id", workspace];
     let rows = await all<Row>((from, to) => supabase.from(table).select(select).eq(column, owner).order(order).range(from, to));
     rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     if (table === "resumes") for (const r of rows) resumeNames.set(r.id, r.name);

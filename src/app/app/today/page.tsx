@@ -7,7 +7,9 @@ import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { MINUTES, doneToday, planDay, type WorkItem, type WorkKind } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
-import { finishTask, followedUp, setJobStage } from "../actions";
+import { setJobStage } from "../job-actions";
+import { followedUp } from "../submission-actions";
+import { finishTask } from "../task-actions";
 import { loadDone, loadSearch, loadWork } from "../_components/search-data";
 
 export const metadata: Metadata = { title: "Today" };

@@ -8,12 +8,15 @@ import {
   RTR_STATUSES,
   SUBMISSION_STATUSES,
   WORK_MODES,
+  type SubmissionStatus,
 } from "@/lib/domain";
 import { DEFAULT_WEIGHTS, MAX_SKILLS, PARTS, type Part } from "@/lib/job-score";
 import { FACT_KINDS, JOB_STAGES, LEVELS, RESUME_KINDS } from "@/lib/job-search";
+import { INTERVIEW_KINDS, INTERVIEW_STATUSES } from "@/lib/recruiting";
+import { RELATIONSHIPS } from "@/lib/vendors";
 
 /** Optional text: trims, turns "" into null, caps length. */
-const optText = (max: number) =>
+export const optText = (max: number) =>
   z
     .string()
     .trim()
@@ -22,18 +25,18 @@ const optText = (max: number) =>
     .nullish()
     .transform((v) => v ?? null);
 
-const reqText = (max: number, label: string) =>
+export const reqText = (max: number, label: string) =>
   z.string().trim().min(1, `${label} is required`).max(max, `Must be ${max} characters or fewer`);
 
-const optUrl = (max: number) =>
+export const optUrl = (max: number) =>
   optText(max).refine((v) => v === null || /^https?:\/\/\S+$/i.test(v), "Enter a full link starting with https://");
 
-const optEmail = optText(254).refine(
+export const optEmail = optText(254).refine(
   (v) => v === null || z.email().safeParse(v).success,
   "Enter a valid email address",
 );
 
-const optUuid = z
+export const optUuid = z
   .string()
   .trim()
   .transform((v) => (v === "" ? null : v))
@@ -41,7 +44,7 @@ const optUuid = z
   .transform((v) => v ?? null)
   .refine((v) => v === null || z.uuid().safeParse(v).success, "Invalid selection");
 
-const optMoney = z
+export const optMoney = z
   .string()
   .trim()
   // Without digits, "$" would count as 0.
@@ -51,7 +54,7 @@ const optMoney = z
   .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 100_000_000), "Enter a valid amount");
 
 /** HTML datetime-local / date input -> ISO string or null. */
-const optDateTime = z
+export const optDateTime = z
   .string()
   .trim()
   .nullish()
@@ -66,9 +69,9 @@ const optDateTime = z
   });
 
 /** HTML date input: a calendar day without a time zone. */
-const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
+export const optDay = optText(10).refine((v) => v === null || z.iso.date().safeParse(v).success, "Enter a valid date");
 
-const wholeNumber = (min: number, max: number) =>
+export const wholeNumber = (min: number, max: number) =>
   z
     .string()
     .trim()
@@ -77,7 +80,7 @@ const wholeNumber = (min: number, max: number) =>
     .refine((n) => n >= min && n <= max, `Enter a number from ${min} to ${max}`);
 
 /** One entry per line, or separated by commas. Keeps the first spelling of a repeated entry. */
-const textList = (count: number, length: number) =>
+export const textList = (count: number, length: number) =>
   z
     .string()
     .transform((v) => {
@@ -88,10 +91,10 @@ const textList = (count: number, length: number) =>
     .refine((v) => v.every((x) => x.length <= length), `Each entry must be ${length} characters or fewer`);
 
 /** Ticked boxes, joined with commas by the action. */
-const choices = <T extends string>(allowed: readonly T[]) =>
+export const choices = <T extends string>(allowed: readonly T[]) =>
   z.string().transform((v) => v.split(",").filter(Boolean)).pipe(z.array(z.enum(allowed)));
 
-const optNumber = (min: number, max: number) =>
+export const optNumber = (min: number, max: number) =>
   z
     .string()
     .trim()
@@ -105,6 +108,14 @@ export const companySchema = z.object({
   website: optUrl(300),
   location: optText(120),
   notes: optText(5000),
+  // Left alone when the form does not have them, such as one that was open before they existed.
+  relationship: z
+    .enum(RELATIONSHIPS)
+    .or(z.literal("").transform(() => null))
+    .optional(),
+  address: optText(300).optional(),
+  email: optEmail.optional(),
+  phone: optText(40).optional(),
 });
 
 export const contactSchema = z.object({
@@ -142,13 +153,23 @@ const jobDetails = {
   salary_max: optMoney.optional(),
   salary_unit: z.enum(RATE_UNITS).optional(),
   pay_note: optText(300).optional(),
+  reference_id: optText(120).optional(),
+};
+/** What a posting asks for, on the forms that show it. */
+const asks = {
+  skills: textList(MAX_SKILLS, 60).optional(),
+  preferred_skills: textList(MAX_SKILLS, 60).optional(),
+  min_years: optNumber(0, 60).optional(),
 };
 const payOrder = (v: { salary_min?: number | null; salary_max?: number | null }) => v.salary_min == null || v.salary_max == null || v.salary_min <= v.salary_max;
 const PAY_ORDER = { message: "The lowest pay is above the highest", path: ["salary_min"] };
 
-export const jobDetailsSchema = jobSchema.extend(jobDetails).refine(payOrder, PAY_ORDER);
-/** The add form names the company instead of choosing one. */
-export const newJobSchema = jobSchema.omit({ end_client_id: true }).extend({ ...jobDetails, company_name: optText(160) }).refine(payOrder, PAY_ORDER);
+export const jobDetailsSchema = jobSchema.extend({ ...jobDetails, ...asks }).refine(payOrder, PAY_ORDER);
+/** The add form names the company instead of choosing one. Only the title is required. */
+export const newJobSchema = jobSchema
+  .omit({ end_client_id: true })
+  .extend({ ...jobDetails, ...asks, employment_type: jobDetails.employment_type.nullish().transform((v) => v ?? null), company_name: optText(160) })
+  .refine(payOrder, PAY_ORDER);
 export const importedJobSchema = jobSchema.omit({ end_client_id: true }).extend({
   ...jobDetails,
   company_name: reqText(160, "Company"),
@@ -224,8 +245,27 @@ export const submissionSchema = z.object({
   portal: optText(300).optional(),
   confirmed_on: optDay.optional(),
   confirmation_ref: optText(200).optional(),
+  contacted_on: optDay.optional(),
+  rtr_expires_on: optDay.optional(),
   notes: optText(5000),
 });
+
+/** A submission stays with its job, whatever the form says. */
+export const submissionEditSchema = submissionSchema.omit({ job_id: true });
+
+/** The two short forms on the page of a submission. */
+export const nextStepSchema = submissionSchema.pick({ next_step: true, follow_up_on: true });
+export const submissionNotesSchema = submissionSchema.pick({ notes: true });
+
+/** `starts_at` as typed: interviewTime() reads it in the person's time zone. */
+export const interviewSchema = z.object({
+  starts_at: reqText(40, "Date and time"),
+  kind: z.enum(INTERVIEW_KINDS, "Choose a kind"),
+  interviewer: optText(200),
+  round: optText(80),
+  notes: optText(5000),
+});
+export const interviewEditSchema = interviewSchema.extend({ status: z.enum(INTERVIEW_STATUSES, "Choose a result") });
 
 export const submissionStatusSchema = z.object({
   id: z.uuid(),
@@ -316,7 +356,62 @@ export const inviteSchema = z.object({
   role: z.string().min(1, "Choose a role"),
 });
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string; duplicateId?: string; linkExpired?: boolean; link?: string; similar?: { id: string; label: string; canAddLink?: boolean }[]; skipped?: string[] };
+/** The person already has a submission for this job through the same vendor. */
+export type SubmissionConflict = {
+  /** update: no exception possible. When the other one is active, all a person can do is open it. */
+  mode: "create" | "update";
+  kind: "active" | "closed";
+  /** The existing submission. The newest active one, when there are several. */
+  id: string;
+  job_id: string;
+  /** Job title. */
+  title: string;
+  /** null: direct application. */
+  vendor: string | null;
+  /** Ready to show: Status, Rate, Submitted or added, RTR, Recruiter. Dates in the person's zone. */
+  facts: { label: string; value: string }[];
+  /** The day it was rejected or withdrawn, ready to show. Not there when the history does not have it. */
+  closedOn?: string;
+  /** More of them through the same vendor, active ones first. */
+  others?: { id: string; label: string }[];
+  /** The second warning: another vendor already sent it. */
+  alsoSent?: string;
+  /** Value for $allowDuplicate. */
+  submitAs: SubmissionStatus;
+};
+
+/** A record that may be the same as the one being added. `addLinkTo` is the job that can take the new link. */
+export type SimilarRecord = {
+  href: string;
+  label: string;
+  reasons: string[];
+  /** What speaks against it, such as another location. */
+  differs?: string;
+  /** Its submissions, one a line. */
+  lines: string[];
+  strong: boolean;
+  addLinkTo?: string;
+};
+
+export type FormState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  ok?: boolean;
+  message?: string;
+  duplicateId?: string;
+  linkExpired?: boolean;
+  /** The page of the record that was added. The form links to it after its message. */
+  open?: string;
+  link?: string;
+  conflict?: SubmissionConflict;
+  /** A question to answer before saving. */
+  confirm?: string;
+  similar?: (SimilarRecord & {
+    /** The id of an archived record, which can be brought back. */
+    archivedId?: string;
+  })[];
+  skipped?: string[];
+};
 
 /**
  * Parses FormData with a schema. Fields missing from the form are passed as undefined

@@ -6,42 +6,77 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
-- Workspaces with invitations and five roles (#10)
-- Shared contacts, companies, tasks and activities, with import and merging (#11)
-- Recruiting: candidates, checks, interviews, offers and placements (#12)
-- Finance: rates, hours, invoices, payments, commissions, expenses and splits (#13)
-- Warning before saving a contact with the same name and email (#8)
-- Password reset by email. The link works in any browser
-- Export all personal contacts to a CSV file that can be imported again
-- A support address on the privacy page, the terms and the landing page
-- A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
-- Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
-  dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
-- Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your
-  confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
-- Behind the same setting: resumes with versions that never change, exact downloads, a comparison of two versions, and the version used for each
-  application. The privacy page says what is stored
-- Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
-  person recorded, with the resume files, as one ZIP
+- A technology-independent enterprise engineering framework covering 15 disciplines, linked from the Claude and Codex instructions
+- Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
+- Add a job from its link or its text. COSIT shows what it found and what not, and saves only what you leave in the form. A title is enough,
+  and a new company can be typed right there. The link reader does not open LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster: paste the text
+- Before a job is saved or changed, COSIT names similar ones with the reasons, their status and their submissions. It never merges or blocks
+- Warning before a job gets a second submission through the same vendor, with the existing one to open. A second one needs a reason, which
+  stays in the history. After a rejected or withdrawn one it only warns
+- A page for each submission: details, alerts, next step, tasks, interviews, notes and its own timeline. Editing and removing moved there from
+  the job. New on a submission: the first contact with the vendor, and the day a signed right to represent ends, with a warning a week before
+- The timeline names changes of status, rate, right to represent, vendor, recruiter, date sent, follow-up date and notes, with the time and who did it.
+  A deleted submission leaves a line on its job
+- The pipeline has ten columns, from new opportunity to withdrawn. "Move" works with mouse, touch and keyboard, on the board, in the table, on a
+  submission and on a job. A mouse can also drag. Important moves ask first, and each one says what it changed
+- Submissions as one table at `/app/submissions`: filters that combine, chips to take each one out, sorting, columns, pages, a CSV file of everything
+  that matches, and one change for several submissions. The pipeline has the same filters
+- Saved views for submissions with the pipeline, jobs, vendors and contacts, with one that opens first from the menu. A link with a filter always
+  opens what it says
+- Jobs, vendors and recruiters have the same kind of filters, sorting and pages. Jobs can be downloaded as CSV,
+  in the order of the page. "Sort by" and "Show" load with "Go". When all are archived, the list says so with a link to them
+- A submission has the same status words on every personal page: "New opportunity" for Prospect, "Interview" for Interviewing, "Hired" for Accepted
+- Search over everything on every personal page: jobs, submissions, vendors, companies, recruiters and contacts, also by phone number in any
+  format, reference ID, link or note. Ctrl K or Cmd K goes to the field
+- Archive vendors and contacts and bring them back, with their submissions and history kept. The recruiter of a submission that was sent can only
+  be archived
+- A vendor has a relationship, email, phone and address. "Do not use" warns in the submission form and never blocks
+- A warning before a similar vendor or contact is saved, with the reason
+- A recruiter who changes company keeps the old submissions at the old vendor, and the page says where they worked before
+- On the dashboard every number opens the list it counts. New: submissions by status, pending and expiring RTRs, and upcoming interviews
+- A shorter menu on a phone: the main pages stay in view, the others are in "Menu". "Skip to content" for the keyboard. "Vendors & companies"
+  is now "Vendors" in the menu, and "Profile" is "Settings", there and on the pages
+- A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off.
+  The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
+
+**Fixed**
+- "Read the description again" on a job (`COSIT_JOB_SEARCH`) no longer replaces the saved skills and years at once. It fills the form, shows what each field held
+  before, and can be undone. Only "Save requirements" saves. A field for which nothing was found stays as it is
+- Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
+- Bulk submission updates skip records that changed concurrently instead of overwriting a newer edit
+- The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say
+  how many. Without any answer they say "Not enough data"
+- A rejection without a date is no longer given today's date as the day it was sent
+- A status chosen while the page is still loading is no longer lost
+
+**Database**
+- Six changes, **before** the app, in one step with `supabase/release/submissions_apply.sql`: `20261227000000_job_search.sql`,
+  `20261228000000_job_intake.sql`, `20261229000000_resume_files.sql`, `20261230000000_submission_integrity.sql`,
+  `20261230100000_submission_workflow.sql` and `20261230200000_search_and_views.sql`. The app fails without them. Plan:
+  `docs/releases/draft-submissions-table.md`
+- A submission that was sent can no longer be deleted, nor its job. Its job can never be changed
+- One **active** submission per job and vendor, instead of one ever
+- A trial script and a check for these changes. CI tries them on invented records
+- No new settings
+
+## Dec 29, 2026: monitoring, Gmail suggestions and fixes
+
+[Release page](docs/releases/2026-12-29-monitoring-gmail.md)
+
+**Added**
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use
+- A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
+  Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
 - CI stops when `src/lib/types.ts` or the release scripts no longer match the migrations, and uses fixed versions of its test tools.
   Dependabot's security updates can reach `main` as hotfixes
 - How to back up the live database and test the backup (`docs/engineering/RUNBOOK.md`)
 - Product requirements version 1.0, and a roadmap that compares them with the code
-- Engineering documents, commands, reviewers and guardrails for working with Claude Code
-- `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
 - A reviewed plan for account security: change password, sign out other devices, delete my account, optional second sign-in step
-  (`docs/architecture/ACCOUNT_SECURITY.md`). Nothing of it is built yet
+  (`docs/architecture/ACCOUNT_SECURITY.md`). The first two are built
 - An honest record of data, access, suppliers, risks and SOC 2 security points in `docs/compliance/`. It says what is live and what is not, and
   claims no certification
-- One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
-- Four controls that always apply, the path of a task as a diagram, and Trello as the task board
-
-- A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
-  Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
-  (`20261226400000_page_filters.sql` before the app)
 
 **Fixed**
 - The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
@@ -82,10 +117,45 @@ rename the heading to the date.
 - An old edit form can no longer undo that a submission was sent, and a vendor with sent submissions can no longer be deleted
 - The team invitation form keeps what you typed when saving fails, a submission that was sent can no longer be deleted from an old open tab,
   and Gmail is no longer blamed when COSIT itself could not save the emails
+- The sign-up form keeps what was typed when something is wrong. Disconnecting Gmail says so when Google did not confirm it
+
+**Database**
+- `supabase/release/fixes_apply.sql`: `20261226100000_monitoring.sql`, and `20261226200000_gmail_contact_reads.sql`, up to when Gmail was read for
+  each contact
+- `supabase/release/suggestions_apply.sql`: `20261226300000_gmail_suggestions.sql`, the result of the last check for contacts in Gmail
+- `supabase/release/filters_apply.sql`: `20261226400000_page_filters.sql`, the date filter that each page remembers
+
+## Dec 29, 2026: launch for job seekers
+
+[Release page](docs/releases/2026-12-29-launch.md). The items behind a setting are in the code and switched off.
+
+**Added**
+- Workspaces with invitations and five roles (#10), behind `COSIT_COMPANIES`
+- Shared contacts, companies, tasks and activities, with import and merging (#11), behind `COSIT_COMPANIES`
+- Recruiting: candidates, checks, interviews, offers and placements (#12), behind `COSIT_COMPANIES`
+- Finance: rates, hours, invoices, payments, commissions, expenses and splits (#13), behind `COSIT_COMPANIES`
+- Warning before saving a contact with the same name and email (#8)
+- Password reset by email. The link works in any browser
+- Export all personal contacts to a CSV file that can be imported again
+- A support address on the privacy page, the terms and the landing page
+- A setting that hides the company side, so job seekers see only their job search (`COSIT_COMPANIES`)
+- Behind a setting, after the launch (`COSIT_JOB_SEARCH`): job stages before applying, a Today page that fits the work into your time, and a
+  dashboard from discovery to offer with weekly trends. An interview still counts when the application was rejected later
+- Behind the same setting: paste or import jobs (CSV), warnings about jobs you already have, skills and years read from the description, your
+  confirmed skills and experience, and a score with a reason for every part. Fixed rules, no AI
+- Behind the same setting: resumes with versions that never change, exact downloads, a comparison of two versions, and the version used for each
+  application. The privacy page says what is stored
+- Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
+  person recorded, with the resume files, as one ZIP
+- Engineering documents, commands, reviewers and guardrails for working with Claude Code
+- `CLAUDE.md` as an operating manual: roles, task board, phases, ways of working together, and what counts as done
+- One place for each kind of document, ten agent roles, and skills for planning, building, releasing and incidents
+- Four controls that always apply, the path of a task as a diagram, and Trello as the task board
+
+**Fixed**
 - When saving or deleting fails, COSIT says so. When loading fails, it shows an error instead of an empty list. The same on the job search pages
 - A failure while changing a status no longer replaces the submission date with today's
 - Gmail actions stop after 10 seconds without an answer from Google
-- The sign-up form keeps what was typed when something is wrong. Disconnecting Gmail says so when Google did not confirm it
 - Dates follow the user's time zone, and the stage list updates at once (#8)
 - Saving an open submission form no longer brings back a status that was changed outside the form
 - Form errors appear at the field, and typed text is kept (#8)
@@ -101,11 +171,7 @@ rename the heading to the date.
 - Claude Code connects to the live Supabase project read-only
 
 **Database**
-- Needs the changes in `supabase/release/apply.sql` before the code goes live
-- Then `supabase/release/fixes_apply.sql`, also before its code goes live: `20261226100000_monitoring.sql`, and `20261226200000_gmail_contact_reads.sql`,
-  up to when Gmail was read for each contact
-- `20261226300000_gmail_suggestions.sql`, before its code goes live: the result of the last check for contacts in Gmail
-- After that release: `20261227000000_job_search.sql`, tables for the personal job search. A submission that was sent can no longer be deleted
+- The changes in `supabase/release/apply.sql`: `20261222000000` to `20261226000000`
 
 ## Dec 22, 2026
 

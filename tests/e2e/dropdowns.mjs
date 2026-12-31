@@ -1,7 +1,7 @@
 // Dropdowns: using one never sends the form (issue 3), in the personal and the workspace forms. Also the duplicate warning
 // (issue 2) and the stage dropdown (issue 4) on the personal pages. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 await runInBrowser("Dropdowns test", async ({ base, create, person, signUp, step }) => {
   const ann = await person();
@@ -20,7 +20,8 @@ await runInBrowser("Dropdowns test", async ({ base, create, person, signUp, step
     const before = sent;
     const selects = form.locator("select");
     assert((await selects.count()) > 0, `${name} has dropdowns`);
-    for (const select of await selects.all()) {
+    // From the last to the first: the type of a company decides whether the dropdown after it, the relationship, is shown.
+    for (const select of (await selects.all()).reverse()) {
       const last = select.locator("option").last();
       await select.focus();
       await ann.keyboard.press("Enter");
@@ -69,7 +70,10 @@ await runInBrowser("Dropdowns test", async ({ base, create, person, signUp, step
   step("a duplicate contact gives a warning, and can be saved anyway");
 
   await ann.goto(`${base}/app/jobs/new`);
+  await ann.locator("button:enabled", { hasText: "Read the posting" }).waitFor(); // the scripts are there, so the link stays on the page
+  await ann.getByRole("link", { name: "Fill in the form yourself" }).click();
   const job = ann.locator("form", { has: ann.getByLabel("Job title") });
+  await job.getByText("More details").click();
   await job.getByLabel("Job title").fill("Developer");
   await tryAll(job, "Add job");
   await job.getByRole("button", { name: "Save job" }).click();
@@ -79,8 +83,8 @@ await runInBrowser("Dropdowns test", async ({ base, create, person, signUp, step
   await submission.getByLabel("Vendor", { exact: true }).selectOption({ label: "Vendor A" });
   await submission.getByLabel("Status").selectOption("prospect");
   await submission.getByRole("button", { name: "Add submission" }).click();
-  const stage = ann.getByLabel("Change status");
-  await stage.selectOption("submitted");
+  const stage = ann.getByRole("combobox", { name: /^Move to/ });
+  await moveTo(ann.locator("main"), "submitted", { asks: true });
   await ann.getByText(/· Submitted /).waitFor();
   assert.equal(await stage.inputValue(), "submitted");
   step("the stage dropdown saves, and shows the new stage without a reload");

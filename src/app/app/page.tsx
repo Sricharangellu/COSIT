@@ -5,22 +5,28 @@ import type { Metadata } from "next";
 import { Card, CardTitle, EmptyState, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
-import { findDuplicateSubmissions, needsFollowUp, pipelineStats, PIPELINE_COLUMNS, SUBMISSION_STATUS_LABEL } from "@/lib/domain";
+import { findDuplicateSubmissions, needsFollowUp } from "@/lib/domain";
+import { showInterviewTime } from "@/lib/interviews";
+import { INTERVIEW_KIND_LABEL } from "@/lib/recruiting";
+import { STAGE_LABEL } from "@/lib/stages";
+import { routeNames, submissionHref } from "@/lib/submission-rules";
 import type { Contact, Submission, Task } from "@/lib/types";
 import { TaskForm, TaskList } from "./_components/task-list";
 import { all, loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
-import { StatusBadge } from "./_components/status";
+import { ExceptionBadge, PipelineBadge } from "./_components/status";
+import { byStage, loadFigures, loadInterviews, stageHref, type Figure } from "./_components/dashboard-data";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-type Light = Pick<Submission, "id" | "job_id" | "vendor_id" | "status">;
-type Named = Light & Pick<Submission, "next_step"> & {
+type Light = Pick<Submission, "id" | "job_id" | "vendor_id" | "status" | "pipeline_stage">;
+type Named = Light & Pick<Submission, "next_step" | "duplicate_reason"> & {
   job: { title: string; end_client: { name: string } | null } | null;
   vendor: { name: string } | null;
 };
+const number = (n: number) => n.toLocaleString("en-US");
 const NAMED_DUPLICATES = 20;
-const NAMED = "id, job_id, vendor_id, status, next_step, job:jobs(title, end_client:companies(name)), vendor:companies(name)";
+const NAMED = "id, job_id, vendor_id, status, pipeline_stage, next_step, duplicate_reason, job:jobs(title, end_client:companies(name)), vendor:companies(name)";
 
 export default async function Dashboard() {
   const { supabase } = await requireUser();
@@ -28,9 +34,9 @@ export default async function Dashboard() {
   const endOfWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const timeZone = await getTimeZone();
-  const [submissions, recentRes, tasksRes, contactsRes, profileRes] = await Promise.all([
+  const [submissions, recentRes, tasksRes, contactsRes, profileRes, interviews] = await Promise.all([
     // Every submission for the counts, and names only for the few that are shown.
-    all<Light>((from, to) => supabase.from("submissions").select("id, job_id, vendor_id, status").order("created_at", { ascending: false }).order("id").range(from, to)),
+    all<Light>((from, to) => supabase.from("submissions").select("id, job_id, vendor_id, status, pipeline_stage").order("created_at", { ascending: false }).order("id").range(from, to)),
     supabase.from("submissions").select(NAMED).order("updated_at", { ascending: false }).limit(6),
     supabase
       .from("tasks")
@@ -39,15 +45,17 @@ export default async function Dashboard() {
       .or(`due_at.lte.${endOfWeek},due_at.is.null`)
       .order("due_at", { ascending: true, nullsFirst: false })
       .limit(10),
-    supabase.from("contacts").select("id, full_name, title, last_contacted_at").order("last_contacted_at", { ascending: true, nullsFirst: true }).limit(50),
+    supabase.from("contacts").select("id, full_name, title, last_contacted_at, archived_at").order("archived_at", { ascending: false, nullsFirst: true }).order("last_contacted_at", { ascending: true, nullsFirst: true }).limit(50),
     supabase.from("profiles").select("full_name").maybeSingle(),
+    loadInterviews(supabase, now),
   ]);
 
   const recent = must<Named[]>(recentRes);
   const tasks = must(tasksRes) as Task[];
-  const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at">[];
-  const stale = contacts.filter((c) => needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
-  const stats = pipelineStats(submissions);
+  const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at" | "archived_at">[];
+  const stale = contacts.filter((c) => !c.archived_at && needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
+  const stages = submissions.map((s) => s.pipeline_stage);
+  const figures = await loadFigures(supabase, stages);
 
   const twiceSent = sentTwice(submissions).map((subs) => subs[0].job_id);
   const duplicates = twiceSent.length
@@ -84,7 +92,7 @@ export default async function Dashboard() {
                   {subs[0].job?.title}
                   {subs[0].job?.end_client ? ` at ${subs[0].job.end_client.name}` : ""}
                 </Link>{" "}
-                was sent by {findDuplicateSubmissions(subs).map((s) => s.vendor?.name ?? "you directly").join(" and ")}.
+                was sent by {routeNames(findDuplicateSubmissions(subs), "you directly").join(" and ")}.
               </li>
             ))}
             {twiceSent.length > NAMED_DUPLICATES ? (
@@ -96,30 +104,27 @@ export default async function Dashboard() {
         </div>
       ) : null}
 
-      {search ? (
-        <SearchOverview supabase={supabase} search={search} now={now} timeZone={timeZone} />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Active submissions" value={String(stats.active)} />
-          <Stat label="Submitted" value={String(stats.byStatus.submitted)} />
-          <Stat label="Interviewing" value={String(stats.byStatus.interviewing)} />
-          <Stat label="Open offers" value={String(stats.byStatus.offer)} />
-        </div>
-      )}
+      {search ? <SearchOverview supabase={supabase} search={search} now={now} timeZone={timeZone} /> : null}
+      {/* "Jobs discovered" above is the same number. */}
+      <ul aria-label="Your numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+        {[...(search ? [] : [figures.jobs]), figures.active, figures.pending, figures.expiring, figures.overdue].map((f) => <Stat key={f.label} figure={f} />)}
+      </ul>
 
       <div className="grid gap-6 *:min-w-0 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardTitle action={<Link href="/app/pipeline" className="text-sm text-indigo-600">Open pipeline</Link>}>
             Pipeline
           </CardTitle>
-          <div className="mb-5 grid grid-cols-3 gap-2 xl:grid-cols-6">
-            {PIPELINE_COLUMNS.map((s) => (
-              <div key={s} className="rounded-md bg-slate-50 p-2 text-center">
-                <p className="text-lg font-semibold">{stats.byStatus[s]}</p>
-                <p className="text-xs text-slate-500">{SUBMISSION_STATUS_LABEL[s]}</p>
-              </div>
+          <ul aria-label="Submissions by status" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {byStage(stages).map(({ stage, value }) => (
+              <li key={stage}>
+                <Link href={stageHref(stage)} prefetch={false} className="flex h-full flex-col-reverse justify-end rounded-md bg-slate-50 p-2 text-center hover:bg-indigo-50">
+                  <span className="text-xs text-slate-600">{STAGE_LABEL[stage]}</span>
+                  <span className="text-lg font-semibold">{number(value)}</span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
           <h3 className="mb-2 text-sm font-medium text-slate-700">Recently updated</h3>
           {submissions.length === 0 ? (
             <p className="text-sm text-slate-500">No submissions yet. Add a job, then add the vendors that sent you.</p>
@@ -128,7 +133,7 @@ export default async function Dashboard() {
               {recent.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
-                    <Link href={`/app/jobs/${s.job_id}`} className="block truncate text-sm font-medium hover:text-indigo-700">
+                    <Link href={submissionHref(s, "/app")} prefetch={false} className="block truncate text-sm font-medium hover:text-indigo-700">
                       {s.job?.title}
                       {s.job?.end_client ? <span className="font-normal text-slate-500"> · {s.job.end_client.name}</span> : null}
                     </Link>
@@ -137,7 +142,7 @@ export default async function Dashboard() {
                       {s.next_step ? ` · Next: ${s.next_step}` : ""}
                     </p>
                   </div>
-                  <StatusBadge status={s.status} />
+                  <span className="flex shrink-0 flex-wrap justify-end gap-1"><ExceptionBadge of={s} /><PipelineBadge of={s} /></span>
                 </li>
               ))}
             </ul>
@@ -145,6 +150,26 @@ export default async function Dashboard() {
         </Card>
 
         <div className="space-y-6">
+          <Card>
+            <CardTitle>Upcoming interviews{interviews.total ? ` (${number(interviews.total)})` : ""}</CardTitle>
+            {interviews.next.length ? (
+              <ul className="space-y-3">
+                {interviews.next.map((i) => (
+                  <li key={i.id} className="text-sm">
+                    <Link href={submissionHref(i.submission, "/app")} prefetch={false} className="font-medium wrap-anywhere hover:text-indigo-700">
+                      {i.submission.job?.title}
+                    </Link>
+                    <p className="text-xs wrap-anywhere text-slate-600">
+                      {showInterviewTime(i.starts_at, timeZone)} · {INTERVIEW_KIND_LABEL[i.kind]} · via {i.submission.vendor?.name ?? "direct"}
+                    </p>
+                  </li>
+                ))}
+                {interviews.total > interviews.next.length ? <li className="text-xs text-slate-600">And {number(interviews.total - interviews.next.length)} later.</li> : null}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-600">None scheduled. Add the time of an interview on the page of its submission.</p>
+            )}
+          </Card>
           <Card>
             <CardTitle action={<Link href="/app/tasks" className="text-sm text-indigo-600">All tasks</Link>}>
               Due this week
@@ -190,12 +215,14 @@ function sentTwice<T extends Light>(submissions: T[]): T[][] {
   return [...byJob.values()].filter((subs) => findDuplicateSubmissions(subs).length > 0);
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ figure: { label, value, href } }: { figure: Figure }) {
   return (
-    <div className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-    </div>
+    <li>
+      <Link href={href} prefetch={false} className="flex h-full flex-col rounded-lg bg-white p-4 shadow-sm ring-1 ring-slate-200 hover:ring-indigo-300">
+        <span className="text-xs font-medium text-slate-600">{label}</span>
+        <span className="mt-1 text-2xl font-semibold">{number(value)}</span>
+      </Link>
+    </li>
   );
 }
 

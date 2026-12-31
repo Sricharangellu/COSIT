@@ -20,7 +20,7 @@ end $$;
 create temp table t (k text primary key, v uuid);
 grant all on t to authenticated;
 create function pg_temp.v(key text) returns uuid language sql as $$ select v from t where k = key $$;
-insert into auth.users (email) select n || '@test.invalid' from unnest(array['jo', 'kim']) n;
+insert into auth.users (email) select n || '@test.invalid' from unnest(array['jo', 'kim', 'ada']) n;
 
 -- ---------- Jo's records ----------
 select pg_temp.act_as('jo');
@@ -131,6 +131,28 @@ select pg_temp.refused($q$insert into public.resumes (workspace_id, name, kind) 
 insert into public.jobs (workspace_id, user_id, title) values (pg_temp.v('org'), auth.uid(), 'Org job');
 reset role;
 do $$ begin assert not exists (select 1 from public.job_events where workspace_id = pg_temp.v('org')), 'organizations use the audit log'; end $$;
+
+-- An administrator reaches none of the personal records of the members, whichever workspace the page names. Jo is one, with a row in every table.
+insert into public.workspace_members (workspace_id, user_id, role) select pg_temp.v('org'), id, case email when 'ada@test.invalid' then 'admin' else 'member' end
+  from auth.users where email in ('ada@test.invalid', 'jo@test.invalid');
+select pg_temp.act_as('kim');
+insert into t values ('kimws', public.personal_workspace());
+with r as (insert into public.resumes (name, kind) values ('Kim master', 'master') returning id) insert into t select 'kimresume', id from r;
+do $$ declare t text; scope text; n int; begin
+  foreach scope in array array['personal', pg_temp.v('org')::text, pg_temp.v('kimws')::text, pg_temp.v('ws')::text] loop
+    perform pg_temp.act_as('ada', scope);
+    foreach t in array array['resumes', 'resume_versions', 'resume_files', 'job_events', 'profile_facts', 'search_preferences', 'job_scores', 'interview_questions'] loop
+      execute format('select count(*) from public.%I', t) into n;
+      assert n = 0, format('an administrator sees %s with %s', t, scope);
+    end loop;
+    update public.resumes set name = 'x'; get diagnostics n = row_count; assert n = 0, 'nor changes resumes';
+    delete from public.interview_questions; get diagnostics n = row_count; assert n = 0, 'nor deletes questions';
+  end loop;
+  perform pg_temp.act_as('ada', pg_temp.v('org')::text);
+  assert (select array_agg(title) from public.jobs) = array['Org job'], 'the membership itself works';
+end $$;
+select pg_temp.refused($q$select public.add_resume_version(pg_temp.v('kimresume'), 'Mine now', p_content => 'x')$q$, 'no longer exists');
+reset role;
 
 set local role anon;
 select pg_temp.refused($q$select * from public.resumes$q$, 'permission denied');

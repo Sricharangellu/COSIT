@@ -9,6 +9,10 @@ do $$ declare w uuid; t text; n int; begin
   end loop;
   assert (select rate = 65.50 and vendor_id is not null and recruiter_id is not null from public.submissions where workspace_id = w), 'links and rate kept';
   assert (select updated_at from public.companies where workspace_id = w) = '2026-01-02', 'last updated time kept';
+  assert (select updated_at from public.submissions where workspace_id = w) = '2026-01-02', 'also of a submission, after every migration';
+  assert (select duplicate_of is null and duplicate_reason is null from public.submissions where workspace_id = w), 'nothing becomes an exception';
+  assert (select pipeline_stage = 'new' and contacted_at is null from public.submissions where workspace_id = w), 'the stage comes from the status, and no date is made up';
+  assert not exists (select 1 from public.job_events where workspace_id = w), 'no history is made up';
   assert (select stage from public.jobs where workspace_id = w) = 'approved', 'a job with a submission is past discovery';
   assert (select workspace_id from public.companies where id = '10000000-0000-0000-0000-0000000000e2') = '90000000-0000-0000-0000-0000000000e2',
     'a personal workspace that already existed is used';
