@@ -25,7 +25,7 @@ Built and merged into `dev`, **not live**. The documents call it "the draft". Wh
 | Clearer shared controls, and search and filters for the Gmail suggestions | On `dev` since Dec 31, 2026 (#62, #64) |
 | Six database changes for both | Not applied to live. They go **before** the code: [plan](../releases/draft-submissions-table.md) |
 
-Decisions of the owner that this release needs are marked "Release of the draft" in [ROADMAP.md](ROADMAP.md#decisions-the-owner-has-to-make).
+The owner made the eight product decisions that this release needs on Dec 31, 2026. They are marked "Release of the draft" in [ROADMAP.md](ROADMAP.md#decisions-the-owner-has-to-make).
 
 ## Milestones
 
@@ -96,7 +96,7 @@ Known limits of the draft:
 - Search results say where the match is, without the text around it.
 - In time zones where the clocks change at midnight, dates on Today and in the date filters of Contacts and "Suggested from Gmail" can be an hour early. The lists with
   filters are correct.
-- "Active" on the dashboard and in the views leaves out Hired, while the rule of one active submission counts it. It is decision 9.
+- "Active" on the dashboard and in the views leaves out Hired, while the rule of one active submission counts it. The owner chose this (decision 9).
 - Archiving, and changing the relationship with a vendor, leave no entry in a history.
 - Someone who pastes links to sites that never answer can keep others on the same server from reading links for a short time. No data is exposed, and
   pasting the text still works.

@@ -20,7 +20,7 @@ and "restore" for the contacts suggested from Gmail (#64).
 
 ## Before the day
 
-- **The owner has answered** the decisions marked "Release of the draft" in [ROADMAP.md](../product/ROADMAP.md#decisions-the-owner-has-to-make): 2, 3, 4, 5, 9, 10, 11 and 12.
+- **Done on Dec 31, 2026: the owner has answered** the decisions marked "Release of the draft" in [ROADMAP.md](../product/ROADMAP.md#decisions-the-owner-has-to-make): 2, 3, 4, 5, 9, 10, 11 and 12.
   Decision 9, which submission counts as active, is the hardest to change later.
 - CI is green on the exact commit on `test`, and no other open pull request uses one of the six versions.
 - **The Supabase project for tests** gets the change first, **before** `dev` is merged into `test`. Without it every page under `/app` of the test version fails after signing

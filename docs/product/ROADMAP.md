@@ -119,20 +119,22 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 
 ## Decisions the owner has to make
 
+Rows marked "Decided" are settled and stay here for their numbers. The others are open.
+
 | # | Question | Recommendation | Needed before |
 | --- | --- | --- | --- |
 | 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements. The older plan in [PROJECT_STATUS.md](PROJECT_STATUS.md) opens COSIT to everyone even earlier | Invite a few people after phase 0, open to everyone after P0 and P1, and charge money only when all 28 are met | Inviting others |
-| 2 | Several vendors for one job are normal in the PRD. COSIT asks when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks. The draft is built this way | Release of the draft |
-| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving to an RTR stage also sets the RTR field, so that the two never differ. "Screening" stays a status of its own, shown under "Submitted". The draft is built this way | Release of the draft |
-| 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Release of the draft |
-| 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks. The draft is built this way | Release of the draft |
+| 2 | Several vendors for one job are normal in the PRD. COSIT asks when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks. The draft is built this way | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving to an RTR stage also sets the RTR field, so that the two never differ. "Screening" stays a status of its own, shown under "Submitted". The draft is built this way | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks. The draft is built this way | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 6 | Reminders by email need an email service and the owner's domain | First inside COSIT, email later | Phase 4 |
 | 7 | AI costs money per use, and so far the rule is: no paid AI | Phases 1 to 5 with fixed rules. Decide on a provider and a budget before phase 6 | Phase 6 |
 | 8 | An earlier decision puts AI after billing. The PRD has no phase for billing | Build billing between phases 3 and 6, and start charging when decision 1 allows it | Phase 6 |
-| 9 | What is an "active" submission? The rule of one per job and vendor counts everything but Rejected and Withdrawn, so also Hired. The view "Active" and the number on the dashboard leave out Hired too | Keep both: after a hire a second submission is still a mistake, and nothing is left to do | Release of the draft |
-| 10 | The PRD names no values for the relationship with a vendor | Active, Preferred, Paused, Do not use, or not set. "Do not use" only warns | Release of the draft |
-| 11 | Which sites are never read, whatever their rules for programs say? | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster. A cautious start, not a reading of their terms | Release of the draft |
-| 12 | The recruiter of a submission that was sent can only be archived, not deleted | Keep it: the record of who sent you stays complete. The name of someone who asks to be removed then stays until the account is deleted | Release of the draft |
+| 9 | What is an "active" submission? The rule of one per job and vendor counts everything but Rejected and Withdrawn, so also Hired. The view "Active" and the number on the dashboard leave out Hired too | Keep both: after a hire a second submission is still a mistake, and nothing is left to do | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 10 | The PRD names no values for the relationship with a vendor | Active, Preferred, Paused, Do not use, or not set. "Do not use" only warns | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 11 | Which sites are never read, whatever their rules for programs say? | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster. A cautious start, not a reading of their terms | Release of the draft. **Decided Dec 31, 2026, as recommended** |
+| 12 | The recruiter of a submission that was sent can only be archived, not deleted | Keep it: the record of who sent you stays complete. The name of someone who asks to be removed then stays until the account is deleted | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 13 | "Read the description again" on a job page replaces the saved skills and years at once. Section 3.1 asks for a review before saving | Show what was read and ask before saving. Built this way on Dec 31, 2026: reading only fills the form | Switching on the job search |
 
 ## How to plan from this
