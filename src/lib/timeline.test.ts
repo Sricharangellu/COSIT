@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JobEvent } from "@/lib/job-search";
-import { describeEvent, historyComplete, mergeTimeline, type Part, type TimelineActivity } from "@/lib/timeline";
+import { describeEvent, historyComplete, JOB_HISTORY, jobHistory, mergeTimeline, wasDeleted, type Part, type TimelineActivity } from "@/lib/timeline";
 
 const ME = "me";
 let n = 0;
@@ -20,6 +20,8 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   status: [
     [null, "submitted", ["Submission added as Submitted"]],
     ["submitted", "rejected", ["Status changed from Submitted to Rejected"]],
+    ["prospect", "screening", ["Status changed from New opportunity to Submitted: screening"]],
+    ["interviewing", "accepted", ["Status changed from Interview to Hired"]],
   ],
   resume: [
     [null, "a", ["Resume chosen: ", { version: "a" }]],
@@ -71,7 +73,7 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   ],
   notes: [[null, null, ["Notes updated"]]],
   override: [[null, "The first one expired", ["Added although a submission existed. Reason: The first one expired"]]],
-  deleted: [["Acme", "prospect", ["Submission deleted: Acme, last status Prospect"]]],
+  deleted: [["Acme", "prospect", ["Submission deleted: Acme, last status New opportunity"]]],
   interview: [
     [null, "scheduled 2026-12-30T15:00:00Z", ["Interview scheduled for ", { at: "2026-12-30T15:00:00Z" }]],
     ["scheduled 2026-12-30T15:00:00Z", "scheduled 2026-12-31T15:00:00Z", ["Interview moved from ", { at: "2026-12-30T15:00:00Z" }, " to ", { at: "2026-12-31T15:00:00Z" }]],
@@ -131,4 +133,42 @@ it("historyComplete looks for the first event of its kind", () => {
   expect(historyComplete([event("status", "prospect", "submitted"), added])).toBe(true);
   expect(historyComplete([event("status", "prospect", "submitted"), event("rate", null, "65.00 hourly")])).toBe(false);
   expect([historyComplete([]), historyComplete([added], "stage"), historyComplete([event("stage", null, "discovered")], "stage")]).toEqual([false, false, true]);
+});
+
+describe("jobHistory", () => {
+  const vendors = new Map([["a", "Acme"], ["b", null]]);
+  const of = (...events: JobEvent[]) => jobHistory(events, vendors, ME);
+  const lines = (...events: JobEvent[]) => of(...events).entries.map((e) => [e.text.join(""), e.about, e.by]);
+  const own = { submission_id: null };
+  const about = (id: string, text: string) => ({ text, href: `/app/submissions/${id}?from=%2Fapp%2Fjobs%2Fj` });
+  it("asks for what belongs to the job itself, and only the main steps of its submissions", () => {
+    expect(JOB_HISTORY).toBe("submission_id.is.null,kind.in.(status,sent_on,override)");
+  });
+  it("holds the changes of the job and of its submissions, newest first, each with a link to its submission, and the person", () => {
+    expect(lines(event("stage", null, "discovered", own), event("status", null, "prospect", { submission_id: "a" }), event("status", null, "submitted", { submission_id: "b", actor_id: null }), event("deleted", "Apex", "prospect", own))).toEqual([
+      ["Submission deleted: Apex, last status New opportunity", null, "you"],
+      ["Submission added as Submitted", about("b", "without a vendor"), "unknown"],
+      ["Submission added as New opportunity", about("a", "Acme"), "you"],
+      ["Job added", null, "you"],
+    ]);
+  });
+  it("names a submission that was added while the page loaded", () => {
+    expect(lines(event("status", null, "prospect", { submission_id: "new" }))[0]![1]).toEqual(about("new", "a submission"));
+  });
+  it("shows a kind it does not know, and says whether it is complete", () => {
+    expect(lines(event("later", "x", "y", own))).toEqual([["Something changed", null, "you"]]);
+    expect([of().complete, of(event("stage", null, "discovered", own)).complete]).toEqual([false, true]);
+  });
+});
+
+describe("wasDeleted", () => {
+  const of = (...events: JobEvent[]) => ({ entries: mergeTimeline(events, [], ME), complete: true });
+  it("tells a deleted vendor from one the person took out", () => {
+    expect(wasDeleted(of(event("vendor", "Acme", "Beta"), event("vendor", "a deleted company", null)), "vendor")).toBe(true);
+    expect(wasDeleted(of(event("vendor", "Acme", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("vendor", "a deleted company", null), event("vendor", null, "Beta"), event("vendor", "Beta", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("recruiter", "a deleted contact", null)), "vendor")).toBe(false);
+    expect(wasDeleted(of(event("recruiter", "a deleted contact", null)), "recruiter")).toBe(true);
+    expect(wasDeleted({ failed: "abcd1234" }, "vendor")).toBe(false);
+  });
 });

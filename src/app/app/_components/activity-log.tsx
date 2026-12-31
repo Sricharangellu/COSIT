@@ -9,7 +9,7 @@ import { WithSelect } from "./with-select";
 
 type Links = { company_id?: string; contact_id?: string; job_id?: string; submission_id?: string };
 
-type FormProps = { links: Links; contacts?: Pick<Contact, "id" | "full_name">[]; likely?: (string | null)[] };
+type FormProps = { links: Links; contacts?: (Pick<Contact, "id" | "full_name"> & Partial<Pick<Contact, "archived_at">>)[]; likely?: (string | null)[] };
 
 /**
  * The form to log a note, call, email or meeting on one record. Pass `contacts` to ask who it was with. `likely` holds the ids of the
@@ -39,7 +39,7 @@ export function ActivityForm({ links, contacts = [], likely = [] }: FormProps) {
       {contacts.length > 0 ? (
         <Field label="With (optional)" htmlFor={`${p}-act-contact`}>
           <WithSelect id={`${p}-act-contact`} name="contact_id" likely={onlyPerson}>
-            <ContactOptions contacts={contacts} />
+            <ContactOptions contacts={contacts} current={null} />
           </WithSelect>
         </Field>
       ) : null}
@@ -54,10 +54,13 @@ export function ActivityForm({ links, contacts = [], likely = [] }: FormProps) {
   );
 }
 
-/** Notes, call logs, email links and meetings for one record, with a form to add more. `contacts` also names the people on each entry. */
-export async function ActivityLog({ activities, title = "Activity", ...form }: FormProps & { activities: Activity[]; title?: string }) {
+/**
+ * Notes, call logs, email links and meetings for one record, with a form to add more. `contacts` also names the people on each entry; `past` names
+ * more of them, but does not offer them: they were here before.
+ */
+export async function ActivityLog({ activities, title = "Activity", past = [], ...form }: FormProps & { activities: Activity[]; title?: string; past?: Pick<Contact, "id" | "full_name">[] }) {
   const timeZone = await getTimeZone();
-  const names = new Map(form.contacts?.map((c) => [c.id, c.full_name]));
+  const names = new Map([...past, ...(form.contacts ?? [])].map((c) => [c.id, c.full_name]));
   return (
     <Card>
       <CardTitle>{title}</CardTitle>

@@ -36,3 +36,10 @@ body {
     font-size: 1rem;
   }
 }
+
+/* The top row of the personal pages stays in view on a phone. What gets the focus, or is linked to, must not end up below it. */
+@media (width < 48rem) {
+  html:has([data-sticky-top]) {
+    scroll-padding-top: 6rem;
+  }
+}

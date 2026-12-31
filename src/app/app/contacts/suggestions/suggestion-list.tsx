@@ -91,7 +91,7 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
         {result.error}{" "}
         {result.notConnected ? (
           <Link href="/app/settings" className="text-indigo-600 hover:underline">
-            Go to Profile
+            Go to Settings
           </Link>
         ) : null}
       </EmptyState>

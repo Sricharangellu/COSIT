@@ -36,6 +36,12 @@ function ordinal(n: number): string {
   return `${n}${(!teen && { 1: "st", 2: "nd", 3: "rd" }[n % 10]) || "th"}`;
 }
 
+/** "2nd submission", "Exception: 2nd submission" or "Exception". `number`: which one it is through the same vendor. The first has no mark. */
+export function submissionMark(number: number | null, exception: boolean): string | null {
+  const numbered = (number ?? 1) > 1 ? `${ordinal(number!)} submission` : null;
+  return exception ? ["Exception", numbered].filter(Boolean).join(": ") : numbered;
+}
+
 /** What to call the later submissions of one job through the same vendor. The first one has no mark. `rows`: all submissions of the job. */
 export function submissionMarks(rows: (RouteRow & { duplicate_reason: string | null })[]): Map<string, string> {
   const marks = new Map<string, string>();
@@ -43,9 +49,8 @@ export function submissionMarks(rows: (RouteRow & { duplicate_reason: string | n
   for (const s of rows.toSorted(newestFirst).reverse()) {
     const n = (count.get(s.vendor_id) ?? 0) + 1;
     count.set(s.vendor_id, n);
-    const numbered = n > 1 ? `${ordinal(n)} submission` : null;
-    if (s.duplicate_reason) marks.set(s.id, numbered ? `Exception: ${numbered}` : "Exception");
-    else if (numbered) marks.set(s.id, numbered);
+    const mark = submissionMark(n, Boolean(s.duplicate_reason));
+    if (mark) marks.set(s.id, mark);
   }
   return marks;
 }
@@ -55,5 +60,39 @@ export function routeNames(rows: { vendor_id: string | null; vendor: { name: str
   return [...new Map(rows.map((r) => [r.vendor_id, r.vendor?.name ?? direct])).values()];
 }
 
-/** Where a submission is shown. */
-export const submissionHref = (s: { id: string; job_id: string }) => `/app/jobs/${s.job_id}#submission-${s.id}`;
+/**
+ * The first submission of the job through the same vendor, for an exception or a new attempt that came later. null: this is the first one.
+ * Without a vendor only what was recorded counts: a direct application looks the same as one whose vendor was deleted.
+ */
+export function firstOnRoute<T extends RouteRow & { duplicate_of: string | null }>(rows: T[], s: T): T | null {
+  if (s.vendor_id !== null) return onRoute(rows, s).filter((r) => newestFirst(s, r) < 0).sort(newestFirst).at(-1) ?? null;
+  let first: T | null = null;
+  const seen = new Set([s.id]);
+  for (let next = s.duplicate_of; next && !seen.has(next); next = first?.duplicate_of ?? null) {
+    const found = rows.find((r) => r.id === next);
+    if (!found) break;
+    seen.add(next);
+    first = found;
+  }
+  return first;
+}
+
+/** The page of a submission. `from`: the address of the list it is opened from, with its filters. "Back" on the page then goes there. */
+export const submissionHref = (s: { id: string; job_id?: string }, from?: string) => `/app/submissions/${s.id}${from ? `?from=${encodeURIComponent(from)}` : ""}`;
+
+const LISTS: Record<string, string> = {
+  "": "Dashboard", "/submissions": "Submissions", "/pipeline": "Pipeline", "/today": "Today", "/tasks": "Tasks", "/jobs": "Jobs",
+  "/companies": "Companies", "/contacts": "Contacts", "/search": "Search",
+};
+const RECORDS: Record<string, string> = { "/companies": "Vendor", "/contacts": "Contact", "/jobs": "Job" };
+
+/** The way back that `from` of submissionHref() names. The address can hold anything, so only pages of COSIT itself count. */
+export function backTo(from: unknown): { href: string; label: string } | null {
+  if (typeof from !== "string" || from.length > 4000) return null;
+  const parts = /^\/app(\/[a-z]+)?(\/[0-9a-f-]{36})?(\?[^#\\\s]*)?$/.exec(from);
+  if (!parts) return null;
+  const labels = parts[2] ? RECORDS : LISTS;
+  const page = parts[1] ?? "";
+  if (!parts[2] && page === "/companies" && /[?&]kind=(in:)?vendor(&|$)/.test(from)) return { href: from, label: "Vendors" };
+  return Object.hasOwn(labels, page) ? { href: from, label: labels[page]! } : null;
+}

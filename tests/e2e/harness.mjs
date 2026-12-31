@@ -50,6 +50,14 @@ async function ready(app) {
   assert((await fetch(base)).ok, "the app does not answer");
 }
 
+/** The menu "Move to" of one submission: chooses the status and presses Move. `asks`: an important move, so its question is answered too. */
+export async function moveTo(within, status, { asks = false } = {}) {
+  await within.getByRole("combobox", { name: /^Move to/ }).selectOption(status);
+  const move = (at) => at.getByRole("button", { name: "Move", exact: true }).click();
+  await move(within);
+  if (asks) await move(within.getByRole("group", { name: /^Move to .+\?$/ }));
+}
+
 /**
  * `companies: false` runs the app as job seekers get it at launch, without workspaces. `jobSearch` adds stages and the Today page.
  * The database always has every migration: a release changes it first, and this version of the app needs it.

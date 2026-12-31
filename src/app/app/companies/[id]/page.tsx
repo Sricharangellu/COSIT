@@ -2,22 +2,29 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
-import { Badge, Card, CardTitle, Details, PageHeader } from "@/components/ui";
-import { maybe, must } from "@/lib/query";
+import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { COMPANY_KIND_LABEL, formatRate } from "@/lib/domain";
-import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
-import { deleteCompany, updateCompany } from "../../company-actions";
+import { CLOSED_STATUSES, COMPANY_KIND_LABEL } from "@/lib/domain";
+import { chunk } from "@/lib/gmail-parse";
+import { maybe, must } from "@/lib/query";
+import { getTimeZone } from "@/lib/request-timezone";
+import type { Activity, Company, Contact, ContactListRow, Job, Task } from "@/lib/types";
+import { RELATIONSHIP_LABEL, RELATIONSHIP_TONE, archiveCompanyQuestion, count } from "@/lib/vendors";
+import { archiveCompany, deleteCompany, updateCompany } from "../../company-actions";
 import { createContact } from "../../contact-actions";
+import { ActivityLog } from "../../_components/activity-log";
+import { ArchiveControl } from "../../_components/archive-control";
+import { loadCompanyChoices } from "../../_components/company-data";
 import { CompanyFields } from "../../_components/company-fields";
 import { ContactFields } from "../../_components/contact-fields";
-import { ActivityLog } from "../../_components/activity-log";
+import { all } from "../../_components/search-data";
+import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
 import { TaskForm, TaskList } from "../../_components/task-list";
-import { ExceptionBadge, StatusBadge } from "../../_components/status";
 
 export const metadata: Metadata = { title: "Company" };
 
-type SubRow = Submission & { job: Pick<Job, "id" | "title"> & { end_client: { name: string } | null }; recruiter: { full_name: string } | null };
+type Employed = Pick<ContactListRow, "id" | "company_id" | "company_name">;
+type Entry = Activity & { contact: Pick<Contact, "id" | "full_name"> | null };
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,123 +32,131 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const company = maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
   if (!company) notFound();
 
-  const [contactsRes, subsRes, jobsRes, actsRes, tasksRes, allCompaniesRes] = await Promise.all([
-    supabase.from("contacts").select("*").eq("company_id", id).order("full_name"),
-    supabase
-      .from("submissions")
-      .select("*, job:jobs(id, title, end_client:companies(name)), recruiter:contacts(full_name)")
-      .eq("vendor_id", id)
-      .order("updated_at", { ascending: false }),
-    supabase.from("jobs").select("*").eq("end_client_id", id).order("created_at", { ascending: false }),
-    supabase.from("activities").select("*").eq("company_id", id).order("occurred_at", { ascending: false }),
-    supabase.from("tasks").select("*").eq("company_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
-    supabase.from("companies").select("id, name, kind").order("name"),
+  const [timeZone, contacts, submissions, jobs, activities, tasks, choices] = await Promise.all([
+    getTimeZone(),
+    all<Contact>((from, to) => supabase.from("contacts").select("*").eq("company_id", id).order("archived_at", { nullsFirst: true }).order("full_name").order("id").range(from, to)),
+    all<SubmissionRow>((from, to) => supabase.from("submission_list").select(SUBMISSION_ROW).eq("vendor_id", id).order("updated_at", { ascending: false }).order("id").range(from, to)),
+    all<Pick<Job, "id" | "title" | "location">>((from, to) => supabase.from("jobs").select("id, title, location").eq("end_client_id", id).order("created_at", { ascending: false }).order("id").range(from, to)),
+    all<Entry>((from, to) => supabase.from("activities").select("*, contact:contacts(id, full_name)").eq("company_id", id).order("occurred_at", { ascending: false }).order("id").range(from, to)),
+    all<Task>((from, to) => supabase.from("tasks").select("*").eq("company_id", id).order("completed_at", { nullsFirst: true }).order("due_at").order("id").range(from, to)),
+    loadCompanyChoices(supabase),
   ]);
-  const contacts = must(contactsRes) as Contact[];
-  const submissions = must(subsRes) as SubRow[];
-  const jobs = must(jobsRes) as Job[];
+
+  // Where the recruiters of these submissions work today, when that is not here any more.
+  const here = new Set(contacts.map((c) => c.id));
+  const elsewhere = [...new Set(submissions.map((s) => s.recruiter_id))].filter((r): r is string => r !== null && !here.has(r));
+  const employed = await Promise.all(chunk(elsewhere, 100).map(async (ids) => must<Employed[]>(await supabase.from("contact_list").select("id, company_id, company_name").in("id", ids))));
+  const now = new Map(employed.flat().map((c) => [c.id, c.company_name]));
+
+  const vendor = company.kind === "vendor";
+  const inUse = contacts.filter((c) => !c.archived_at);
+  const open = submissions.filter((s) => !CLOSED_STATUSES.includes(s.status) && s.status !== "accepted").length;
+  const sent = submissions.filter((s) => s.submitted_at).length;
+  const at = new Set(submissions.map((s) => s.job_id)).size;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: "/app/companies", label: "Vendors & companies" }}
+        back={vendor ? { href: "/app/companies?kind=vendor", label: "Vendors" } : { href: "/app/companies?view=all", label: "All companies" }}
         title={company.name}
         description={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere">
             <Badge tone="indigo">{COMPANY_KIND_LABEL[company.kind]}</Badge>
+            {company.relationship ? <Badge tone={RELATIONSHIP_TONE[company.relationship]}>{RELATIONSHIP_LABEL[company.relationship]}</Badge> : null}
             {company.location ? <span>{company.location}</span> : null}
             {company.website ? (
               <a href={company.website} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
                 Website
               </a>
             ) : null}
+            {company.email ? <a href={`mailto:${company.email}`} className="text-indigo-600 hover:underline">{company.email}</a> : null}
+            {company.phone ? <a href={`tel:${company.phone}`} className="text-indigo-600 hover:underline">{company.phone}</a> : null}
           </span>
         }
-        action={<ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Calls, emails, meetings and notes logged only on this company are deleted. Its contacts, jobs and follow-ups stay, with everything logged on them, but no longer name the company.${submissions.some((s) => !s.submitted_at) ? " Unsent submissions through it become direct applications." : ""}`} />}
+        action={
+          <ArchiveControl
+            action={archiveCompany}
+            id={id}
+            question={archiveCompanyQuestion({ ...company, submission_count: submissions.length, open_submission_count: open, recruiter_count: inUse.length }, jobs.length)}
+            archivedOn={company.archived_at ? formatDate(company.archived_at, false, timeZone) : null}
+          />
+        }
       />
-      {company.notes ? <p className="text-sm whitespace-pre-wrap text-slate-700">{company.notes}</p> : null}
+      {company.address ? <p className="text-sm wrap-anywhere whitespace-pre-wrap text-slate-700">{company.address}</p> : null}
+      {company.notes ? <p className="text-sm wrap-anywhere whitespace-pre-wrap text-slate-700">{company.notes}</p> : null}
 
       <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <Card>
-          <CardTitle>People</CardTitle>
+          <CardTitle>{vendor ? "Recruiters" : "People"}</CardTitle>
           {contacts.length === 0 ? (
             <p className="text-sm text-slate-500">No contacts here yet.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {contacts.map((c) => (
                 <li key={c.id} className="py-2">
-                  <Link href={`/app/contacts/${c.id}`} className="text-sm font-medium hover:text-indigo-700">
+                  <Link href={`/app/contacts/${c.id}`} className="text-sm font-medium wrap-anywhere hover:text-indigo-700">
                     {c.full_name}
-                  </Link>
-                  <p className="text-xs text-slate-500">{[c.title, c.email, c.phone].filter(Boolean).join(" · ") || "—"}</p>
+                  </Link>{" "}
+                  {c.archived_at ? <Badge>Archived</Badge> : null}
+                  <p className="text-xs wrap-anywhere text-slate-500">{[c.title, c.email, c.phone].filter(Boolean).join(" · ") || "—"}</p>
                 </li>
               ))}
             </ul>
           )}
           <div className="mt-4">
-            <Details summary="Add a contact here">
+            <Details plain summary="Add a contact here">
               <ActionForm action={createContact} className="space-y-4" successMessage="Contact added.">
-                <ContactFields companies={must(allCompaniesRes) as Company[]} defaultCompanyId={id} />
+                <ContactFields companies={choices} defaultCompanyId={id} />
                 <SubmitButton>Save contact</SubmitButton>
               </ActionForm>
             </Details>
           </div>
         </Card>
 
-        {company.kind === "vendor" ? (
-          <Card>
-            <CardTitle>Submissions through {company.name}</CardTitle>
-            {submissions.length === 0 ? (
-              <p className="text-sm text-slate-500">No submissions through this vendor yet. Add them from a job page.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {submissions.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 py-2">
-                    <div className="min-w-0">
-                      <Link href={`/app/jobs/${s.job.id}`} className="block truncate text-sm font-medium hover:text-indigo-700">
-                        {s.job.title}
-                        {s.job.end_client ? <span className="font-normal text-slate-500"> · {s.job.end_client.name}</span> : null}
+        {/* A company that was a vendor before keeps its submissions, and a vendor can also be where a job is. */}
+        <div className="space-y-6">
+          {vendor || submissions.length ? (
+            <Card>
+              <CardTitle action={at ? <span className="shrink-0 text-sm text-slate-600">{count(at, "job")}</span> : null}>
+                Submissions through {company.name} ({submissions.length})
+              </CardTitle>
+              {submissions.length === 0 ? (
+                <p className="text-sm text-slate-500">No submissions through this vendor yet. Add them from a job page.</p>
+              ) : (
+                <SubmissionRows
+                  rows={submissions}
+                  detail={(s) => (s.recruiter_id ? `${s.recruiter_name}${here.has(s.recruiter_id) ? "" : now.get(s.recruiter_id) ? ` (now at ${now.get(s.recruiter_id)})` : " (no longer here)"}` : "No recruiter")}
+                />
+              )}
+            </Card>
+          ) : null}
+          {!vendor || jobs.length ? (
+            <Card>
+              <CardTitle>Jobs at {company.name} ({jobs.length})</CardTitle>
+              {jobs.length === 0 ? (
+                <p className="text-sm text-slate-500">No jobs linked to this company yet.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {jobs.map((j) => (
+                    <li key={j.id} className="py-2">
+                      <Link href={`/app/jobs/${j.id}`} className="line-clamp-2 text-sm font-medium wrap-anywhere hover:text-indigo-700">
+                        {j.title}
                       </Link>
-                      <p className="text-xs text-slate-500">
-                        {formatRate(s.rate, s.rate_unit)}
-                        {s.recruiter ? ` · ${s.recruiter.full_name}` : ""}
-                      </p>
-                    </div>
-                    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                      <ExceptionBadge of={s} />
-                      <StatusBadge status={s.status} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        ) : (
-          <Card>
-            <CardTitle>Jobs at {company.name}</CardTitle>
-            {jobs.length === 0 ? (
-              <p className="text-sm text-slate-500">No jobs linked to this company yet.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {jobs.map((j) => (
-                  <li key={j.id} className="py-2">
-                    <Link href={`/app/jobs/${j.id}`} className="text-sm font-medium hover:text-indigo-700">
-                      {j.title}
-                    </Link>
-                    <p className="text-xs text-slate-500">{j.location ?? "—"}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        )}
+                      <p className="text-xs text-slate-500">{j.location ?? "—"}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
+        </div>
       </div>
 
       <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
-        <ActivityLog activities={must(actsRes) as Activity[]} links={{ company_id: id }} contacts={contacts} likely={contacts.map((c) => c.id)} />
+        <ActivityLog activities={activities} links={{ company_id: id }} contacts={contacts} past={activities.map((a) => a.contact).filter((c) => c !== null)} likely={inUse.map((c) => c.id)} />
         <Card>
           <CardTitle>Follow-ups</CardTitle>
-          <TaskList tasks={must(tasksRes) as Task[]} now={new Date()} />
+          <TaskList tasks={tasks} now={new Date()} />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <TaskForm links={{ company_id: id }} compact />
           </div>
@@ -154,6 +169,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <CompanyFields value={company} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          {sent ? (
+            <p className="text-sm text-slate-600">Used in {count(submissions.length, "submission")}, so it cannot be deleted. Archive it instead.</p>
+          ) : (
+            <ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Calls, emails, meetings and notes logged only on this company are deleted. Its contacts, jobs and follow-ups stay, with everything logged on them, but no longer name the company.${submissions.length ? " Unsent submissions through it become direct applications." : ""}`} />
+          )}
+        </div>
       </Details>
     </div>
   );

@@ -14,7 +14,7 @@ export function TaskForm({ links = {},
 }: {
   links?: Links;
   compact?: boolean;
-  choices?: { jobs: { id: string; title: string }[]; contacts: { id: string; full_name: string }[]; companies: Pick<Company, "id" | "name" | "kind">[] };
+  choices?: { jobs: { id: string; title: string }[]; contacts: { id: string; full_name: string; archived_at?: string | null }[]; companies: (Pick<Company, "id" | "name" | "kind"> & { archived_at?: string | null })[] };
 }) {
   const p = Object.values(links)[0] ?? "global";
   return (
@@ -40,7 +40,7 @@ export function TaskForm({ links = {},
           <Field label="Contact (optional)" htmlFor={`${p}-task-contact`}>
             <Select id={`${p}-task-contact`} name="contact_id" defaultValue="">
               <option value="">None</option>
-              <ContactOptions contacts={choices.contacts} />
+              <ContactOptions contacts={choices.contacts} current={null} />
             </Select>
           </Field>
           <Field label="Company (optional)" htmlFor={`${p}-task-company`}>

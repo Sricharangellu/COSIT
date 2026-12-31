@@ -1,7 +1,7 @@
 // The everyday records: what is edited is really stored, history survives a deleted company, and the duplicate warning shows.
 // As job seekers have it now, with the job search off. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 await runInBrowser(
   "Records test",
@@ -29,7 +29,7 @@ await runInBrowser(
     const formWith = (button) => ann.locator("form").filter({ has: ann.getByRole("button", { name: button, exact: true }) });
     const shows = (text) => ann.getByText(text).first().waitFor();
     const hides = async (text) => assert.equal(await ann.getByText(text).count(), 0, `${text} is not shown`);
-    const stat = (label) => ann.locator("main div").filter({ has: ann.locator(`> p:text-is("${label}")`) }).locator("p").nth(1).innerText();
+    const stat = (label) => ann.locator("main li a").filter({ has: ann.getByText(label, { exact: true }) }).locator("span").filter({ hasText: /^[\d,]+$/ }).innerText();
 
     await part("the dashboard has its own text while there are no contacts, and counts instead of rates", async () => {
       const job = await insert("jobs", { title: "First job" });
@@ -41,7 +41,7 @@ await runInBrowser(
       await shows("Add the recruiters you talk to");
       await hides(/spoken to every recruiter/);
       await hides(/→ (interview|offer)/);
-      assert.deepEqual(await Promise.all(["Active submissions", "Submitted", "Interviewing", "Open offers"].map(stat)), ["3", "1", "1", "1"]);
+      assert.deepEqual(await Promise.all(["Active submissions", "Submitted", "Interview", "Offer"].map(stat)), ["3", "1", "1", "1"]);
       await shot(ann, "records-1-dashboard");
     });
 
@@ -136,7 +136,8 @@ await runInBrowser(
       const kept = async () => (await sql("select id, company_id from public.activities where id = any($1)", [[onContact.id, onCompany.id, onJob]])).map((a) => [a.id, a.company_id]).sort();
       const press = async () => {
         await open(`/app/companies/${company}`);
-        await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+        await ann.getByText("Edit company details").click();
+        await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
         const question = ann.locator("form").filter({ hasText: "Delete Acme Inc?" });
         assert.match(await question.innerText(), /logged only on this company.*deleted.*contacts, jobs and follow-ups stay, with everything logged on them/s);
         await shot(ann, "records-2-delete-company");
@@ -173,7 +174,8 @@ await runInBrowser(
         const before = await entries();
         const press = async () => {
           await open(`${path}/${id}`);
-          await ann.getByRole("button", { name, exact: true }).first().click();
+          if (column === "contact_id") await ann.getByText("Edit contact details").click();
+          await ann.getByRole("button", { name, exact: true }).last().click();
           const question = ann.locator("form").filter({ hasText: asks });
           await question.waitFor();
           await shot(ann, `records-7-delete-${column}`);
@@ -203,7 +205,7 @@ await runInBrowser(
         const submission = await insert("submissions", { job_id: job, status: "prospect" });
         const shared = await insert("activities", { kind: "call", summary: `Shared with the ${what}`, submission_id: submission, contact_id: contact });
         const alone = await insert("activities", { kind: "note", summary: `Only the ${what}`, submission_id: submission });
-        await open(`/app/jobs/${job}`);
+        await open(what === "submission" ? `/app/submissions/${submission}` : `/app/jobs/${job}`);
         if (what === "submission") await ann.getByText("Edit submission").click();
         const name = what === "submission" ? "Remove submission" : "Delete job";
         await ann.getByRole("button", { name, exact: true }).click();
@@ -213,12 +215,60 @@ await runInBrowser(
       }
     });
 
+    await part("a job shows the day it was added and its history, to its owner only", async () => {
+      const job = await insert("jobs", { title: "Job with a past", created_at: "2026-01-05T18:00:00Z" });
+      const vendor = await insert("companies", { name: "Past Vendor", kind: "vendor" });
+      const sent = await insert("submissions", { job_id: job, vendor_id: vendor, status: "submitted", submitted_at: "2026-01-06T18:00:00Z" });
+      const gone = await insert("submissions", { job_id: job, status: "prospect" });
+      await sql("delete from public.submissions where id = $1", [gone]);
+      await open(`/app/jobs/${job}`);
+      await moveTo(ann.locator(`#submission-${sent}`), "interview");
+      const history = ann.locator("section").filter({ has: ann.getByRole("heading", { name: "History", exact: true }) });
+      const line = (text) => history.getByRole("listitem").filter({ hasText: text });
+      await line("Status changed from Submitted to Interview").waitFor();
+      assert.match(await line("Status changed").innerText(), /[AP]M · Past Vendor · you$/);
+      await line("Job added").waitFor();
+      await line("Submission deleted: Direct application, last status New opportunity").waitFor();
+      await ann.getByText(/^· Added Jan 5\b/).waitFor();
+      // Each line of a submission leads to it. Its details stay there, and more of them than one page holds push nothing out here.
+      const added = line("Submission added as Submitted").getByRole("link", { name: "Past Vendor", exact: true });
+      assert.equal(await added.getAttribute("href"), `/app/submissions/${sent}?from=${encodeURIComponent(`/app/jobs/${job}`)}`);
+      await history.getByText("Each submission has its own full history on its page.").waitFor();
+      await sql("update public.submissions set notes = 'x', rate = 65, rtr = 'signed', follow_up_on = current_date where id = $1", [sent]);
+      await sql("insert into public.job_events (workspace_id, job_id, submission_id, kind) select $1, $2, $3, 'notes' from generate_series(1, 1100)", [workspace, job, sent]);
+      const twice = await insert("submissions", { job_id: job, vendor_id: vendor, status: "prospect", duplicate_of: sent, duplicate_reason: "The client asked again" });
+      // A kind that this app does not know yet.
+      await sql("alter table public.job_events drop constraint job_events_kind_check");
+      await sql("insert into public.job_events (workspace_id, job_id, kind, new_value) values ($1, $2, 'later', 'x')", [workspace, job]);
+      await open(`/app/jobs/${job}`);
+      await line("Added although a submission existed. Reason: The client asked again").waitFor();
+      await line("Job added").waitFor();
+      assert.equal(await line(/Notes|Rate|RTR|Follow-up/).count(), 0);
+      assert.equal(await history.getByRole("button", { name: /^Show older/ }).count(), 0);
+      await sql("delete from public.submissions where id = $1", [twice]);
+      await line("Something changed").waitFor();
+      await shot(ann, "records-8-history");
+      await ann.setViewportSize({ width: 320, height: 800 });
+      assert.equal(await ann.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "fits 320 px");
+      await shot(ann, "records-8-history-phone");
+      await ann.setViewportSize({ width: 1200, height: 900 });
+      await sql("delete from public.job_events where job_id = $1", [job]);
+      await open(`/app/jobs/${job}`);
+      await shows("This job is older than its history. Earlier changes were not recorded.");
+      const bob = await person();
+      await bob.goto(`${base}/signup`);
+      await signUp(bob, "Bob");
+      await bob.getByRole("heading", { name: /^Welcome/ }).waitFor();
+      await bob.goto(`${base}/app/jobs/${job}`);
+      await bob.getByRole("heading", { name: "Not found" }).waitFor();
+    });
+
     await part("a vendor or end client stays linked after its type changed", async () => {
       const turned = await insert("companies", { name: "Turned Client", kind: "client" }); // was a vendor
       const client = await insert("companies", { name: "Turned Vendor", kind: "vendor" }); // was an end client
       const job = await insert("jobs", { title: "Linked job", end_client_id: client });
       const submission = await insert("submissions", { job_id: job, vendor_id: turned, status: "submitted", submitted_at: "2026-01-02T10:00:00Z" });
-      await open(`/app/jobs/${job}`);
+      await open(`/app/submissions/${submission}`);
       await ann.getByText("Edit submission").click();
       const form = formWith("Save submission");
       await form.getByLabel("Next step").fill("Call on Monday");
@@ -226,6 +276,8 @@ await runInBrowser(
       await form.getByText("Saved.", { exact: true }).waitFor();
       assert.deepEqual(await sql("select vendor_id, next_step from public.submissions where id = $1", [submission]), [{ vendor_id: turned, next_step: "Call on Monday" }]);
       assert.equal(await form.getByLabel("Vendor").locator("optgroup", { hasText: "Turned Client" }).getAttribute("label"), "End client");
+      await open(`/app/jobs/${job}`);
+      await ann.getByText("Add a vendor submission").click();
       assert.equal(await formWith("Add submission").getByLabel("Vendor").locator("option", { hasText: "Turned Client" }).count(), 0, "not offered for a new submission");
       await ann.getByText("Edit job details").click();
       const details = formWith("Save changes");
@@ -254,8 +306,8 @@ await runInBrowser(
       await ann.getByRole("group", { name: "Possible duplicate submission" }).waitFor();
       // Asked first. Nothing is saved until the person says so.
       const statuses = async () => (await sql("select v.name, s.status, s.submitted_at is not null as sent from public.submissions s join public.companies v on v.id = s.vendor_id where s.job_id = $1 order by v.name", [job])).map((r) => [r.name, r.status, r.sent]);
-      const question = () => ann.getByRole("alert").filter({ hasText: "Already sent by Vendor A" });
-      const anyway = () => ann.getByRole("button", { name: "Save anyway" }).click();
+      const question = () => ann.getByRole("alert").or(ann.getByRole("group", { name: "Move to Interview?" })).filter({ hasText: "Already sent by Vendor A" });
+      const anyway = () => ann.getByRole("button", { name: /^(Save|Move) anyway$/ }).click();
       await add(b);
       await question().waitFor();
       await shot(ann, "records-4-question");
@@ -270,7 +322,7 @@ await runInBrowser(
       await ann.getByRole("alert").filter({ hasText: /Possible duplicate submissions.*Twice sent at Twice Client was sent by Vendor [AB] and Vendor [AB]/s }).waitFor();
       await shot(ann, "records-3-duplicate");
       await open(`/app/jobs/${job}`);
-      await ann.getByLabel("Change status").first().selectOption("withdrawn");
+      await moveTo(ann.locator("main article, main li").filter({ has: ann.getByRole("combobox", { name: /^Move to/ }) }).first(), "withdrawn", { asks: true });
       await ann.getByText("Duplicate submission risk").waitFor({ state: "detached" });
       await open("/app/jobs");
       assert.equal(await row().getByText("Duplicate risk").count(), 0);
@@ -282,20 +334,20 @@ await runInBrowser(
       const [{ id: second }] = await sql("select id from public.submissions where job_id = $1 and vendor_id = $2", [job, b]);
       for (const [where, change] of [
         ["edit", async () => {
-          await ann.getByText("Edit submission").nth(1).click();
-          const form = formWith("Save submission"); // the only one that is open
+          await ann.getByText("Edit submission").click();
+          const form = formWith("Save submission");
           await form.getByLabel("Status").selectOption("interviewing");
           await form.getByRole("button", { name: "Save submission" }).click();
         }],
-        ["list", () => ann.locator(`#status-${second}`).selectOption("interviewing")],
-        ["pipeline", () => ann.locator(`#pipe-${second}`).selectOption("interviewing")],
+        ["list", () => moveTo(ann.locator(`#submission-${second}`), "interview")],
+        ["pipeline", () => moveTo(ann.locator(`#card-${second}`), "interview")],
       ]) {
         await sql("update public.submissions set status = 'prospect', submitted_at = null where id = $1", [second]);
-        await open(where === "pipeline" ? "/app/pipeline" : `/app/jobs/${job}`);
+        await open({ pipeline: "/app/pipeline", edit: `/app/submissions/${second}` }[where] ?? `/app/jobs/${job}`);
         await change();
         await question().waitFor();
         assert.deepEqual((await statuses())[1], ["Vendor B", "prospect", false], where);
-        if (where !== "edit") assert.equal(await ann.locator(where === "list" ? `#status-${second}` : `#pipe-${second}`).inputValue(), "prospect", "the list shows the saved status again");
+        if (where === "pipeline") assert.equal(await ann.locator('section[data-column="new"]').locator(`#card-${second}`).count(), 1, "the card is where it was");
         await shot(ann, `records-5-question-${where}`);
         await anyway();
         await question().waitFor({ state: "detached" });
@@ -303,7 +355,7 @@ await runInBrowser(
         assert.deepEqual((await statuses())[1], ["Vendor B", "interviewing", true], where);
       }
       // Already a duplicate: another change does not ask again.
-      await ann.locator(`#pipe-${second}`).selectOption("offer");
+      await moveTo(ann.locator(`#card-${second}`), "offer");
       for (let i = 0; i < 50 && (await statuses())[1][1] !== "offer"; i++) await ann.waitForTimeout(100);
       assert.deepEqual((await statuses())[1], ["Vendor B", "offer", true]);
     });
@@ -342,13 +394,16 @@ await runInBrowser(
       const reads = async (path) => {
         api.calls.length = 0;
         await open(path);
-        return api.calls.filter((c) => c.startsWith("GET /rest/v1/submissions")).map(decodeURIComponent);
+        return api.calls.filter((c) => c.startsWith("GET /rest/v1/submission")).map(decodeURIComponent);
       };
       for (const read of [...(await reads("/app")), ...(await reads("/app/pipeline"))]) assert.doesNotMatch(read, /select=\*/);
       const rejected = await insert("jobs", { title: "Closed one" });
       await insert("submissions", { job_id: rejected, status: "rejected", submitted_at: "2026-01-02T10:00:00Z" });
-      assert((await reads("/app/pipeline")).every((r) => r.includes("status=in.")));
-      await hides("Closed one");
+      const board = await reads("/app/pipeline");
+      const cards = board.filter((r) => r.startsWith("GET /rest/v1/submission_list"));
+      assert(cards.length >= 10 && cards.every((r) => r.includes("limit=25")), "at most 25 for each column");
+      assert(board.filter((r) => !cards.includes(r)).every((r) => r.includes("status=in.")), "and for the vendors of a job only what was sent");
+      assert.equal(await ann.getByRole("link", { name: "Closed one", includeHidden: true }).isVisible(), false, "a closed one is in a folded column");
     });
 
     await part("with many duplicates the dashboard names 20 and says how many more there are", async () => {
@@ -368,13 +423,13 @@ await runInBrowser(
     });
 
     await part("the dashboard counts more than 1,000 submissions", async () => {
-      const active = Number(await stat("Active submissions"));
+      const active = Number((await stat("Active submissions")).replace(",", ""));
       await sql("with j as (insert into public.jobs (workspace_id, user_id, title) select $1, $2, 'Bulk ' || n from generate_series(1, 1100) n returning id) insert into public.submissions (workspace_id, user_id, job_id, status) select $1, $2, id, 'prospect' from j", [workspace, annId]);
       await open("/app");
-      const now = Number(await stat("Active submissions"));
+      const now = Number((await stat("Active submissions")).replace(",", ""));
       await sql("delete from public.jobs where title like 'Bulk %'");
       await open("/app");
-      assert.equal(now, 1100 + Number(await stat("Active submissions")), `was ${active} before`);
+      assert.equal(now, 1100 + Number((await stat("Active submissions")).replace(",", "")), `was ${active} before`);
     });
 
     await part("the job list shows the status of the submission that got furthest", async () => {
@@ -383,7 +438,7 @@ await runInBrowser(
         await insert("submissions", { job_id: job, vendor_id: await insert("companies", { name: `Route ${status}`, kind: "vendor" }), status, submitted_at: "2026-01-02T10:00:00Z" });
       }
       await open("/app/jobs");
-      await ann.locator("main li").filter({ hasText: "Three routes" }).getByText("Interviewing", { exact: true }).waitFor();
+      await ann.locator("main li").filter({ hasText: "Three routes" }).getByText("Interview", { exact: true }).waitFor();
     });
 
     await part("searching contacts finds _ , ( ) % \" and \\ as typed", async () => {

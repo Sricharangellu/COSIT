@@ -29,7 +29,21 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `job_events` | History of jobs and their submissions, with the person | that person | triggers |
 | `gmail_suggestions` | Results of the last 90 days of checks for contacts in Gmail, without text or subject | that person | that person |
 | `page_filters` | The date filter that each page remembers | that person | that person |
+| `saved_views` | Filters, sorting and columns under a name | that person | that person; the default with `set_default_view()` |
+| `link_reads` | When a person had a link read, for the limit. Never which link | nobody | `take_link_read()` |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
+
+Four views are flat lists for tables, the board and CSV files. They read with the rights of the person (`security_invoker`), so the access
+rules of the tables below them decide.
+
+| View | Adds to its table |
+| --- | --- |
+| `submission_list` | Names of job, company, vendor and recruiter, kinds of activity, last activity, and `submission_number`: 1, 2, 3 for the same job and vendor |
+| `job_list` | Company, site of the link, number of submissions and of sent ones |
+| `company_list` | Recruiters who are not archived, submissions through it, open ones (not hired, rejected or withdrawn), last activity |
+| `contact_list` | Company, submissions as the recruiter, last activity |
+
+A role in an organization that sees companies and contacts but no recruiting (Finance, Member) reads 0 submissions there, not an error.
 
 The personal job search is described in [JOB_SEARCH_DATA.md](JOB_SEARCH_DATA.md).
 
@@ -78,16 +92,53 @@ For personal workspaces, since `20261230000000_submission_integrity.sql`:
 | `notes` | Both empty: that they changed, never the text |
 | `override` | The reason of an exception |
 | `deleted` | On the job: vendor and last status of a deleted submission |
-| `contacted`, `rtr_expiry`, `interview` | Allowed, not written yet |
+| `contacted` | `yes` or empty |
+| `rtr_expiry` | The day |
+| `sent_on` | Time sent in UTC: `2026-12-30T15:00:00Z`. Set, corrected or removed |
+| `interview` | State and time in UTC: `scheduled 2027-01-05T15:00:00Z` |
 
 `actor_id` is empty for entries from before that migration. A deleted job is in `audit_logs` as `job.deleted`, with its title.
-A correction of the date sent alone leaves no entry.
+
+## Stage of a submission
+
+`submissions.pipeline_stage` is a generated column. Nobody can write it; `status`, `rtr` and `contacted_at` decide.
+
+| Stage | Comes from |
+| --- | --- |
+| `new` | `prospect`, RTR not requested, not contacted |
+| `vendor_contacted` | `prospect`, and `contacted_at` is set or RTR is declined |
+| `rtr_pending`, `rtr_signed` | `prospect` with that RTR |
+| `submitted` | `submitted` or `screening` |
+| `interview`, `offer`, `hired`, `rejected`, `withdrawn` | `interviewing`, `offer`, `accepted`, `rejected`, `withdrawn` |
+
+`rtr_expires_on` belongs to a signed RTR. The app empties it when the RTR is no longer signed; the database does not check that, because the
+version of the app before it does not know the column.
+
+## Vendors and recruiters
+
+- `companies.relationship`: `active`, `preferred`, `paused`, `avoid`, or empty for not set.
+- `archived_at` on companies and contacts hides them from lists and choices. Submissions and history stay.
+- In a personal workspace a contact who is the recruiter of a sent submission cannot be deleted (`P0001`). `merge_contacts()` still works, because
+  it moves the submissions first. Deleting the workspace or the account works too.
+- When a contact changes company, a note goes to the contact and the old company. Submissions keep the vendor they were sent through.
+- `similar_companies()` warns about the same name, the same website or a similar name. It never blocks. `site_key()` reduces an address to its
+  site for it.
 
 ## Jobs that look alike
 
 `match_jobs()` returns up to five jobs of the person with 55 points or more, and the reasons. It never blocks. The weights are in a comment above
 the function. Descriptions are read only for the 20 most likely jobs. `similar_jobs()` stays until a later release, because the running
 version calls it.
+
+## Search, saved views and link reading
+
+- `search_all(query, stages, limit)` looks through the person's own jobs, companies, contacts and submissions, never through an organization.
+  Every word must appear in the record. `total` counts the whole group, and vendors and other companies are two groups. There is no text index:
+  row-level security keeps PostgreSQL from using one.
+- `take_link_read()` allows 20 links an hour and 100 a day for each person. Each call first deletes the times older than a day, also those of
+  others.
+- `saved_views.query` is the part of an address after "?". `user_id` and `is_default` cannot be given when adding one. A page has one default at
+  most, also for two calls at the same moment.
 
 ## Roles
 
@@ -105,7 +156,8 @@ version calls it.
 2. Row-level security on, with policies for each operation it needs.
 3. Composite `(id, workspace_id)` foreign keys to its parents.
 4. No access for `anon`. If rules must not be skipped, no direct writes: use a function that checks the permission.
-5. Tests in `supabase/tests/` for another workspace, a role without access, and `anon`.
-6. The row type in `src/lib`, and a line in this file.
+5. A view has `security_invoker = true`. `src/lib/types.ts` and `scripts/check-types.mjs` know its columns.
+6. Tests in `supabase/tests/` for another workspace, a role without access, and `anon`.
+7. The row type in `src/lib`, and a line in this file.
 
 Never edit a migration that is on `main` or applied anywhere. Give a new one a version that no open pull request uses.

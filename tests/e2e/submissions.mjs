@@ -1,7 +1,7 @@
 // The same job through the same vendor again: the warning, cancel, an exception with a reason, a new attempt after a closed one, and two tabs
 // at once. With the job search off, as at launch, and on. How to run: see harness.mjs.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 for (const jobSearch of [false, true]) await runInBrowser(
   `Submissions test, job search ${jobSearch ? "on" : "off"}`,
@@ -70,8 +70,8 @@ for (const jobSearch of [false, true]) await runInBrowser(
 
     const link = warning(ann).getByRole("link", { name: "Open existing submission" });
     const [tab] = await Promise.all([ann.context().waitForEvent("page"), link.click()]);
-    await tab.waitForURL(`${base}/app/jobs/${job}#submission-${first}`);
-    await tab.locator(`#submission-${first}`).getByText("Vendor A").first().waitFor();
+    await tab.waitForURL(`${base}/app/submissions/${first}`);
+    await tab.getByText("Client not disclosed · via Vendor A").waitFor();
     await tab.close();
     await form.locator('[name="next_step"]').fill("Call on Tuesday");
     assert.equal(await warning(ann).count(), 1, "changing another field leaves the question open");
@@ -186,9 +186,9 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await enterTwice(form.getByLabel("Next step"));
     assert.equal((await rowsOf(other)).length, 1);
     const unsent = await insert("submissions", { job_id: other, vendor_id: a, status: "prospect" });
-    await open(ann, other);
-    const unsentItem = ann.locator(`#submission-${unsent}`);
-    await unsentItem.getByText("Edit submission").click();
+    await ann.goto(`${base}/app/submissions/${unsent}`);
+    await ann.getByText("Edit submission").click();
+    const unsentItem = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await unsentItem.getByLabel("Status", { exact: true }).selectOption("submitted");
     await enterTwice(unsentItem.getByLabel("Next step"));
     assert.equal((await rowsOf(other)).find((r) => r.id === unsent).status, "prospect");
@@ -204,7 +204,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await sql("update public.submissions set status = 'submitted', submitted_at = now(), recruiter_id = $2 where job_id = $1 and duplicate_reason is not null", [job, rita]);
     for (const path of ["/app/pipeline", `/app/companies/${a}`, `/app/contacts/${rita}`]) {
       await page(path);
-      assert.equal(await ann.locator("main li").filter({ hasText: "Data Engineer" }).getByText("Exception", { exact: true }).count(), 1, path);
+      assert.equal(await ann.locator("main li").filter({ hasText: "Data Engineer" }).getByText(/^Exception(: 2nd submission)?$/).count(), 1, path);
     }
     await page("/app/jobs");
     const listed = (title) => ann.locator("main li").filter({ hasText: title });
@@ -237,36 +237,41 @@ for (const jobSearch of [false, true]) await runInBrowser(
     step("after a withdrawn one it warns, and Submit again needs no reason");
 
     // Reopening the old one, in the list and in its form, and giving another one the same vendor.
-    await ann.locator(`#status-${old}`).selectOption("submitted");
     const reopened = ann.locator(`#submission-${old}`);
+    await moveTo(reopened, "submitted");
     const inOld = reopened.getByRole("group", { name: "Possible duplicate submission" });
     await inOld.waitFor();
     assert.equal(await inOld.getByRole("button", { name: "Add another one anyway" }).count(), 0, "no exception for a change");
-    assert.equal(await ann.locator(`#status-${old}`).inputValue(), "withdrawn");
+    assert.equal((await rowsOf(closed)).find((r) => r.id === old).status, "withdrawn");
     await shot(ann, `submissions-5-reopen${jobSearch ? "-js" : ""}`);
     await inOld.getByRole("button", { name: "Cancel" }).click();
     await inOld.waitFor({ state: "detached" });
-    await reopened.getByText("Edit submission").click();
-    const edit = reopened.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
+    const openOld = async () => {
+      await ann.goto(`${base}/app/submissions/${old}`);
+      await ann.getByText("Edit submission").click();
+    };
+    await openOld();
+    const inForm = ann.locator("details").getByRole("group", { name: "Possible duplicate submission" });
+    const edit = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
     await edit.getByLabel("Status", { exact: true }).selectOption("submitted");
     await edit.getByLabel("Notes").fill("Still here");
     await edit.getByRole("button", { name: "Save submission" }).click();
-    await inOld.waitFor();
-    await inOld.getByRole("button", { name: "Cancel" }).click();
+    await inForm.waitFor();
+    assert.equal(await inForm.getByRole("button", { name: "Add another one anyway" }).count(), 0);
+    await inForm.getByRole("button", { name: "Cancel" }).click();
     assert.deepEqual([await edit.getByLabel("Notes").inputValue(), await edit.getByLabel("Status", { exact: true }).inputValue()], ["Still here", "submitted"]);
-    await edit.getByLabel("Vendor").selectOption(b);
+    await edit.getByLabel("Vendor", { exact: true }).selectOption(b);
     await edit.getByRole("button", { name: "Save submission" }).click();
     await edit.getByText("Saved.", { exact: true }).waitFor();
     await edit.getByLabel("Vendor").selectOption(a);
     await edit.getByRole("button", { name: "Save submission" }).click();
-    await inOld.waitFor();
+    await inForm.waitFor();
     rows = await rowsOf(closed);
     assert.deepEqual([rows[0].vendor_id, rows[0].status, rows[0].notes], [b, "submitted", "Still here"]);
     step("reopening, and changing the vendor of a saved one, shows the same warning without a way round it");
 
     // The job of a submission cannot be changed, also with a changed form.
-    await open(ann, closed);
-    await reopened.getByText("Edit submission").click();
+    await openOld();
     await edit.evaluate((f, id) => {
       const field = document.createElement("input");
       Object.assign(field, { type: "hidden", name: "job_id", value: id });
@@ -279,7 +284,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     step("a changed form cannot move a submission to another job");
 
     // An edit form that is older than a change of the right to represent.
-    const [{ id: any }] = await rowsOf(closed);
+    const any = old;
     await sql("update public.submissions set rtr = 'signed' where id = $1", [any]);
     await edit.getByLabel("Next step").fill("From the old form");
     await edit.getByRole("button", { name: "Save submission" }).click();
@@ -351,7 +356,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await bob.goto(`${base}/signup`);
     await signUp(bob, "Bob");
     await bob.getByRole("heading", { name: /^Welcome/ }).waitFor();
-    await bob.goto(`${base}/app/jobs/${job}#submission-${first}`);
+    await bob.goto(`${base}/app/submissions/${first}`);
     await bob.getByRole("heading", { name: "Not found" }).waitFor();
     step("another person does not see the submission a warning links to");
   },

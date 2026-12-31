@@ -1,46 +1,34 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, buttonClass, formatDate } from "@/components/ui";
 import { ACTIVITY_KIND_LABEL } from "@/lib/domain";
 import { ACTOR_LABEL, type LoadedTimeline, type TimelineEntry } from "@/lib/timeline";
 import { deleteActivity } from "../task-actions";
 import { EventText } from "./event-text";
+import { PartFailed } from "./part-failed";
 import type { VersionOption } from "./resume-data";
 
 const PAGE = 50;
 
 /**
- * The timeline of one submission, from loadTimeline(). `children`: the form to log an activity, shown above the list. Recorded changes
- * cannot be deleted; logged activities can.
+ * The timeline of one submission, from loadTimeline(), or the history of a job, from jobHistory(). `versions`: null when the resumes were not
+ * read. `children`: the form to log an activity, shown above the list, folded. Recorded changes cannot be deleted; logged activities can.
  */
-export function Timeline({ timeline, versions, timeZone, children }: { timeline: LoadedTimeline; versions: VersionOption[]; timeZone: string; children?: ReactNode }) {
+export function Timeline({ of = "submission", timeline, versions, timeZone, children }: { of?: "submission" | "job"; timeline: LoadedTimeline; versions: VersionOption[] | null; timeZone: string; children?: ReactNode }) {
+  const title = of === "job" ? "History" : "Timeline";
   return (
     <Card>
-      <CardTitle>Timeline</CardTitle>
+      <CardTitle>{title}</CardTitle>
       {children ? <div className="mb-6 border-b border-slate-100 pb-4">{children}</div> : null}
-      {"failed" in timeline ? <Failed reference={timeline.failed} /> : <Entries {...timeline} versions={versions} timeZone={timeZone} />}
+      {"failed" in timeline ? <PartFailed what={`the ${title.toLowerCase()}`} reference={timeline.failed} /> : <Entries {...timeline} of={of} versions={versions} timeZone={timeZone} />}
     </Card>
   );
 }
 
-function Failed({ reference }: { reference: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <div role="alert" className="space-y-3 text-sm text-slate-700">
-      <p>We couldn&apos;t load the timeline. Nothing was lost.</p>
-      <button type="button" disabled={pending} onClick={() => start(() => router.refresh())} className={buttonClass.secondary}>
-        {pending ? "Loading…" : "Try again"}
-      </button>
-      <p className="text-xs text-slate-500">Reference for support: {reference}</p>
-    </div>
-  );
-}
-
-function Entries({ entries, complete, versions, timeZone }: { entries: TimelineEntry[]; complete: boolean; versions: VersionOption[]; timeZone: string }) {
+function Entries({ of, entries, complete, versions, timeZone }: { of: "submission" | "job"; entries: TimelineEntry[]; complete: boolean; versions: VersionOption[] | null; timeZone: string }) {
   const [shown, setShown] = useState(PAGE);
   const list = useRef<HTMLOListElement>(null);
   // The button may be gone after the last entries, so the keyboard goes on at the first new one.
@@ -50,6 +38,7 @@ function Entries({ entries, complete, versions, timeZone }: { entries: TimelineE
   const older = entries.length - shown;
   return (
     <div className="space-y-4">
+      {of === "job" ? <p className="text-sm text-slate-600">Each submission has its own full history on its page.</p> : null}
       {entries.length ? (
         <ol ref={list} className="space-y-4">
           {entries.slice(0, shown).map((e) => (
@@ -61,6 +50,7 @@ function Entries({ entries, complete, versions, timeZone }: { entries: TimelineE
                 </p>
                 <p className="mt-0.5 text-xs wrap-anywhere text-slate-500">
                   <time dateTime={e.at}>{formatDate(e.at, true, timeZone)}</time>
+                  {e.about ? <> · <Link href={e.about.href} className="text-indigo-600 hover:underline">{e.about.text}</Link></> : null}
                   {` · ${ACTOR_LABEL[e.by]}`}
                   {e.source === "activity" && e.with ? ` · with ${e.with}` : null}
                   {e.source === "activity" && e.link ? (
@@ -91,7 +81,7 @@ function Entries({ entries, complete, versions, timeZone }: { entries: TimelineE
           Show older ({older})
         </button>
       ) : null}
-      {complete ? null : <p className="text-sm text-slate-500">This submission is older than its history. Earlier changes were not recorded.</p>}
+      {complete ? null : <p className="text-sm text-slate-500">This {of} is older than its history. Earlier changes were not recorded.</p>}
     </div>
   );
 }

@@ -24,7 +24,7 @@ await runInBrowser(
     step("a new person finds an empty Today page");
 
     // One job from discovered to sent, by hand.
-    await ann.goto(`${base}/app/jobs/new`);
+    await ann.goto(`${base}/app/jobs/new?by=hand`);
     await ann.getByLabel("Job title").fill("ML Engineer");
     await ann.getByRole("button", { name: "Save job" }).click();
     await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);

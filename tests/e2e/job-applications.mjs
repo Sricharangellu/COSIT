@@ -6,15 +6,16 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCsv } from "../../src/lib/csv.ts";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const day = (ago) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() - ago * 86_400_000));
 const TABLES = {
   companies: "companies", contacts: "contacts", jobs: "jobs", applications: "submissions", interviews: "interviews", "interview-questions": "interview_questions",
   tasks: "tasks", activity: "activities", history: "job_events", scores: "job_scores", "skills-and-experience": "profile_facts", preferences: "search_preferences",
-  resumes: "resumes", "resume-versions": "resume_versions",
+  resumes: "resumes", "resume-versions": "resume_versions", "saved-views": "saved_views",
 };
+const BY_PERSON = ["saved_views"];
 const dir = mkdtempSync(join(tmpdir(), "cosit-export-"));
 
 try {
@@ -51,7 +52,7 @@ try {
       await version("Second", 'Python, "SQL"\n=Spark', null);
       const [{ id: vendor }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Vendör, Inc', 'vendor') returning id", [ws, uid]);
 
-      await ann.goto(`${base}/app/jobs/new`);
+      await ann.goto(`${base}/app/jobs/new?by=hand`);
       await ann.getByLabel("Job title").fill("Data Engineer");
       await ann.getByRole("button", { name: "Save job" }).click();
       await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
@@ -92,7 +93,9 @@ try {
       assert.deepEqual(weeks, Array.from({ length: 8 }, (_, i) => (i === 7 - back ? 1 : 0)), "counted in the week it was sent");
       step("the follow-up and the weekly numbers use the date sent");
 
-      await open(ann, jobUrl);
+      const [{ id: application }] = await sql("select id from public.submissions");
+      const pageUrl = `/app/submissions/${application}`;
+      await open(ann, pageUrl);
       await ann.getByText("Edit submission").click();
       const edit = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
       const before = (await saved()).submitted_at;
@@ -100,60 +103,78 @@ try {
       await edit.getByLabel("Confirmed on").fill(day(7));
       await edit.getByLabel("Resume used").selectOption({ label: "Résumé: Ann/2026, version 2" });
       await edit.getByRole("button", { name: "Save submission" }).click();
-      await ann.getByText(/· Confirmed [A-Z][a-z]{2} \d+/).waitFor();
+      await edit.getByText("Saved.", { exact: true }).waitFor();
+      const used = ann.locator("dl > div").filter({ has: ann.getByText("Resume used", { exact: true }) });
+      assert.match(await used.innerText(), /Résumé: Ann\/2026, version 2$/);
+      const jobTab = await ann.context().newPage();
+      await open(jobTab, jobUrl);
+      await jobTab.getByText(/· Confirmed [A-Z][a-z]{2} \d+/).waitFor();
       assert.equal((await saved()).submitted_at.getTime(), before.getTime(), "an unchanged day keeps its time");
-      await ann.getByLabel("Change status").selectOption("interviewing");
-      const lines = () => card(ann, "History").getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
-      const expected = [
-        "Status changed from Submitted to Interviewing",
+      // On the page of the submission, with its edit form open.
+      await moveTo(ann.locator("main"), "interview");
+      await card(ann, "Timeline").getByText("Status changed from Submitted to Interview").waitFor();
+      await open(jobTab, jobUrl);
+      const lines = (page = ann, name = "History") => card(page, name).getByRole("listitem").evaluateAll((items) => items.map((i) => i.querySelector("p").innerText));
+      const [year, month, date] = day(8).split("-").map(Number);
+      const sentOn = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: year === new Date().getFullYear() ? undefined : "numeric" }).format(Date.UTC(year, month - 1, date));
+      const details = [
+        "Status changed from Submitted to Interview",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
+        `Date sent set to ${sentOn}`, // it was sent on an earlier day than it was added
         "Resume chosen: Résumé: Ann/2026, version 1",
         "Submission added as Submitted",
-        "Job added",
       ];
-      await card(ann, "History").getByText(expected[0]).waitFor();
-      assert.deepEqual(await lines(), expected);
-      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
-      assert.equal(await card(ann, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
-      assert.equal(await ann.getByText("older than the history").count(), 0);
-      await shot(ann, "job-applications-job");
+      assert.deepEqual(await lines(ann, "Timeline"), details);
+      assert.equal(await card(ann, "Timeline").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
+      // The job has the main steps, and leads to the rest.
+      const expected = [...details.filter((l) => !l.startsWith("Resume")), "Job added"];
+      await card(jobTab, "History").getByText(expected[0]).waitFor();
+      assert.deepEqual(await lines(jobTab), expected);
+      assert.match(await card(jobTab, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
+      assert.match(await card(jobTab, "History").getByRole("link", { name: "Vendör, Inc", exact: true }).first().getAttribute("href"), /^\/app\/submissions\/[0-9a-f-]{36}\?from=/);
+      assert.equal(await jobTab.getByText("older than its history").count(), 0);
+      await shot(jobTab, "job-applications-job");
       step("the history shows every change once, newest first");
 
       await edit.getByLabel("Notes").fill("Call on Monday");
       await edit.getByRole("button", { name: "Save submission" }).click();
-      await ann.getByText("Call on Monday").first().waitFor();
       for (let i = 0; !(await sql("select 1 from public.submissions where notes = 'Call on Monday'")).length; i++) {
         assert(i < 50, "saved within 5 seconds");
         await new Promise((r) => setTimeout(r, 100));
       }
       assert.equal((await saved()).status, "interviewing", "an open form does not bring back the old status");
-      await open(ann, jobUrl);
-      assert.deepEqual((await lines()).slice(0, 2), ["Notes updated", expected[0]], "that the notes changed, not what they say");
-      assert.equal((await card(ann, "History").innerText()).includes("Call on Monday"), false);
-      await ann.getByText("Edit submission").click();
+      await card(ann, "Timeline").getByText("Notes updated").waitFor();
+      assert.deepEqual((await lines(ann, "Timeline")).slice(0, 2), ["Notes updated", details[0]], "that the notes changed, not what they say");
+      assert.equal((await card(ann, "Timeline").innerText()).includes("Call on Monday"), false);
+      await open(jobTab, jobUrl);
+      assert.deepEqual(await lines(jobTab), expected, "notes stay with the submission");
+      await jobTab.close();
       step("saving an open form keeps a status that was changed outside it");
 
       // Set back to correct a mistake: neither date stays.
-      await ann.getByLabel("Change status").selectOption("prospect");
-      await card(ann, "History").getByText("Status changed from Interviewing to Prospect").waitFor();
+      await moveTo(ann.locator("main"), "new", { asks: true });
+      await card(ann, "Timeline").getByText("Status changed from Interview to New opportunity").waitFor();
       const cleared = await saved();
       assert.deepEqual([cleared.submitted_at, cleared.confirmed_on, cleared.portal], [null, null, "careers.example.com"]);
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
-      await ann.getByLabel("Change status").selectOption("submitted");
-      await card(ann, "History").getByText("Status changed from Prospect to Submitted").waitFor();
+      await moveTo(ann.locator("main"), "submitted", { asks: true });
+      await card(ann, "Timeline").getByText("Status changed from New opportunity to Submitted").waitFor();
       // The vendor is deleted: the history does not turn the submission into a direct application.
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
       await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);
       await sql("delete from public.companies where id = $1", [gone]);
+      await ann.reload();
+      await card(ann, "Timeline").getByText("Vendor was removed").waitFor();
+      assert.deepEqual((await lines(ann, "Timeline")).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);
+      assert.match(await card(ann, "Timeline").getByRole("listitem").first().innerText(), /[AP]M · person not recorded$/);
       await open(ann, jobUrl);
-      assert.deepEqual((await lines()).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);
-      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /[AP]M · vendor was removed · person not recorded$/);
+      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /^Date sent set to [^]*[AP]M · without a vendor · you$/);
       await sql("update public.submissions set vendor_id = $1, rate = null, rtr = 'not_requested'", [vendor]);
       step("rate, RTR and a removed vendor are in the history, and a change without a person says so");
       const [old] = await sql("insert into public.jobs (workspace_id, user_id, title) values ($1, $2, 'Older job') returning id", [ws, uid]);
       await sql("delete from public.job_events where job_id = $1", [old.id]);
       await open(ann, `/app/jobs/${old.id}`);
-      await ann.getByText("This job is older than the history. Earlier changes were not recorded.").waitFor();
+      await ann.getByText("This job is older than its history. Earlier changes were not recorded.").waitFor();
       step("a status set back clears the dates, and an old job says that its history is not complete");
 
       // One record of every other kind, more than one page of tasks, and what must stay out.
@@ -171,6 +192,7 @@ try {
       const [{ id: org }] = await sql("insert into public.workspaces (type, name, created_by) values ('organization', 'Org', $1) returning id", [uid]);
       await sql("insert into public.workspace_members (workspace_id, user_id, role) values ($1, $2, 'owner') on conflict do nothing", [org, uid]);
       await sql("insert into public.contacts (workspace_id, user_id, full_name) values ($1, $2, 'ORG-SECRET person')", [org, uid]);
+      await sql("insert into public.saved_views (user_id, page, name, query) values ($1, 'submissions', 'Offers', 'stage=in:offer')", [uid]);
       const { page: bob, ws: bobWs, uid: bobId } = await start("Bob");
       await sql("insert into public.contacts (workspace_id, user_id, full_name) values ($1, $2, 'BOB-SECRET person')", [bobWs, bobId]);
 
@@ -192,7 +214,7 @@ try {
       let compared = 0;
       for (const [file, table] of Object.entries(TABLES)) {
         // As text, so that numbers and times are compared exactly as the data API writes them.
-        const rows = await sql(`select to_jsonb(t) as r from public.${table} t where workspace_id = $1`, [ws]);
+        const rows = await sql(`select to_jsonb(t) as r from public.${table} t where ${BY_PERSON.includes(table) ? "user_id" : "workspace_id"} = $1`, [BY_PERSON.includes(table) ? uid : ws]);
         assert(rows.length > 0, `the test has ${table}`);
         const [header, ...cells] = parseCsv(readFileSync(join(out, `${file}.csv`), "utf8"));
         assert.equal(cells.length, rows.length, file);

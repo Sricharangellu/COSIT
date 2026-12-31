@@ -1,95 +1,101 @@
 # COSIT roadmap
 
-The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 29, 2026. Update this file when a requirement is met, a
+The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 30, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 **The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each merge and release its own yes.
 
 ## In short
 
-- **Strong already:** jobs apart from submissions, several vendors per job, one submission per job and vendor in the database, private data per
-  workspace.
-- **Built, but switched off:** history of statuses, similar jobs, reading skills from a pasted description, resume versions, match scores and
-  follow-up dates (`COSIT_JOB_SEARCH`). Releasing them meets a good part of phases 1, 2, 4 and 5, so it comes first.
-- **Missing:** an override with a reason, a submission page, the ten stages, global search, combined filters, saved views, RTR expiry and
-  vendor analytics.
+- **Live:** jobs apart from submissions, several vendors per job, private data per workspace, fixes, monitoring and the Gmail suggestions.
+- **Built as a draft, not merged and not live:** phases 1 to 3. It needs six database changes first:
+  [release plan](../releases/draft-submissions-table.md).
+- **Switched off** (`COSIT_JOB_SEARCH`): stages before applying, Today, CSV import, scores, resumes, the export of everything, and two rates.
+- **Missing:** reminders, vendor analytics, written formulas, resume evidence, deleting one's own account.
 
 ## Where each acceptance criterion stands
 
-**Yes** = met on live. **Off** = built, switched off. **Part** = some of it exists. **No** = not built.
+**Live** = met on live. **Draft** = built and met in the draft, not live. **Part** = something is missing, also in the draft. **Off** = needs
+`COSIT_JOB_SEARCH=on`. "Tests" names suites in `tests/e2e/` (browser) and `supabase/tests/` (SQL). They say what is covered, not that a run passed.
 
-| ID | State | What exists | What is missing | Phase |
-| --- | --- | --- | --- | --- |
-| AC-01 | Yes | Several submissions per job | | 1 |
-| AC-02 | Yes | A company page lists the submissions through it | | 1 |
-| AC-03 | Part | Own rate, RTR, status and notes. History of statuses: Off | Its own timeline for calls, RTR, interviews and notes | 1 |
-| AC-04 | Part | The database refuses a second one for the same job and vendor | The check before saving | 1 |
-| AC-05 | Part | A message without details | The existing submission, with "Open" and "Cancel" | 1 |
-| AC-06 | Yes | Editing on the job page | | 1 |
-| AC-07 | No | The database always refuses, also after a withdrawn one | Override with a reason, recorded in the history | 1 |
-| AC-08 | No | Off: reads skills and years from a pasted description, but saves them without a review | Reading a link, and a review before saving | 2 |
-| AC-09 | Yes | Add a job | | 2 |
-| AC-10 | Off | Same link, or same company and similar title, with the reason | Reference ID, description, weights, submissions of the match | 1 |
-| AC-11 | Part | Vendors are companies and recruiters are contacts, both with search and own pages | Archive, relationship status, address, similar vendors | 2 |
-| AC-12 | Part | A menu on each card, usable by keyboard | Drag and drop | 2 |
-| AC-13 | Yes | Vendor, rate and next step on each card | The other fields of section 6.3: recruiter, dates, alerts | 2 |
-| AC-14 | No | Separate search on contacts and companies | One search in the header over everything | 3 |
-| AC-15 | Part | Status or type on jobs and companies. Contacts have a date filter on `dev` | The other fields of section 7.2 | 3 |
-| AC-16 | Part | Companies combine type and name | Combining every filter, chips, counts | 3 |
-| AC-17 | No | | Saved views | 3 |
-| AC-18 | No | The pipeline is a board only | A submission table that shares its filters with the board | 3 |
-| AC-19 | Part | A job page with all its submissions | A page for one submission, reference ID, skills on live | 2 |
-| AC-20 | Part | Tasks with due dates, in the user's time zone. Follow-up date: Off | RTR expiry date and alerts, rescheduling | 4 |
-| AC-21 | Part | Counts and two rates on live. `dev` removes these rates, because they are wrong. Rates from the history and weekly trends: Off | Written formulas, results per vendor, response times, export | 4 |
-| AC-22 | No | Submissions still waiting for an answer count as "no interview", on live and in the switched-off version | "Not known yet" shown apart, in every figure | 0 and 4 |
-| AC-23 | Part | Off: a score with a reason for every part, and the skills found in the text of the resume | The matching lines, and how strong the evidence is | 5 |
-| AC-24 | Yes | No AI is used. Off: a proposed fact counts only once confirmed | Keep it so when AI comes | 6 |
-| AC-25 | Yes | Row-level security, proven by tests on every pull request | | always |
-| AC-26 | Part | An audit log for organizations. In personal workspaces only deleted contacts and companies; statuses of jobs and submissions: Off | Rate, RTR, override, and deleted jobs and submissions in personal workspaces | 1 |
-| AC-27 | Yes | Unit, database and browser tests in CI | Tests for each new requirement | always |
-| AC-28 | Yes | Checks before each merge, trial scripts for the database | GitHub does not enforce it on this plan. Regular backups, see phase 0 | always |
+| ID | State | What exists | What is missing or limited | Tests | Phase |
+| --- | --- | --- | --- | --- | --- |
+| AC-01 | Live | Several submissions per job | | `records`, `submissions` | 1 |
+| AC-02 | Live | A company page lists the submissions through it. Draft: also after its type changed, with the number of jobs | | `vendors` | 1 |
+| AC-03 | Draft | Own rate, RTR with expiry, status, notes, interviews, tasks and a timeline for each submission | | `submission-page`, `submission_integrity_test.sql` | 1 |
+| AC-04 | Draft | A check before saving, and the database refuses a second active one, also for two saves at once | | `submissions`, `scripts/test-db.sh` | 1 |
+| AC-05 | Draft | The warning shows status, rate, date, RTR and recruiter, with "Open" and "Cancel" | | `submissions` | 1 |
+| AC-06 | Live | Editing. Draft: on the submission's own page, and the job can never be changed | | `submission-page`, `submissions` | 1 |
+| AC-07 | Draft | A reason of 3 to 500 characters, kept in the history. After a closed one: only a warning | | `submissions`, `submission_integrity_test.sql` | 1 |
+| AC-08 | Draft | A public page or pasted text fills the form. Nothing is saved before "Save job" | Six sites are not read (decision 11). Off: "Read the description again" on a job saves without a review (decision 13) | `capture`, unit tests in `src/lib/link-reader/` | 2 |
+| AC-09 | Live | Add a job. Draft: a title is enough, and a new company can be typed | | `capture` | 2 |
+| AC-10 | Draft | Link, reference ID, company, title and description, with weights, reasons, status and submissions of the match | | `capture`, `submission_integrity_test.sql` | 1 |
+| AC-11 | Draft | Archive, relationship, address, similar vendors and contacts, lists with filters, a recruiter who changes vendor | | `vendors`, `submission_workflow_test.sql` | 2 |
+| AC-12 | Draft | Ten columns, dragging with a mouse, and "Move" for touch and keyboard | Dragging by touch: "Move" does it instead | `board` | 2 |
+| AC-13 | Live | Vendor, rate and next step. Draft: all fields of section 6.3 | | `board` | 2 |
+| AC-14 | Draft | One search on every personal page over jobs, submissions, vendors, companies and contacts | A result says where the match is, without the text around it | `search`, `search_views_test.sql` | 3 |
+| AC-15 | Draft | Every field of section 7.2 on submissions, and those that fit on jobs, companies and contacts | | `filters`, `vendors` | 3 |
+| AC-16 | Draft | "And" between fields, "or" inside a list, chips, counts. The example of section 7.4 is a test | | `filters` | 3 |
+| AC-17 | Draft | Save, rename, update, delete and a default, for submissions with the pipeline, jobs, vendors and contacts | The date filter that Contacts remembers is no part of a view. The page says so | `filters`, `vendors`, `views.test.ts`, `search_views_test.sql` | 3 |
+| AC-18 | Draft | Table and board share the address, the filters, the views and the count | | `board`, `filters` | 3 |
+| AC-19 | Draft | A page for each submission. The job page shows reference ID, pay, skills, description, all submissions, the day it was added and its history | The day it was added stands for the day it was found | `submission-page`, `records` | 2 |
+| AC-20 | Part | Follow-up date, "Followed up", overdue marks, RTR warning 7 days before, views for both | Reminders outside the page, a mark for submissions without activity, a new date for a task, "followed up" as an entry of its own | `submission-page`, `alerts.test.ts` | 4 |
+| AC-21 | Part | Counts that open their list. Off: two rates and weekly trends | Written formulas, results per vendor, response times, export | `board`, `job-search` | 4 |
+| AC-22 | Draft | Off: both rates leave out what still waits or has no known result, and say how many | The same for vendor analytics, once they exist | `job-search.test.ts` | 4 |
+| AC-23 | Part | Off: a score with a reason for every part, and the skills found in the text of the resume | The matching lines, and how strong the evidence is | `job-intake`, `job-score.test.ts` | 5 |
+| AC-24 | Live | No AI is used. Off: a proposed fact counts only once confirmed | Keep it so when AI comes | `job_search_test.sql` | 6 |
+| AC-25 | Live | Row-level security. Draft: the new tables, views and functions are tested as another person, an organization and signed out | | `rls_test.sql`, the three suites of the draft | always |
+| AC-26 | Draft | Status, rate, RTR, vendor, recruiter, dates, exceptions and deletions, with the person | Archiving and changes of a relationship are not recorded. No personal page shows the list of deleted jobs, contacts and companies | `submission_integrity_test.sql`, `submission_workflow_test.sql` | 1 |
+| AC-27 | Part | Unit, database and browser tests in CI on every pull request, with suites for each part of the draft | CI has not run on the whole draft yet: it is not on GitHub | | always |
+| AC-28 | Part | Checks before each merge, trial scripts for the database | CI for the draft, as above. GitHub does not enforce the checks on this plan. Regular backups | | always |
+
+### PRD sections that the draft touches
+
+| PRD | State | What is missing |
+| --- | --- | --- |
+| 2 Records | Draft | Nothing known |
+| 3 Job capture | Draft | "Draft" means a job saved with only a title. There is no separate list of drafts |
+| 4 Vendors, recruiters | Draft | Nothing known |
+| 5 Submissions | Part | A completed follow-up shows only as a new follow-up date in the timeline (5.4) |
+| 6 Pipeline | Part | Own stages and their order (6.2, decision 4) |
+| 7 Search, filters | Draft | The date filter of Contacts is no part of a view (7.5) |
+| 8 Tables | Part | Columns to choose, several at once and row actions exist for submissions only. Resizing columns: left out |
+| 9 Detail pages | Draft | Nothing known |
+| 10 Follow-ups | Part | Notifications and their preferences, submissions without recent activity |
+| 11 Analytics | Open | Everything per vendor. See AC-21 |
+| 14 Privacy, security | Part | Deleting one's own account, a rule for how long data is kept. Off: export of everything |
+| 16 Interface | Part | An Analytics page, and vendors' results on the dashboard. Resumes: Off |
 
 ## Order of work
 
 ### Phase 0: release what is ready
 
-1. **A backup and one tested restore**, before the next database change on live. Done on Dec 29, 2026. Regular backups are still missing.
-2. What is on `dev`: fixes, monitoring, the Gmail suggestions and the date filter. Database first, then the code.
-3. The job search (`COSIT_JOB_SEARCH`), with its privacy text. Before the switch goes on: show the skills read from a description for review
-   before saving (section 3.1), and leave submissions without an answer out of the rates (AC-22).
+1. **A backup and one tested restore.** Done on Dec 29, 2026. Regular backups are still missing.
+2. Fixes, monitoring, the Gmail suggestions and the date filter. **Live since Dec 29, 2026.**
+3. The job search (`COSIT_JOB_SEARCH`), with its privacy text. Its database changes go live with the draft; the switch is a decision of its own. Do not switch
+   it on in the version that is live now: that one would show the new history entries with wrong words. Before the switch: decision 13. Leaving
+   submissions without an answer out of the rates (AC-22) is built in the draft.
 
 *Done when* these work on live and the switch is on.
 
-### Phase 1: data integrity (P0)
+### Phase 1: data integrity (P0). Draft
 
-1. **Job and vendor duplicates:** check before saving, show the existing submission with "Open" and "Cancel", and allow an override only with a
-   reason. The database rule changes from "one ever" to "one active", and stays safe when two are saved at once.
-2. **Timeline of a submission:** the events of section 5.4 that exist by then, with their time and who did it. Interviews and follow-ups join in phases 2 and 4. It extends `job_events` instead of adding a second history.
-3. **Similar jobs:** reference ID and description, weights, and the submissions of the job found.
+Duplicate check with a reason for exceptions, a timeline for each submission, similar jobs. *Done when* AC-03 to AC-07, AC-10 and AC-26 are live.
 
-*Done when* AC-03 to AC-07, AC-10 and AC-26 are met.
+### Phase 2: core workflows (P0, then P1). Draft
 
-### Phase 2: core workflows (P0, then P1)
+Submission page, ten stages, link capture, vendors and recruiters. *Done when* AC-08, AC-11, AC-12 and AC-19 are met on live, and the cards show what section 6.3
+lists.
 
-1. **Submission page** with rate, RTR, interviews, follow-up and its timeline.
-2. **Stages:** the ten of section 6.1, drag and drop next to the menu, and fuller cards.
-3. **Quick add and link capture:** read what a public page offers, show it for review, save only after a yes.
-4. **Vendors and recruiters:** archive, relationship status, similar vendors, and a recruiter who changes company keeps the history.
+### Phase 3: search (P1). Draft
 
-*Done when* AC-08, AC-11, AC-12 and AC-19 are met, and the cards show what section 6.3 lists.
-
-### Phase 3: search (P1)
-
-1. **Global search** in the header, grouped by kind, for the user's own records only.
-2. **One filter model** for every list and the board: combined fields, chips, counts. The date filter is its first part.
-3. **Submission table** with columns, sorting, pages, bulk actions and export.
-4. **Saved views**, with a default for each page.
-
-*Done when* AC-14 to AC-18 are met. **With this, the core release (P0 and P1) is complete.**
+Global search, one filter model, the submissions table, saved views. *Done when* AC-14 to AC-18 are met on live.
+**With this, the core release (P0 and P1) is complete.**
 
 ### Phase 4: tracking and analytics (P2)
 
-RTR expiry and its alerts, follow-ups in one place, interviews, results per vendor with written formulas, export. *Done when* AC-20 to AC-22 are met.
+Built in the draft: RTR expiry with its warning, and interviews. Still to build: follow-ups in one place, reminders, results per vendor with written formulas,
+export. *Done when* AC-20 to AC-22 are met.
 
 ### Phase 5: resume intelligence (P3)
 
@@ -106,11 +112,9 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 
 | PRD | Requirement | Today | Phase |
 | --- | --- | --- | --- |
-| 14 | A person deletes their own account | Only by writing to support. Designed for pull request 42 | 1 |
-| 14 | How long data is kept | No rule, except for errors and Gmail suggestions | 1 |
-| 14 | Export of everything a person recorded | Off. Contacts as CSV: live | 0 |
-| 3.2 | Saving an unfinished job as a draft | Not built | 2 |
-| 16 | Navigation and dashboard as described | A dashboard and seven pages. No own pages for submissions, recruiters and analytics | 2 to 4 |
+| 14 | A person deletes their own account | Only by writing to support. Designed in [ACCOUNT_SECURITY.md](../architecture/ACCOUNT_SECURITY.md) | 1 |
+| 14 | How long data is kept | No rule, except for errors, Gmail suggestions and the times of link readings | 1 |
+| 14 | Export of everything a person recorded | Off. Contacts as CSV: live. Jobs and submissions as CSV: draft | 0 |
 | 10 | Choosing which notifications to get | No notifications | 4 |
 
 ## Decisions the owner has to make
@@ -118,13 +122,18 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 | # | Question | Recommendation | Needed before |
 | --- | --- | --- | --- |
 | 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements. The older plan in [PROJECT_STATUS.md](PROJECT_STATUS.md) opens COSIT to everyone even earlier | Invite a few people after phase 0, open to everyone after P0 and P1, and charge money only when all 28 are met | Inviting others |
-| 2 | Several vendors for one job are normal in the PRD. `dev` asks "Save anyway" when a second one is marked as sent, and live warns afterwards, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks | Phase 1 |
-| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving a card to an RTR stage also sets the RTR field, so that the two never differ. Keep "Screening" as its own status, shown under "Submitted", so that a recruiter's call never counts as an interview | Phase 2 |
-| 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Phase 2 |
-| 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks | Phase 2 |
+| 2 | Several vendors for one job are normal in the PRD. COSIT asks when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks. The draft is built this way | Release of the draft |
+| 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving to an RTR stage also sets the RTR field, so that the two never differ. "Screening" stays a status of its own, shown under "Submitted". The draft is built this way | Release of the draft |
+| 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Release of the draft |
+| 5 | Reading links: many job sites forbid automatic reading or require a login | Read only public pages that allow it. Otherwise the user pastes the text. No way around logins or blocks. The draft is built this way | Release of the draft |
 | 6 | Reminders by email need an email service and the owner's domain | First inside COSIT, email later | Phase 4 |
 | 7 | AI costs money per use, and so far the rule is: no paid AI | Phases 1 to 5 with fixed rules. Decide on a provider and a budget before phase 6 | Phase 6 |
 | 8 | An earlier decision puts AI after billing. The PRD has no phase for billing | Build billing between phases 3 and 6, and start charging when decision 1 allows it | Phase 6 |
+| 9 | What is an "active" submission? The rule of one per job and vendor counts everything but Rejected and Withdrawn, so also Hired. The view "Active" and the number on the dashboard leave out Hired too | Keep both: after a hire a second submission is still a mistake, and nothing is left to do | Release of the draft |
+| 10 | The PRD names no values for the relationship with a vendor | Active, Preferred, Paused, Do not use, or not set. "Do not use" only warns | Release of the draft |
+| 11 | Which sites are never read, whatever their rules for programs say? | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster. A cautious start, not a reading of their terms | Release of the draft |
+| 12 | The recruiter of a submission that was sent can only be archived, not deleted | Keep it: the record of who sent you stays complete. The name of someone who asks to be removed then stays until the account is deleted | Release of the draft |
+| 13 | "Read the description again" on a job page replaces the saved skills and years at once. Section 3.1 asks for a review before saving | Show what was read and ask before saving | Switching on the job search |
 
 ## How to plan from this
 

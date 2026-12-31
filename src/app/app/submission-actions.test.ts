@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { jobSearchEnabled } = await import("@/lib/env");
-const { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } = await import("./submission-actions");
+const { createSubmission, deleteSubmission, followedUp, saveNextStep, saveNotes, updateSubmission } = await import("./submission-actions");
 
 startEachTest();
 const OTHER = "6f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -68,7 +68,7 @@ describe.each([false, true])("updateSubmission, job search %s", (search) => {
 
 describe("a job that was already sent through another vendor", () => {
   const move = (status: string, more: Record<string, string> = {}) =>
-    setSubmissionStatus({}, form({ id: ID, status, $status_before: String(submission().status), ...more }));
+    updateSubmission({}, form({ id: ID, job_id: JOB, vendor_id: VENDOR, status, $status_before: String(submission().status), $version: SEEN_AT, ...more }));
   const asks = { fieldErrors: { duplicate: expect.stringMatching(/^Already sent by Apex\./), duplicateStatus: "submitted" } };
   beforeEach(() => {
     db.tables.submissions!.push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "interviewing", submitted_at: SENT_AT });
@@ -78,25 +78,18 @@ describe("a job that was already sent through another vendor", () => {
     expect(await move("submitted")).toMatchObject(asks);
     expect(submission()).toMatchObject({ status: "prospect", submitted_at: null });
   });
-  it("saves as usual once confirmed, although the list shows the old status again", async () => {
-    expect(await move("prospect", { $allowDuplicate: "submitted" })).toEqual({ ok: true });
+  it("saves as usual once confirmed", async () => {
+    expect(await move("submitted", { $allowDuplicate: "submitted" })).toEqual({ ok: true });
     expect(submission()).toMatchObject({ status: "submitted", submitted_at: expect.any(String) });
   });
   it("refuses when the status changed elsewhere meanwhile, also after Save anyway", async () => {
     const changed = { error: expect.stringMatching(/^Nothing was saved: the status changed to Rejected/) };
     submission().status = "rejected";
-    expect(await move("prospect", { $status_before: "prospect", $allowDuplicate: "submitted" })).toEqual(changed);
+    expect(await move("submitted", { $status_before: "prospect", $allowDuplicate: "submitted" })).toEqual(changed);
     submission().status = "prospect";
     db.meanwhile = () => (submission().status = "rejected");
     expect(await move("withdrawn")).toEqual(changed);
     expect(submission().status).toBe("rejected");
-  });
-  it("asks in the edit form too", async () => {
-    const values = { id: ID, job_id: JOB, vendor_id: VENDOR, $status_before: "prospect", $version: SEEN_AT, status: "submitted" };
-    expect(await updateSubmission({}, form(values))).toMatchObject(asks);
-    expect(submission().status).toBe("prospect");
-    expect(await updateSubmission({}, form({ ...values, $allowDuplicate: "submitted" }))).toEqual({ ok: true });
-    expect(submission().status).toBe("submitted");
   });
   it("does not ask when it stays unsent, was sent already, or the other one is closed", async () => {
     expect(await move("withdrawn")).toEqual({ ok: true });
@@ -114,6 +107,12 @@ const rows = () => db.tables.submissions!;
 describe("the same job through the same vendor again", () => {
   beforeEach(() => Object.assign(submission(), { vendor: { name: "Vendor A" }, recruiter: { full_name: "Rita" }, job: { title: "Data Engineer" }, rate: 65, rate_unit: "hourly", rtr: "signed", status: "submitted", submitted_at: "2026-01-02T10:00:00+00:00" }));
 
+  it("says where the new one is", async () => {
+    rows().length = 0;
+    const saved = await again();
+    expect(saved).toEqual({ ok: true, open: `/app/submissions/${rows()[0]!.id}?from=${encodeURIComponent(`/app/jobs/${JOB}`)}` });
+  });
+
   it("asks first, shows the existing one and saves nothing", async () => {
     const state = await again();
     expect(state.error).toBe("Nothing was saved. This job already has a submission through this vendor.");
@@ -124,7 +123,7 @@ describe("the same job through the same vendor again", () => {
   });
   it("says what is missing on the existing one", async () => {
     Object.assign(submission(), { status: "prospect", submitted_at: null, rate: null, rtr: "not_requested", recruiter: null });
-    expect((await again()).conflict!.facts.map((f) => f.value)).toEqual(["Prospect", "No rate", expect.stringMatching(/^Not sent yet, added Jan 1\b/), "RTR not requested"]);
+    expect((await again()).conflict!.facts.map((f) => f.value)).toEqual(["New opportunity", "No rate", expect.stringMatching(/^Not sent yet, added Jan 1\b/), "RTR not requested"]);
   });
   it("treats a direct application the same way", async () => {
     Object.assign(submission(), { vendor_id: null, vendor: null });
@@ -146,7 +145,7 @@ describe("the same job through the same vendor again", () => {
   });
   it("saves an exception with its reason, and leaves the first one as it is", async () => {
     const before = { ...submission() };
-    expect(await again({ $duplicateOf: ID, duplicate_reason: " Another team " })).toEqual({ ok: true });
+    expect(await again({ $duplicateOf: ID, duplicate_reason: " Another team " })).toEqual({ ok: true, open: expect.any(String) });
     expect(rows()[1]).toMatchObject({ duplicate_of: ID, duplicate_reason: "Another team", notes: "Typed", vendor_id: VENDOR });
     expect(submission()).toEqual(before);
   });
@@ -161,7 +160,7 @@ describe("the same job through the same vendor again", () => {
     const state = await again();
     expect(state.conflict).toMatchObject({ kind: "closed", id: ID });
     expect(rows()).toHaveLength(1);
-    expect(await again({ $again: ID })).toEqual({ ok: true });
+    expect(await again({ $again: ID })).toEqual({ ok: true, open: expect.any(String) });
     expect(rows()[1]).not.toHaveProperty("duplicate_reason");
   });
   it("says when it was closed, if the history knows", async () => {
@@ -187,7 +186,7 @@ describe("the same job through the same vendor again", () => {
     const reason = { status: "submitted", $duplicateOf: ID, duplicate_reason: "Another team" };
     expect((await again(reason)).conflict?.alsoSent).toBe(also); // the status changed while the first question was open
     expect(rows()).toHaveLength(2);
-    expect(await again({ ...reason, $allowDuplicate: "submitted" })).toEqual({ ok: true });
+    expect(await again({ ...reason, $allowDuplicate: "submitted" })).toEqual({ ok: true, open: expect.any(String) });
   });
   it("shows the one that another tab saved at the same moment", async () => {
     const saved = rows().pop()!;
@@ -219,20 +218,19 @@ describe("a change that would make two active submissions through one vendor", (
     expect(await edit({ vendor_id: OTHER, $duplicateOf: OTHER, duplicate_reason: "Another team" })).toMatchObject(conflict);
     expect(submission().vendor_id).toBe(VENDOR);
   });
-  it("is refused when a closed one is reopened, in the form and in the list", async () => {
+  it("is refused when a closed one is reopened", async () => {
     Object.assign(submission(), { vendor_id: OTHER, status: "withdrawn" });
     expect(await edit({ vendor_id: OTHER, status: "prospect" })).toMatchObject(conflict);
-    expect(await setSubmissionStatus({}, form({ id: ID, status: "submitted", $status_before: "withdrawn" }))).toMatchObject({ ...conflict, error: expect.any(String) });
     expect(submission().status).toBe("withdrawn");
   });
   it("is explained too when only the database sees it", async () => {
     db.refuse = (_, change) => (change === "update" ? "23505" : null);
     Object.assign(submission(), { vendor_id: OTHER, duplicate_reason: "Another team", status: "withdrawn" });
-    expect(await setSubmissionStatus({}, form({ id: ID, status: "prospect", $status_before: "withdrawn" }))).toMatchObject(conflict);
+    expect(await edit({ vendor_id: OTHER, status: "prospect" })).toMatchObject(conflict);
   });
   it("lets a closed exception be reopened: its reason was given", async () => {
     Object.assign(submission(), { vendor_id: OTHER, duplicate_reason: "Another team", status: "withdrawn" });
-    expect(await setSubmissionStatus({}, form({ id: ID, status: "prospect", $status_before: "withdrawn" }))).toEqual({ ok: true });
+    expect(await edit({ vendor_id: OTHER, status: "prospect" })).toEqual({ ok: true });
   });
   it("only warns when the one through the new vendor is closed", async () => {
     rows()[1]!.status = "rejected";
@@ -247,11 +245,8 @@ describe("a change that would make two active submissions through one vendor", (
   });
 });
 
-describe.each(["the status menu", "the form without a date, job search off"])("the date sent, from %s", (where) => {
-  const move = (status: string) => {
-    const values = { id: ID, status, $status_before: String(submission().status) };
-    return where === "the status menu" ? setSubmissionStatus({}, form(values)) : updateSubmission({}, form({ ...values, vendor_id: VENDOR, $version: SEEN_AT }));
-  };
+describe("the date sent, from the form without a date, job search off", () => {
+  const move = (status: string) => updateSubmission({}, form({ id: ID, status, $status_before: String(submission().status), vendor_id: VENDOR, $version: SEEN_AT }));
   it.each(["rejected", "withdrawn"])("does not appear when an unsent submission is %s", async (status) => {
     expect(await move(status)).toEqual({ ok: true });
     expect(submission()).toMatchObject({ status, submitted_at: null });
@@ -266,23 +261,6 @@ describe.each(["the status menu", "the form without a date, job search off"])("t
     expect(submission().submitted_at).toEqual(expect.any(String));
     await move("prospect");
     expect(submission().submitted_at).toBeNull();
-  });
-});
-
-describe("sending an exception", () => {
-  const send = () => setSubmissionStatus({}, form({ id: ID, status: "submitted", $status_before: "prospect" }));
-  beforeEach(() => {
-    submission().duplicate_reason = "Another team";
-    rows().push({ id: "original", job_id: JOB, vendor_id: VENDOR, vendor: { name: "Vendor A" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
-  });
-  it("does not call its own vendor a second one", async () => {
-    expect(await send()).toEqual({ ok: true });
-    expect(submission().status).toBe("submitted");
-  });
-  it("still asks about another vendor, and names that one", async () => {
-    rows().push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "submitted", submitted_at: SENT_AT, created_at: SENT_AT });
-    expect((await send()).fieldErrors?.duplicate).toMatch(/^Already sent by Apex\./);
-    expect(submission().status).toBe("prospect");
   });
 });
 
@@ -307,7 +285,7 @@ describe("entries logged on a submission", () => {
   });
 
   it("stay when they also belong elsewhere and the submission is deleted", async () => {
-    expect(await remove()).toEqual({ ok: true });
+    await expect(remove()).rejects.toThrow(`redirect /app/jobs/${JOB}`); // its page is gone
     expect(db.tables.submissions).toHaveLength(0);
     expect(linked()).toEqual(["alone"]);
   });
@@ -320,5 +298,88 @@ describe("entries logged on a submission", () => {
     db.refuse = (table) => (table === "activities" ? "57014" : null);
     expect((await remove()).error).toMatch(/^Nothing was deleted\./);
     expect(db.tables.submissions).toHaveLength(1);
+  });
+});
+
+describe("first contact and the end of a right to represent", () => {
+  const save = (more: Record<string, string>) =>
+    updateSubmission({}, form({ id: ID, vendor_id: VENDOR, $status_before: "prospect", $version: SEEN_AT, status: "prospect", rtr: "not_requested", contacted_on: "", ...more }));
+  const add = (more: Record<string, string>) => {
+    db.tables.submissions = [];
+    return createSubmission({}, form({ job_id: JOB, vendor_id: VENDOR, ...more }));
+  };
+  const today = new Date().toISOString().slice(0, 10);
+
+  it("saves the day of the first contact, and keeps its time while the day is the same", async () => {
+    expect(await save({ contacted_on: "2026-01-05" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe("2026-01-05T12:00:00.000Z");
+    submission().contacted_at = SENT_AT;
+    expect(await save({ contacted_on: "2026-01-02" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe(SENT_AT);
+    expect(await save({ contacted_on: "" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBeNull();
+    expect(submission()).not.toHaveProperty("contacted_on");
+  });
+  it("saves today as now, also for a new submission", async () => {
+    expect(await add({ contacted_on: today })).toEqual({ ok: true, open: expect.any(String) });
+    expect(Math.abs(Date.parse(String(submission().contacted_at)) - Date.now())).toBeLessThan(5000);
+  });
+  it("refuses a day in the future and a contact without a vendor", async () => {
+    expect((await save({ contacted_on: "2999-01-01" })).fieldErrors).toEqual({ contacted_on: "The first contact cannot be in the future" });
+    expect((await save({ contacted_on: "2026-01-05", vendor_id: "" })).fieldErrors).toEqual({ contacted_on: "Choose a vendor, or leave this empty" });
+    expect(submission().contacted_at).toBeUndefined();
+  });
+  it("lets a submission whose vendor was deleted keep the day", async () => {
+    Object.assign(submission(), { vendor_id: null, contacted_at: SENT_AT });
+    expect(await save({ contacted_on: "2026-01-02", vendor_id: "" })).toEqual({ ok: true });
+    expect(submission().contacted_at).toBe(SENT_AT);
+  });
+  it("keeps the expiry only while the RTR is signed", async () => {
+    expect(await save({ rtr: "signed", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+    expect(submission().rtr_expires_on).toBe("2027-02-01");
+    for (const rtr of ["pending", "not_requested", "declined"]) {
+      submission().rtr_expires_on = "2027-02-01";
+      expect(await save({ rtr, rtr_expires_on: "2027-02-01" })).toEqual({ ok: true });
+      expect(submission().rtr_expires_on).toBeNull();
+    }
+    expect(await add({ rtr: "pending", rtr_expires_on: "2027-02-01" })).toEqual({ ok: true, open: expect.any(String) });
+    expect(submission().rtr_expires_on).toBeNull();
+  });
+  it("leaves both alone when the form does not have them", async () => {
+    Object.assign(submission(), { rtr: "signed", rtr_expires_on: "2027-02-01", contacted_at: SENT_AT });
+    expect(await updateSubmission({}, form({ id: ID, vendor_id: VENDOR, $status_before: "prospect", $version: SEEN_AT, status: "prospect", rtr: "signed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ rtr_expires_on: "2027-02-01", contacted_at: SENT_AT });
+  });
+});
+
+describe("the short forms on the page of a submission", () => {
+  const seen = { id: ID, $status_before: "prospect", $version: SEEN_AT };
+  it("save their own fields only", async () => {
+    Object.assign(submission(), { notes: "Old", next_step: "Call" });
+    expect(await saveNotes({}, form({ ...seen, notes: "New", status: "accepted", next_step: "Changed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ notes: "New", next_step: "Call", status: "prospect" });
+    expect(await saveNextStep({}, form({ ...seen, next_step: "Write", follow_up_on: "2027-01-05", notes: "Changed" }))).toEqual({ ok: true });
+    expect(submission()).toMatchObject({ notes: "New", next_step: "Write", follow_up_on: "2027-01-05" });
+  });
+  it("save nothing when the submission changed meanwhile, is gone, or the form is damaged", async () => {
+    submission().updated_at = "2026-01-01T10:00:00.123457+00:00";
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved: this submission changed/);
+    submission().status = "submitted";
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved: the status changed to Submitted/);
+    expect((await saveNotes({}, form({ id: ID, notes: "New" }))).error).toMatch(/^Nothing was saved/);
+    expect(submission().notes).toBeNull();
+    db.tables.submissions = [];
+    expect((await saveNextStep({}, form({ ...seen, next_step: "x" }))).error).toBe("That no longer exists. Refresh the page.");
+  });
+  it("say it when the save fails", async () => {
+    db.refuse = (_, change) => (change === "update" ? "57014" : null);
+    expect((await saveNotes({}, form({ ...seen, notes: "New" }))).error).toMatch(/^Nothing was saved\./);
+  });
+  it("record a follow-up without the job search, and say when the next one is", async () => {
+    db.tables.search_preferences = [];
+    const state = await followedUp({}, form({ id: ID }));
+    const next = String(submission().follow_up_on);
+    expect(Date.parse(next) - Date.parse(new Date().toISOString().slice(0, 10))).toBe(7 * 86_400_000);
+    expect(state).toEqual({ ok: true, message: expect.stringMatching(/^Follow-up recorded\. Next one on [A-Z][a-z]{2} \d+(, \d{4})?\.$/) });
   });
 });

@@ -60,7 +60,8 @@ await runInBrowser(
     api.refuse(null);
     await ann.goto(`${base}/app/contacts/${contact}`);
     api.refuse((call) => call.startsWith("DELETE"));
-    await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await ann.getByText("Edit contact details").click();
+    await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
     await ann.locator("form").filter({ hasText: "Delete Rita Secret" }).getByRole("button", { name: "Delete" }).click();
     const text = await ann.getByRole("alert").filter({ hasText: "Nothing was deleted" }).textContent();
     const [, action] = await recorded(2);
@@ -87,7 +88,8 @@ await runInBrowser(
     await api.pool.query("alter function public.record_error(text, text, text) rename to record_error_gone");
     await ann.goto(`${base}/app/contacts/${contact}`);
     api.refuse((call) => call.startsWith("DELETE"));
-    await ann.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await ann.getByText("Edit contact details").click();
+    await ann.getByRole("button", { name: "Delete", exact: true }).last().click();
     await ann.locator("form").filter({ hasText: "Delete Rita Secret" }).getByRole("button", { name: "Delete" }).click();
     await ann.getByRole("alert").filter({ hasText: /Nothing was deleted.*Reference: [0-9a-f]{8}/ }).waitFor();
     api.refuse(null);

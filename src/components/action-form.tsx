@@ -136,32 +136,14 @@ export function ActionForm({
               </button>
             </div>
           ) : null}
-          {state.similar ? (
-            <div className="mt-2 space-y-3 text-slate-700">
-              <ul className="space-y-2">
-                {state.similar.map((s) => (
-                  <li key={s.href} className="flex flex-wrap items-center gap-3">
-                    <Link href={s.href} className="text-indigo-600 underline">
-                      {s.label}
-                    </Link>
-                    {s.addLinkTo ? (
-                      <button type="submit" name="$addLinkTo" value={s.addLinkTo} className={buttonClass.secondary}>
-                        Same job: add the link to it
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              <button type="submit" name="$allowDuplicate" value="1" className={buttonClass.secondary}>
-                Save as a new job
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (
         <div role="status" className="mt-3 text-sm">
-          <p className="text-green-700">{state.message ?? successMessage}</p>
+          <p className="text-green-700">
+            {state.message ?? successMessage}
+            {state.open ? <>{" "}<Link href={state.open} className="text-indigo-600 underline">Open it</Link></> : null}
+          </p>
           {state.skipped?.length ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
               {state.skipped.map((s) => (
@@ -196,7 +178,7 @@ export function SubmitButton({
   );
 }
 
-/** A one-button form for destructive actions, confirmed in place. */
+/** A one-button form for actions to confirm first, in place. Most of them delete. */
 export function ConfirmButton({
   action,
   fields,
@@ -204,6 +186,7 @@ export function ConfirmButton({
   confirmText,
   pendingText = "Deleting…",
   ariaLabel,
+  variant = "danger",
 }: {
   action: Action;
   fields: Record<string, string>;
@@ -211,11 +194,12 @@ export function ConfirmButton({
   confirmText: string;
   pendingText?: string;
   ariaLabel?: string;
+  variant?: "danger" | "secondary";
 }) {
   const [asking, setAsking] = useState<boolean>(); // undefined until the first click
   if (!asking) {
     return (
-      <button type="button" aria-label={ariaLabel} autoFocus={asking === false} onClick={() => setAsking(true)} className={buttonClass.danger}>
+      <button type="button" aria-label={ariaLabel} autoFocus={asking === false} onClick={() => setAsking(true)} className={buttonClass[variant]}>
         {label}
       </button>
     );
@@ -228,7 +212,7 @@ export function ConfirmButton({
       <span role="alert" className="text-sm text-slate-700">
         {confirmText}
       </span>
-      <SubmitButton variant="danger" pendingText={pendingText}>
+      <SubmitButton variant={variant} pendingText={pendingText}>
         {label}
       </SubmitButton>
       <button type="button" autoFocus onClick={() => setAsking(false)} className={buttonClass.ghost}>

@@ -10,22 +10,28 @@ Requirements, design, status and decisions are in [`docs/`](docs/product/PROJECT
 
 ## What's in the MVP
 
+This is what the code of this branch does. What is live is in [PROJECT_STATUS.md](docs/product/PROJECT_STATUS.md).
+
 | Area | What it does |
 | --- | --- |
 | Accounts | Email + password sign-up with email confirmation, password reset and change, signing out other devices (Supabase Auth), profile with target rate and work authorization |
-| Vendors & companies | Staffing vendors, end clients and direct employers |
+| Vendors | Staffing vendors, end clients and direct employers, with a relationship such as Preferred or Do not use. Archive instead of delete |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
-| Jobs | One record per real role at one end client: location, work mode, employment type, duration |
-| Submissions | Many per job (Vendor A, Vendor B, direct). Rate, RTR status, next step. The same vendor can't submit you twice to one job |
+| Jobs | One record per real role at one end client: location, work mode, employment type, duration, pay, skills, reference ID |
+| Add a job | From a public link or pasted text, checked by you before it is saved, or by hand. Names similar jobs you already have |
+| Submissions | Many per job (Vendor A, Vendor B, direct), each with its own page: rate, RTR and its expiry, next step, interviews, notes, timeline. One active submission per job and vendor; a second one needs a reason |
+| Submissions table | All submissions with filters, sorting, columns, CSV, and changes to several at once |
+| Saved views | Filters and sorting under a name, for submissions, jobs, vendors and contacts. One can open first |
+| Search | One field on every personal page, over jobs, submissions, companies and contacts |
 | Duplicate warning | Flags a job when more than one route has sent your profile to the client |
-| Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`, which needs the migrations `20261227000000_job_search.sql` to `20261229000000_resume_files.sql` |
+| Today, job stages | What to do next within your time per day. Hidden unless `COSIT_JOB_SEARCH=on`. The code needs all migrations either way |
 | Resumes | Versions that never change, stored in the database, and which one went with which application. Same setting |
 | Job import and match | Import jobs from a CSV file, and see how well each one fits what you confirmed about yourself, with reasons. Same setting |
-| Pipeline | Board from prospect → submitted → screening → interviewing → offer → accepted |
+| Pipeline | Ten columns: new opportunity → vendor contacted → RTR pending → RTR signed → submitted (with screening) → interview → offer → hired, rejected or withdrawn |
 | Tasks | Follow-ups with due dates, linked to a company, contact or job |
 | Activity log | Notes, calls, email links and meetings against a contact, company or job |
-| Dashboard | Submission counts, tasks due this week, contacts to check in with |
-| Gmail (optional) | Read-only Connect Gmail in Profile: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted), and suggests recruiters from their signatures (no text is kept) |
+| Dashboard | Submission counts that open their lists, upcoming interviews, tasks due this week, contacts to check in with |
+| Gmail (optional) | Read-only Connect Gmail in Settings: logs emails exchanged with saved contacts as activities (headers only, de-duplicated, token encrypted), and suggests recruiters from their signatures (no text is kept) |
 
 Not yet built (by design, see the roadmap below): Outlook sync, calendar, AI features, billing.
 The app never claims an email was sent or a call placed; activities are logged by the user.
@@ -84,7 +90,7 @@ roles. Personal workspaces keep the job search under `/app`.
     eligibility confirmed for that job. A new rate or vendor needs a new agreement;
   - a placement needs an accepted offer and checks that are still valid on that day.
 - What was sent, offered or placed cannot be deleted or rewritten. Decisions are in the audit log.
-- An application is a submission in the Prospect stage: linked to the job, not sent yet.
+- An application is a submission with the status "New opportunity" (stored as `prospect`): linked to the job, not sent yet.
 - Not built yet: resume and document files, and candidate or employer logins.
 - Rollback: the migration adds to what exists, and the app version before it keeps working. To remove it, restore a backup
   from before it ran.

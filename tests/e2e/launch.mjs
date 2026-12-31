@@ -1,7 +1,7 @@
 // What job seekers get at launch: the whole job search, and no sign of the company side. How to run: see harness.mjs.
 // The job search is in the database but switched off, as after the next release.
 import assert from "node:assert/strict";
-import { runInBrowser } from "./harness.mjs";
+import { moveTo, runInBrowser } from "./harness.mjs";
 
 const expectSoon = async (check) => {
   for (let i = 0; i < 50; i++) {
@@ -30,15 +30,17 @@ await runInBrowser(
     await signUp(ann, "Ann");
     await ann.getByRole("heading", { name: /^Welcome/ }).waitFor();
     await ann.goto(`${base}/app/companies`);
-    await ann.getByLabel("Name", { exact: true }).fill("Vendor A");
+    const company = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save company" }) });
+    await company.getByLabel("Name", { exact: true }).fill("Vendor A");
     await ann.getByRole("button", { name: "Save company" }).click();
     await ann.waitForURL(/companies\/[0-9a-f-]{36}/);
     await ann.goto(`${base}/app/contacts`);
-    await ann.getByLabel("Name", { exact: true }).fill("Rita");
-    await ann.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
+    const contact = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save contact" }) });
+    await contact.getByLabel("Name", { exact: true }).fill("Rita");
+    await contact.getByLabel("Company", { exact: true }).selectOption({ label: "Vendor A" });
     await ann.getByRole("button", { name: "Save contact" }).click();
     await ann.waitForURL(/contacts\/[0-9a-f-]{36}/);
-    await ann.goto(`${base}/app/jobs/new`);
+    await ann.goto(`${base}/app/jobs/new?by=hand`);
     await ann.getByLabel("Job title").fill("BI Developer");
     await ann.getByRole("button", { name: "Save job" }).click();
     await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
@@ -46,6 +48,10 @@ await runInBrowser(
     await form.getByLabel("Vendor").selectOption({ label: "Vendor A" });
     await form.getByRole("button", { name: "Add submission" }).click();
     await ann.getByText("Submissions (1)").waitFor();
+    assert.equal(await ann.getByText(/· Reference|^Skills:/).count(), 0);
+    await api.pool.query("update public.jobs set reference_id = 'JR-1042', salary_min = 60, salary_max = 70, salary_unit = 'hourly', skills = '{SQL,Power BI}'");
+    await ann.reload();
+    for (const text of [/Reference JR-1042/, /\$60\.00\/hr to \$70\.00\/hr/, /Skills: SQL, Power BI\./]) await ann.locator("main").getByText(text).first().waitFor();
     await ann.goto(`${base}/app/pipeline`);
     await ann.getByText("BI Developer").first().waitFor();
     await ann.goto(`${base}/app/tasks`);
@@ -108,25 +114,28 @@ await runInBrowser(
     const jobPath = new URL(ann.url()).pathname.replace("/app", "");
     // Two tabs opened before it is sent. They still offer to delete it.
     const oldTabs = [];
+    const [{ id: onlyOne }] = (await api.pool.query("select id from public.submissions")).rows;
+    const submissionPath = `/app/submissions/${onlyOne}`;
     for (const [first, confirm, refusal] of [
       ["Remove submission", "Remove this submission?", "A submission that was sent cannot be deleted. Withdraw it instead."],
       ["Delete job", "Delete this job and all its submissions?", "This job has a submission that was sent, so it stays on record."],
     ]) {
       const tab = await ann.context().newPage();
-      await open(tab, `/app${jobPath}`);
+      await open(tab, first === "Remove submission" ? submissionPath : `/app${jobPath}`);
       if (first === "Remove submission") await tab.getByText("Edit submission").click();
       await tab.getByRole("button", { name: first }).click();
       oldTabs.push([tab.locator("form").filter({ hasText: confirm }), refusal]);
     }
-    const status = ann.getByLabel("Change status");
+    const main = ann.locator("main");
     const submission = async () => (await api.pool.query("select status, next_step, submitted_at from public.submissions")).rows[0];
-    await status.selectOption("withdrawn");
+    await moveTo(main, "withdrawn", { asks: true });
     await ann.getByText("Withdrawn", { exact: true }).first().waitFor();
     await expectSoon(async () => (await submission()).status === "withdrawn");
     assert.equal((await submission()).submitted_at, null, "withdrawing something never sent does not mark it as sent");
-    await status.selectOption("submitted");
+    await moveTo(main, "submitted", { asks: true });
     await ann.getByRole("button", { name: "Delete job" }).waitFor({ state: "detached" });
     assert.notEqual((await submission()).submitted_at, null);
+    await open(ann, submissionPath);
     await ann.getByText("Edit submission").click();
     await ann.getByText("This was sent, so it stays on record.").waitFor();
     assert.equal(await ann.getByRole("button", { name: "Remove submission" }).count(), 0);
@@ -139,31 +148,33 @@ await runInBrowser(
     step("a submission that was sent cannot be deleted, nor its job, not even from a tab opened before");
 
     // The edit form is still open while the status changes in the list. Saving it must not bring back the old one.
-    await status.selectOption("interviewing");
+    await moveTo(main, "interview");
     await expectSoon(async () => (await submission()).status === "interviewing");
-    await ann.getByText("Interviewing", { exact: true }).first().waitFor();
-    await ann.getByLabel("Next step").first().fill("Call on Monday");
-    await ann.getByRole("button", { name: "Save submission" }).click();
+    await ann.getByText("Interview", { exact: true }).first().waitFor();
+    const editForm = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Save submission" }) });
+    await editForm.getByLabel("Next step").fill("Call on Monday");
+    await editForm.getByRole("button", { name: "Save submission" }).click();
     await expectSoon(async () => (await submission()).next_step === "Call on Monday");
     assert.equal((await submission()).status, "interviewing", "the open form did not bring back the old status");
     step("saving an open form keeps a status that was changed outside it");
 
-    // Marked as sent by mistake: back to Prospect clears the date, and then it can be removed.
+    // Marked as sent by mistake: back to New opportunity clears the date, and then it can be removed.
     const { rows: [mistake] } = await api.pool.query("insert into public.jobs (workspace_id, user_id, title) select workspace_id, user_id, 'Sent by mistake' from public.jobs limit 1 returning id, workspace_id, user_id");
-    await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now())", [mistake.workspace_id, mistake.user_id, mistake.id]);
+    const { rows: [sentByMistake] } = await api.pool.query("insert into public.submissions (workspace_id, user_id, job_id, status, submitted_at) values ($1, $2, $3, 'submitted', now()) returning id", [mistake.workspace_id, mistake.user_id, mistake.id]);
     const sentDates = async () => (await api.pool.query("select submitted_at from public.submissions where job_id = $1", [mistake.id])).rows.map((s) => s.submitted_at);
-    await open(ann, `/app/jobs/${mistake.id}`);
+    await open(ann, `/app/submissions/${sentByMistake.id}`);
     await ann.getByText("Edit submission").click();
-    await ann.getByText("Marked by mistake? Set it back to Prospect first.").waitFor();
-    await ann.getByLabel("Change status").selectOption("prospect");
+    await ann.getByText("Marked by mistake? Move it back to a status before Submitted first.").waitFor();
+    await moveTo(main, "new", { asks: true });
     await ann.getByRole("button", { name: "Remove submission" }).click();
     assert.deepEqual(await sentDates(), [null], "the date it was sent is cleared");
     await ann.locator("form").filter({ hasText: "Remove this submission?" }).getByRole("button", { name: "Remove submission" }).click();
     await expectSoon(async () => (await sentDates()).length === 0);
+    await ann.waitForURL(`${base}/app/jobs/${mistake.id}`);
     await ann.getByRole("button", { name: "Delete job" }).click();
     await ann.locator("form").filter({ hasText: "Delete this job" }).getByRole("button", { name: "Delete job" }).click();
     await ann.waitForURL(`${base}/app/jobs`);
-    step("a submission marked as sent by mistake can be set back to Prospect and removed");
+    step("a submission marked as sent by mistake can be set back to New opportunity and removed");
 
     await open(ann, "/app");
     await shot(ann, "launch-dashboard");
@@ -183,9 +194,12 @@ await runInBrowser(
       await ann.goto(`${base}/app/${path}`);
       assert.equal(ann.url(), `${base}/app`);
     }
-    for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
+    for (const path of ["", "/jobs", "/jobs/new", "/submissions", "/settings", jobPath, submissionPath.replace("/app", "")]) {
       await open(ann, `/app${path}`);
-      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+      // The date filters offer the day "Today". Nothing else may say it.
+      const days = await ann.locator('#filter-panel option[value="next:0"]').count();
+      assert.equal(await ann.getByText("History", { exact: true }).count(), path === jobPath ? 1 : 0, `only a job has a history, not /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Jobs discovered|Last 8 weeks|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), days, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
     assert.equal(await ann.getByText(/resume/i).count(), 0, "the privacy page does not mention resumes yet");

@@ -33,9 +33,9 @@ returns void language sql as $$
   with s as (insert into public.submissions (user_id, job_id, vendor_id, status, submitted_at, duplicate_of, duplicate_reason)
     values (auth.uid(), pg_temp.v(p_job), pg_temp.v(p_vendor), p_status, case when p_status <> 'prospect' then now() end, pg_temp.v(p_of), p_reason) returning id)
   insert into t select key, id from s $$;
--- The events of one submission from a point on, as "kind old>new".
+-- The events of one submission from a point on, as "kind old>new". Without the time it was sent: submission_workflow_test.sql looks at that.
 create function pg_temp.events(p_sub uuid, after bigint default 0) returns text[] language sql as $$
-  select array_agg(kind || ' ' || coalesce(old_value, '-') || '>' || coalesce(new_value, '-') order by id) from public.job_events where submission_id = p_sub and id > after $$;
+  select array_agg(kind || ' ' || coalesce(old_value, '-') || '>' || coalesce(new_value, '-') order by id) from public.job_events where submission_id = p_sub and id > after and kind <> 'sent_on' $$;
 create function pg_temp.last_event() returns bigint language sql as $$ select coalesce(max(id), 0) from public.job_events $$;
 
 insert into auth.users (email) select n || '@test.invalid' from unnest(array['jo', 'kim', 'ori']) n;

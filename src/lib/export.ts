@@ -19,7 +19,11 @@ export const EXPORT_TABLES: { file: string; table: string; select?: string; abou
   { file: "preferences", table: "search_preferences", about: "What you look for, and your day" },
   { file: "resumes", table: "resumes", about: "Resumes. job_id: jobs" },
   { file: "resume-versions", table: "resume_versions", about: "Versions with their text. resume_id: resumes, exported_file: the file in resume-files" },
+  { file: "saved-views", table: "saved_views", about: "Your saved views: the name, and the filters, sorting and columns as in the address of the page" },
 ];
+
+/** These belong to a person, not to a workspace. */
+export const BY_PERSON: ReadonlySet<string> = new Set(["gmail_suggestions", "saved_views"]);
 
 export type Row = Record<string, unknown>;
 /** Only say whose record it is, and in an export that is always the same person. */

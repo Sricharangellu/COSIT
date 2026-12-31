@@ -5,9 +5,9 @@ import { Select } from "@/components/ui";
 import type { Contact } from "@/lib/types";
 import { ContactOptions } from "./options";
 
-type ContactRef = Pick<Contact, "id" | "full_name" | "company_id">;
+type ContactRef = Pick<Contact, "id" | "full_name" | "company_id" | "archived_at">;
 
-/** The recruiters of the vendor chosen in the same form come first. Changing the vendor never changes the chosen recruiter. */
+/** Archived ones are left out, except the saved one. The recruiters of the vendor chosen in the same form come first. Changing the vendor never changes the chosen recruiter. */
 export function RecruiterSelect({ id, saved, vendor: savedVendor, vendors, contacts }: { id: string; saved: string; vendor: string; vendors: { id: string; name: string }[]; contacts: ContactRef[] }) {
   const ref = useRef<HTMLSelectElement>(null);
   const chosen = useRef(saved);
@@ -42,21 +42,21 @@ export function RecruiterSelect({ id, saved, vendor: savedVendor, vendors, conta
     if (ref.current) ref.current.value = chosen.current;
   }, [vendor]);
 
-  const at = vendor ? contacts.filter((c) => c.company_id === vendor) : [];
+  const at = vendor ? contacts.filter((c) => c.company_id === vendor && (!c.archived_at || c.id === saved)) : [];
   return (
     <Select ref={ref} id={id} name="recruiter_id" defaultValue={saved}>
       <option value="">None</option>
       {at.length ? (
         <>
           <optgroup label={`At ${vendors.find((v) => v.id === vendor)?.name ?? "this vendor"}`}>
-            <ContactOptions contacts={at} />
+            <ContactOptions contacts={at} current={saved} />
           </optgroup>
           <optgroup label="Other contacts">
-            <ContactOptions contacts={contacts.filter((c) => c.company_id !== vendor)} />
+            <ContactOptions contacts={contacts.filter((c) => c.company_id !== vendor)} current={saved} />
           </optgroup>
         </>
       ) : (
-        <ContactOptions contacts={contacts} />
+        <ContactOptions contacts={contacts} current={saved} />
       )}
     </Select>
   );

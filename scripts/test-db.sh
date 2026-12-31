@@ -4,6 +4,7 @@
 # Connects with the standard PG* environment variables (PGHOST, PGPORT, PGUSER, ...)
 # as a superuser, e.g. PGHOST=/tmp PGPORT=5433 PGUSER=postgres npm run test:db
 set -euo pipefail
+node scripts/local-only.mjs
 
 # A release script is one comment, "begin;", the migrations without their own begin and commit lines, and an end. The end of a trial run
 # must stop with an error before "commit;", so that nothing is saved.
@@ -24,7 +25,7 @@ same_as_migrations() { # <apply or trial script> <expected middle part>
 }
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
-# The migrations from 20261227000000 on have no release script yet. Add theirs here when they get one.
+# The scripts of 20261227000000 to 20261230200000 are made and tried by scripts/release-sql.mjs, further down.
 for v in 20261222000000 20261223000000 20261224000000 20261225000000 20261226000000; do
   f=$(ls supabase/migrations/"$v"_*.sql)
   echo "-- ===== $(basename "$f" .sql)"
@@ -46,6 +47,7 @@ for pair in "20261226300000 suggestions" "20261226400000 filters"; do
   same_as_migrations "supabase/release/${name}_apply.sql" "$body"
   same_as_migrations "supabase/release/${name}_trial.sql" "$body"
 done
+node scripts/release-sql.mjs --check
 
 DB="cosit_test_$$"
 psql -d postgres -qc "create database $DB" >/dev/null
@@ -68,6 +70,8 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_search_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_intake_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/resume_files_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_integrity_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_workflow_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/search_views_test.sql
 
 # Eight people pressing "Add" at the same moment, in eight connections. Each keeps its transaction open for a moment, so that they overlap.
 # Last, because these records stay in the database until it is dropped.

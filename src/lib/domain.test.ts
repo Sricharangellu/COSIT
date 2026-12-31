@@ -4,9 +4,7 @@ import {
   containsText,
   findDuplicateSubmissions,
   formatRate,
-  furthestSubmission,
   needsFollowUp,
-  pipelineStats,
   taskState,
   wouldDuplicate,
   type SubmissionStatus,
@@ -42,39 +40,6 @@ describe("wouldDuplicate", () => {
   it("is quiet for non-sent statuses and for the same submission", () => {
     expect(wouldDuplicate(subs, "b", "withdrawn")).toBeNull();
     expect(wouldDuplicate(subs, "a", "interviewing")).toBeNull();
-  });
-});
-
-describe("pipelineStats", () => {
-  it("counts the submissions by their current status", () => {
-    const stats = pipelineStats([
-      { status: "submitted" },
-      { status: "rejected" },
-      { status: "interviewing" },
-      { status: "offer" },
-      { status: "prospect" },
-      { status: "withdrawn" },
-    ]);
-    expect(stats.byStatus).toEqual({ prospect: 1, submitted: 1, screening: 0, interviewing: 1, offer: 1, accepted: 0, rejected: 1, withdrawn: 1 });
-    expect(stats.active).toBe(4); // excludes rejected and withdrawn
-  });
-
-  it("offers no rates: a rejected submission does not say how far it got", () => {
-    expect(Object.keys(pipelineStats([{ status: "rejected" }, { status: "accepted" }])).sort()).toEqual(["active", "byStatus", "total"]);
-  });
-});
-
-describe("furthestSubmission", () => {
-  const furthest = (...all: SubmissionStatus[]) => furthestSubmission(all.map((status) => ({ status })))?.status;
-  it("prefers the one that got furthest, whatever the order", () => {
-    expect(furthest("rejected", "interviewing", "submitted")).toBe("interviewing");
-    expect(furthest("submitted", "offer", "withdrawn")).toBe("offer");
-    expect(furthest("rejected", "prospect")).toBe("prospect");
-  });
-  it("shows a closed one only when nothing else is left", () => {
-    expect(furthest("withdrawn", "rejected")).toBe("rejected");
-    expect(furthest("withdrawn")).toBe("withdrawn");
-    expect(furthest()).toBeUndefined();
   });
 });
 

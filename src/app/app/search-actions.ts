@@ -1,20 +1,19 @@
 "use server";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import type { CompanyKind, EmploymentType } from "@/lib/domain";
 import { jobSearchEnabled } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
 import { skillKey, understand } from "@/lib/job-score";
-import { factSchema, lookingForSchema, newJobSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
+import { factSchema, lookingForSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
 import { ReadError } from "@/lib/query";
 import { all } from "./_components/search-data";
+import { companyIds } from "./_lib/company-ids";
 
-// Adding jobs, and what the person looks for and can show. Every action checks the user and the setting first.
+// Importing jobs, and what the person looks for and can show. Every action checks the user and the setting first.
 
 const GONE: FormState = { error: "That no longer exists. Refresh and try again." };
 
@@ -46,86 +45,9 @@ const uuid = (formData: FormData, key = "id") => {
   return id.data;
 };
 
-/** The same company in other words: "Example Labs, Inc." and "example labs". As company_key() in the database. */
-const companyKey = (name: string) => name.toLowerCase().trim().replace(/[,. ]+(inc|llc|ltd|corp|corporation|co)\.?$/, "").replace(/[^\p{L}\p{N}]+/gu, "");
-
-/** Finds companies by name and adds the missing ones. Returns how to look up an id, or what to tell the person. */
-async function companyIds(supabase: SupabaseClient, userId: string, wanted: { name: string; type: EmploymentType | null }[]) {
-  let known: { id: string; name: string; kind: CompanyKind }[];
-  try {
-    known = await all((from, to) => supabase.from("companies").select("id, name, kind").neq("kind", "vendor").order("created_at").order("id").range(from, to));
-  } catch (e) {
-    return { error: unread(e) };
-  }
-  const ids = new Map<string, string>();
-  for (const c of known) if (!ids.has(companyKey(c.name))) ids.set(companyKey(c.name), c.id);
-  const missing = new Map<string, { user_id: string; name: string; kind: CompanyKind }>();
-  for (const { name, type } of wanted) {
-    const key = companyKey(name);
-    if (!ids.has(key) && !missing.has(key)) missing.set(key, { user_id: userId, name, kind: type?.startsWith("contract") ? "client" : "employer" });
-  }
-  if (missing.size) {
-    const { data, error } = await supabase.from("companies").insert([...missing.values()]).select("id, name");
-    if (error) return { error: failure(error) };
-    for (const c of data) ids.set(companyKey(c.name), c.id);
-  }
-  return { idOf: (name: string) => ids.get(companyKey(name)) ?? null };
-}
-
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
-export async function addJob(_: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, user } = await open();
-  const parsed = parseForm(newJobSchema, formData);
-  if (parsed.error) return parsed.error;
-  const { company_name, ...job } = parsed.data;
-
-  if (formData.has("$addLinkTo")) {
-    const id = uuid(formData, "$addLinkTo");
-    const known = await supabase.from("jobs").select("source_url, more_links").eq("id", id).maybeSingle<{ source_url: string | null; more_links: string[] }>();
-    if (known.error) return failure(known.error);
-    if (!known.data || !job.source_url) return GONE;
-    const { source_url, more_links } = known.data;
-    if (more_links.length >= 20) return { error: "That job already has the most links it can hold." };
-    const change = source_url ? { more_links: [...more_links, job.source_url] } : { source_url: job.source_url };
-    const { data, error } = await supabase.from("jobs").update(change).eq("id", id).select("id");
-    if (error) return failure(error);
-    if (!data.length) return GONE;
-    saved();
-    redirect(`/app/jobs/${id}`);
-  }
-  if (!formData.has("$allowDuplicate")) {
-    const { data, error } = await supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: company_name });
-    if (error) return failure(error);
-    const similar = (data as { id: string; title: string; company: string | null; reason: string }[]).map((s) => ({
-      href: `/app/jobs/${s.id}`,
-      label: `${[s.title, s.company].filter(Boolean).join(" at ")} (${s.reason.toLowerCase()})`,
-      reasons: [s.reason],
-      lines: [],
-      strong: s.reason === "Same link",
-      addLinkTo: job.source_url && s.reason !== "Same link" ? s.id : undefined,
-    }));
-    if (similar.length) return { error: "You may already have this job.", similar };
-  }
-
-  const found = understand(job.description ?? "");
-  let company: string | null = null;
-  if (company_name) {
-    const companies = await companyIds(supabase, user.id, [{ name: company_name, type: job.employment_type }]);
-    if (companies.error) return companies.error;
-    company = companies.idOf(company_name);
-  }
-  const { data, error } = await supabase
-    .from("jobs")
-    .insert({ ...job, user_id: user.id, end_client_id: company, skills: found.required, preferred_skills: found.preferred, min_years: found.years })
-    .select("id")
-    .single();
-  if (error) return failure(error);
-  saved();
-  redirect(`/app/jobs/${data.id}?created=1`);
-}
-
 /** Saves the corrected requirements, or reads them from the description again. */
 export async function saveRequirements(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await open();

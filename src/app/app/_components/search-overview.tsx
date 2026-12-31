@@ -14,10 +14,10 @@ export async function SearchOverview({ supabase, search, now, timeZone }: { supa
   const stats: { label: string; value: ReactNode; href?: string }[] = [
     { label: "Jobs discovered", value: s.discovered, href: "/app/jobs?status=all" },
     { label: "Qualified", value: s.qualified },
-    { label: "Applications sent", value: s.sent, href: "/app/pipeline" },
+    { label: "Applications sent", value: s.sent, href: "/app/submissions?view=all&submitted=filled" },
     { label: "Waiting for you", value: s.waiting, href: "/app/today" },
     { label: "Replies", value: s.replies },
-    { label: "Interviewing", value: s.interviewing, href: "/app/pipeline" },
+    { label: "Interviewing", value: s.interviewing, href: "/app/submissions?view=all&stage=in:interview" },
     { label: "Follow-ups due", value: followUps, href: "/app/today" },
     { label: "Sent → interview → offer", value: <><RateLine label="Interviews" rate={s.interviewRate} /><RateLine label="Offers" rate={s.offerRate} /></> },
   ];

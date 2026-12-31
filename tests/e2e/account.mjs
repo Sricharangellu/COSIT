@@ -27,7 +27,7 @@ await runInBrowser("Account test", async ({ base, person, shot, signUp, step }) 
   };
   const profile = async (page) => {
     await page.goto(`${base}/app/settings`);
-    await page.getByRole("heading", { name: "Profile" }).waitFor();
+    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
   };
   const loggedOut = async (page) => {
     await page.goto(`${base}/app/settings`);
@@ -41,7 +41,8 @@ await runInBrowser("Account test", async ({ base, person, shot, signUp, step }) 
   };
 
   await phoneIn(original);
-  await phone.getByRole("button", { name: "Log out" }).first().click();
+  await phone.locator("summary", { hasText: "Menu" }).click();
+  await phone.getByRole("button", { name: "Log out" }).click();
   await phone.waitForURL(/\/login/);
   await profile(laptop);
   step("Log out ends only the device it was used on");

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
-import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
+import { Badge, Card, CardTitle, Details, PageHeader, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { scoreJob } from "@/lib/job-score";
@@ -15,26 +15,28 @@ import {
   EMPLOYMENT_TYPE_LABEL,
   JOB_STATUS_LABEL,
   RTR_LABEL,
-  SUBMISSION_STATUSES,
-  SUBMISSION_STATUS_LABEL,
   WORK_MODE_LABEL,
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
-import { routeNames, submissionMarks } from "@/lib/submission-rules";
+import { JOB_HISTORY, jobHistory } from "@/lib/timeline";
+import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { deleteJob, setJobStage, updateJob } from "../../job-actions";
-import { createSubmission, deleteSubmission, setSubmissionStatus, updateSubmission } from "../../submission-actions";
+import { createSubmission } from "../../submission-actions";
 import { JobFields } from "../../_components/job-fields";
 import { SubmissionFields } from "../../_components/submission-fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
 import { all, loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
-import { JobHistory } from "../../_components/job-history";
+import { Timeline } from "../../_components/timeline";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
-import { StatusBadge } from "../../_components/status";
+import { StageMenu } from "../../_components/stage-menu";
+import { PipelineBadge } from "../../_components/status";
+import { loadChoices } from "../../_components/submission-choices";
+import { findSimilarJobs } from "../../_components/similar-jobs-data";
 
 export const metadata: Metadata = { title: "Job" };
 
@@ -46,7 +48,7 @@ type SubRow = Submission & {
 
 export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const job = maybe(await supabase
     .from("jobs")
     .select("*, end_client:companies(id, name)")
@@ -55,20 +57,19 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!job) notFound();
 
   const timeZone = await getTimeZone();
-  const [subsRes, companiesRes, contactsRes, actsRes, tasksRes] = await Promise.all([
+  const [subsRes, { companies, contacts }, actsRes, tasksRes, events] = await Promise.all([
     supabase
       .from("submissions")
       .select("*, vendor:companies(id, name), recruiter:contacts(id, full_name, phone, email)")
       .eq("job_id", id)
       .order("created_at"),
-    supabase.from("companies").select("id, name, kind").order("name"),
-    supabase.from("contacts").select("id, full_name, company_id").order("full_name"),
+    loadChoices(supabase),
     supabase.from("activities").select("*").eq("job_id", id).order("occurred_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("job_id", id).order("completed_at", { nullsFirst: true }).order("due_at"),
+    // Oldest first: what is added while this reads comes at the end, and no page is shifted.
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", id).or(JOB_HISTORY).order("id").range(from, to)),
   ]);
   const submissions = must(subsRes) as SubRow[];
-  const companies = must(companiesRes) as Company[];
-  const contacts = must(contactsRes) as Contact[];
   const duplicates = findDuplicateSubmissions(submissions);
   const sent = submissions.some((s) => s.submitted_at);
   const search = jobSearchEnabled() ? await loadSearchSide(supabase, job) : null;
@@ -92,21 +93,22 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             {job.location ? <span>· {job.location}</span> : null}
             {job.work_mode ? <span>· {WORK_MODE_LABEL[job.work_mode]}</span> : null}
             {job.employment_type ? <span>· {EMPLOYMENT_TYPE_LABEL[job.employment_type]}</span> : null}
-            {search ? <SearchFacts job={job} /> : null}
+            <PayAndReference job={job} />
+            {search && job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
+            {search && job.source ? <span>· {job.source}</span> : null}
             {job.duration ? <span>· {job.duration}</span> : null}
+            <span>· Added {formatDate(job.created_at, false, timeZone)}</span>
             {job.status !== "open" ? <Badge>{JOB_STATUS_LABEL[job.status]}</Badge> : null}
             {job.source_url ? (
               <a href={job.source_url} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
                 Posting
               </a>
             ) : null}
-            {search
-              ? job.more_links.map((l, i) => (
-                  <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
-                    Link {i + 2}
-                  </a>
-                ))
-              : null}
+            {job.more_links.map((l, i) => (
+              <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow" className="text-indigo-600 hover:underline">
+                Link {i + 2}
+              </a>
+            ))}
           </span>
         }
         action={
@@ -139,8 +141,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <p className="font-semibold">You may have this job twice</p>
           <ul className="mt-1 space-y-1">
             {search.similar.map((s) => (
-              <li key={s.id}>
-                <Link href={`/app/jobs/${s.id}`} className="underline">{s.title}</Link>: {s.reason.toLowerCase()}
+              <li key={s.href} className="wrap-anywhere">
+                <Link href={s.href} className="underline">{s.label}</Link>: {[...s.reasons, s.differs?.toLowerCase()].filter(Boolean).join(", ")}
               </li>
             ))}
           </ul>
@@ -161,6 +163,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}
       {search ? <RequirementsCard job={job} /> : null}
+      {!search && job.skills.length + job.preferred_skills.length ? (
+        <p className="text-sm wrap-anywhere text-slate-700">
+          {[job.skills.length ? `Skills: ${job.skills.join(", ")}.` : null, job.preferred_skills.length ? `Preferred: ${job.preferred_skills.join(", ")}.` : null].filter(Boolean).join(" ")}
+        </p>
+      ) : null}
       {search && !sent ? <ResumeCard jobId={id} suggestion={search.suggestion} any={search.resumes.length > 0} asks={job.skills.length + job.preferred_skills.length > 0} /> : null}
 
       <Card>
@@ -220,42 +227,16 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                     {s.next_step ? <p className="mt-1 text-sm text-slate-800">Next: {s.next_step}</p> : null}
                     {s.notes ? <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">{s.notes}</p> : null}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={s.status} />
-                    <ActionForm action={setSubmissionStatus} resetOnSuccess={false} resetOnError>
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="$status_before" value={s.status} />
-                      <label htmlFor={`status-${s.id}`} className="sr-only">Change status</label>
-                      <AutoSubmitSelect key={s.status} id={`status-${s.id}`} name="status" defaultValue={s.status} className="w-36 py-1.5">
-                        {SUBMISSION_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {SUBMISSION_STATUS_LABEL[st]}
-                          </option>
-                        ))}
-                      </AutoSubmitSelect>
-                      <DuplicateQuestion />
-                      <noscript><button type="submit">Update</button></noscript>
-                    </ActionForm>
-                  </div>
+                  <PipelineBadge of={s} />
                 </div>
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-indigo-700">Edit submission</summary>
-                  <div className="mt-3 space-y-3">
-                    <ActionForm requireChanges action={updateSubmission} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="$status_before" value={s.status} />
-                      <input type="hidden" name="$version" value={s.updated_at} />
-                      <SubmissionFields used={usedVendors} value={s} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} timeZone={timeZone} />
-                      <DuplicateQuestion />
-                      <SubmitButton>Save submission</SubmitButton>
-                    </ActionForm>
-                    {s.submitted_at ? (
-                      <p className="text-sm text-slate-500">This was sent, so it stays on record. Set its status to Withdrawn instead of removing it. Marked by mistake? Set it back to Prospect first.</p>
-                    ) : (
-                      <ConfirmButton action={deleteSubmission} fields={{ id: s.id }} label="Remove submission" confirmText="Remove this submission? The calls, emails, meetings and notes logged on the job stay." />
-                    )}
-                  </div>
-                </details>
+                <div className="mt-3 max-w-xl">
+                  <StageMenu submission={{ id: s.id, status: s.status, pipeline_stage: s.pipeline_stage, vendor_id: s.vendor_id }} name={s.vendor ? `${job.title} via ${s.vendor.name}` : `${job.title}, no vendor`} />
+                </div>
+                <p className="mt-3">
+                  <Link href={submissionHref(s, `/app/jobs/${id}`)} className={buttonClass.secondary}>
+                    Open submission<span className="sr-only"> {s.vendor ? `through ${s.vendor.name}` : "without a vendor"}</span>
+                  </Link>
+                </p>
               </li>
             ))}
           </ul>
@@ -271,7 +252,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
             <p className="mt-3 text-xs text-slate-500">
-              Vendor not listed? <Link href="/app/companies" className="text-indigo-600 hover:underline">Add it under Vendors &amp; companies</Link>.
+              Vendor not listed? <Link href="/app/companies?kind=vendor" className="text-indigo-600 hover:underline">Add it under Vendors</Link>.
             </p>
           </Details>
         </div>
@@ -288,7 +269,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </Card>
       </div>
 
-      {search ? <JobHistory events={search.events} versions={search.resumes} vendors={new Map(submissions.map((s) => [s.id, s.vendor?.name ?? "direct application"]))} timeZone={timeZone} /> : null}
+      <Timeline of="job" timeline={jobHistory(events, new Map(submissions.map((s) => [s.id, s.vendor?.name ?? null])), user.id)} versions={null} timeZone={timeZone} />
 
       {job.description ? (
         <Card>
@@ -309,17 +290,16 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 }
 
 async function loadSearchSide(supabase: SupabaseClient, job: JobRow) {
-  const [me, saved, similar, resumes, suggestion, files, events] = await Promise.all([
+  const [me, saved, similar, resumes, suggestion, files] = await Promise.all([
     loadMe(supabase),
     supabase.from("job_scores").select("score, reasons, created_at").eq("job_id", job.id).order("created_at", { ascending: false }).limit(1).maybeSingle<SavedScore>(),
-    supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: job.end_client?.name ?? null, p_except: job.id }),
+    findSimilarJobs(supabase, { link: job.source_url, reference: job.reference_id, title: job.title, company: job.end_client?.name ?? null, description: job.description, location: job.location }, job.id),
     loadVersionOptions(supabase),
     suggestResume(supabase, job.skills.length ? job.skills : job.preferred_skills),
     supabase.from("submissions").select("version:resume_versions!inner(id, file_name)").eq("job_id", job.id).not("version.file_name", "is", null),
-    all<JobEvent>((from, to) => supabase.from("job_events").select("*").eq("job_id", job.id).order("id", { ascending: false }).range(from, to)),
   ]);
   const withFile = new Set(must<{ version: { id: string } }[]>(files).map((f) => f.version.id));
-  return { resumes, suggestion, withFile, events, match: scoreJob(job, me), saved: maybe(saved), similar: must<{ id: string; title: string; reason: string }[]>(similar) };
+  return { resumes, suggestion, withFile, match: scoreJob(job, me), saved: maybe(saved), similar };
 }
 
 /** Where an application went, and whether it was received. */
@@ -329,13 +309,12 @@ function Receipt({ s }: { s: Submission }) {
   return facts.length ? <p className="mt-1 text-sm wrap-anywhere text-slate-600">{facts.join(" · ")}</p> : null;
 }
 
-function SearchFacts({ job }: { job: Job }) {
+function PayAndReference({ job }: { job: Job }) {
   const range = [...new Set([job.salary_min, job.salary_max].filter((v) => v !== null))].map((v) => formatRate(v, job.salary_unit)).join(" to ");
   return (
     <>
       {range || job.pay_note ? <span className="wrap-anywhere">· {range || job.pay_note}</span> : null}
-      {job.posted_on ? <span>· Posted {formatDate(job.posted_on, false, "UTC")}</span> : null}
-      {job.source ? <span>· {job.source}</span> : null}
+      {job.reference_id ? <span className="wrap-anywhere">· Reference {job.reference_id}</span> : null}
     </>
   );
 }

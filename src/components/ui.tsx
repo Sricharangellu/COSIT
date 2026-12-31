@@ -113,7 +113,7 @@ export function PageHeader({
         </Link>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 break-words">
+        <div className="min-w-0 max-w-full wrap-anywhere">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
           {description ? <div className="mt-1 text-sm text-slate-600">{description}</div> : null}
         </div>
@@ -132,15 +132,16 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
-export function Details({ summary, children, open }: { summary: string; children: ReactNode; open?: boolean }) {
+/** `plain`: without a frame of its own, for use inside a card. */
+export function Details({ summary, children, open, plain }: { summary: string; children: ReactNode; open?: boolean; plain?: boolean }) {
   return (
-    <details open={open} className="group rounded-lg bg-white shadow-sm ring-1 ring-slate-200">
-      <summary className="cursor-pointer list-none px-5 py-3 text-sm font-medium text-indigo-700 select-none hover:bg-slate-50">
+    <details open={open} className={cn("group", !plain && "rounded-lg bg-white shadow-sm ring-1 ring-slate-200")}>
+      <summary className={cn("cursor-pointer list-none text-sm font-medium text-indigo-700 select-none", plain ? "w-fit rounded-md py-2 hover:underline" : "px-5 py-3 hover:bg-slate-50")}>
         <span className="group-open:hidden">+ </span>
         <span className="hidden group-open:inline">− </span>
         {summary}
       </summary>
-      <div className="border-t border-slate-100 p-5">{children}</div>
+      <div className={plain ? "pt-3" : "border-t border-slate-100 p-5"}>{children}</div>
     </details>
   );
 }
