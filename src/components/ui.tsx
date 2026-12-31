@@ -113,7 +113,7 @@ export function PageHeader({
         </Link>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 break-words">
+        <div className="min-w-0 max-w-full wrap-anywhere">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
           {description ? <div className="mt-1 text-sm text-slate-600">{description}</div> : null}
         </div>
