@@ -347,7 +347,11 @@ await runInBrowser(
     assert.equal((await names())[0], "Bulk 0051");
     await open("/app/companies?kind=vendor&page=999");
     await ann.getByText("1,101 to 1,103 of 1,103").waitFor();
-    assert.equal((await names()).at(-1), "TechStaff");
+    // Name order is evaluated by PostgreSQL; mixed-case names can sort differently with another database collation.
+    const lastPage = await names();
+    assert.deepEqual([...lastPage].sort(), ["NewStaff", "TECHSTAFF LLC", "TechStaff"], "the clamped last page contains all three remaining vendors");
+    const expectedLastPage = (await sql("select name from public.companies where workspace_id = $1 and kind = 'vendor' and archived_at is null order by name, id offset 1100", [workspace])).map((row) => row.name);
+    assert.deepEqual(lastPage, expectedLastPage, "the last page follows database name order and has no missing or repeated vendors");
     await open("/app/contacts?who=recruiters");
     await ann.getByRole("heading", { name: "Recruiters (1,102)" }).waitFor();
     await ann.getByLabel("Sort by", { exact: true }).selectOption({ label: "Name, Z to A" });
