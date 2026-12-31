@@ -10,6 +10,8 @@ export const FormContext = createContext<{
   id: string;
   pending: boolean;
   clean: boolean;
+  /** The last submit was saved, and nothing was edited since. */
+  saved?: boolean;
   fieldErrors: Errors;
   /** Questions of the last submit, for the parts of a form that ask them. Gone once the person edits or submits again. */
   conflict?: FormState["conflict"];

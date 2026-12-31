@@ -1,6 +1,6 @@
 # Project status
 
-As of **Dec 30, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
+As of **Dec 31, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
 live in GitHub issues.
 
 **COSIT is live for job seekers since Dec 29, 2026 (UTC)**, now at `1dfdf63` (#59). There are three accounts. What was checked:
@@ -13,15 +13,16 @@ live in GitHub issues.
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
 
-## Waiting as a draft
+## Waiting for release
 
-Built, **not merged and not live**. What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
+Built and merged into `dev`, **not live**. The documents call it "the draft". What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
 [ROADMAP.md](ROADMAP.md#where-each-acceptance-criterion-stands).
 
 | Part | State |
 | --- | --- |
-| Data rules: one active submission per job and vendor, history, similar jobs | Pull request #60, open |
-| Submission page, ten-column pipeline, submissions table, vendors, link reader, search, saved views | On a branch that builds on #60. No pull request yet, so CI has not run on it |
+| Data rules: one active submission per job and vendor, history, similar jobs | On `dev` since Dec 31, 2026 (#60) |
+| Submission page, ten-column pipeline, submissions table, vendors, link reader, search, saved views | On `dev` since Dec 31, 2026 (#61, with #63). CI passed on the merged `dev` (`25e74f3`) |
+| Clearer shared controls, and search and filters for the Gmail suggestions | On `dev` since Dec 31, 2026 (#62, #64) |
 | Six database changes for both | Not applied to live. They go **before** the code: [plan](../releases/draft-submissions-table.md) |
 
 Decisions of the owner that this release needs are marked "Release of the draft" in [ROADMAP.md](ROADMAP.md#decisions-the-owner-has-to-make).
@@ -95,7 +96,6 @@ Known limits of the draft:
 - Search results say where the match is, without the text around it.
 - In time zones where the clocks change at midnight, dates on Today and in the date filters of Contacts and "Suggested from Gmail" can be an hour early. The lists with
   filters are correct.
-- "Read the description again" on a job saves the skills and years it finds at once (only with `COSIT_JOB_SEARCH`). It is decision 13 of the roadmap.
 - "Active" on the dashboard and in the views leaves out Hired, while the rule of one active submission counts it. It is decision 9.
 - Archiving, and changing the relationship with a vendor, leave no entry in a history.
 - Someone who pastes links to sites that never answer can keep others on the same server from reading links for a short time. No data is exposed, and

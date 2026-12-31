@@ -1,6 +1,6 @@
 # COSIT roadmap
 
-The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 30, 2026. Update this file when a requirement is met, a
+The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 31, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 **The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each merge and release its own yes.
@@ -8,7 +8,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 ## In short
 
 - **Live:** jobs apart from submissions, several vendors per job, private data per workspace, fixes, monitoring and the Gmail suggestions.
-- **Built as a draft, not merged and not live:** phases 1 to 3. It needs six database changes first:
+- **Built as a draft, merged into `dev` and not live:** phases 1 to 3. It needs six database changes first:
   [release plan](../releases/draft-submissions-table.md).
 - **Switched off** (`COSIT_JOB_SEARCH`): stages before applying, Today, CSV import, scores, resumes, the export of everything, and two rates.
 - **Missing:** reminders, vendor analytics, written formulas, resume evidence, deleting one's own account.
@@ -27,7 +27,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-05 | Draft | The warning shows status, rate, date, RTR and recruiter, with "Open" and "Cancel" | | `submissions` | 1 |
 | AC-06 | Live | Editing. Draft: on the submission's own page, and the job can never be changed | | `submission-page`, `submissions` | 1 |
 | AC-07 | Draft | A reason of 3 to 500 characters, kept in the history. After a closed one: only a warning | | `submissions`, `submission_integrity_test.sql` | 1 |
-| AC-08 | Draft | A public page or pasted text fills the form. Nothing is saved before "Save job" | Six sites are not read (decision 11). Off: "Read the description again" on a job saves without a review (decision 13) | `capture`, unit tests in `src/lib/link-reader/` | 2 |
+| AC-08 | Draft | A public page or pasted text fills the form. Nothing is saved before "Save job" | Six sites are not read (decision 11). Off: reading the description of a saved job again fills the form in the same way | `capture`, unit tests in `src/lib/link-reader/` | 2 |
 | AC-09 | Live | Add a job. Draft: a title is enough, and a new company can be typed | | `capture` | 2 |
 | AC-10 | Draft | Link, reference ID, company, title and description, with weights, reasons, status and submissions of the match | | `capture`, `submission_integrity_test.sql` | 1 |
 | AC-11 | Draft | Archive, relationship, address, similar vendors and contacts, lists with filters, a recruiter who changes vendor | | `vendors`, `submission_workflow_test.sql` | 2 |
@@ -46,8 +46,8 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | AC-24 | Live | No AI is used. Off: a proposed fact counts only once confirmed | Keep it so when AI comes | `job_search_test.sql` | 6 |
 | AC-25 | Live | Row-level security. Draft: the new tables, views and functions are tested as another person, an organization and signed out | | `rls_test.sql`, the three suites of the draft | always |
 | AC-26 | Draft | Status, rate, RTR, vendor, recruiter, dates, exceptions and deletions, with the person | Archiving and changes of a relationship are not recorded. No personal page shows the list of deleted jobs, contacts and companies | `submission_integrity_test.sql`, `submission_workflow_test.sql` | 1 |
-| AC-27 | Part | Unit, database and browser tests in CI on every pull request, with suites for each part of the draft | CI has not run on the whole draft yet: it is not on GitHub | | always |
-| AC-28 | Part | Checks before each merge, trial scripts for the database | CI for the draft, as above. GitHub does not enforce the checks on this plan. Regular backups | | always |
+| AC-27 | Draft | Unit, database and browser tests in CI on every pull request, with suites for each part of the draft | Tests for each new requirement | | always |
+| AC-28 | Part | Checks before each merge, trial scripts for the database | GitHub does not enforce the checks on this plan. Regular backups | | always |
 
 ### PRD sections that the draft touches
 
@@ -73,7 +73,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 1. **A backup and one tested restore.** Done on Dec 29, 2026. Regular backups are still missing.
 2. Fixes, monitoring, the Gmail suggestions and the date filter. **Live since Dec 29, 2026.**
 3. The job search (`COSIT_JOB_SEARCH`), with its privacy text. Its database changes go live with the draft; the switch is a decision of its own. Do not switch
-   it on in the version that is live now: that one would show the new history entries with wrong words. Before the switch: decision 13. Leaving
+   it on in the version that is live now: that one would show the new history entries with wrong words. Decision 13 is built. Leaving
    submissions without an answer out of the rates (AC-22) is built in the draft.
 
 *Done when* these work on live and the switch is on.
@@ -133,7 +133,7 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 | 10 | The PRD names no values for the relationship with a vendor | Active, Preferred, Paused, Do not use, or not set. "Do not use" only warns | Release of the draft |
 | 11 | Which sites are never read, whatever their rules for programs say? | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster. A cautious start, not a reading of their terms | Release of the draft |
 | 12 | The recruiter of a submission that was sent can only be archived, not deleted | Keep it: the record of who sent you stays complete. The name of someone who asks to be removed then stays until the account is deleted | Release of the draft |
-| 13 | "Read the description again" on a job page replaces the saved skills and years at once. Section 3.1 asks for a review before saving | Show what was read and ask before saving | Switching on the job search |
+| 13 | "Read the description again" on a job page replaces the saved skills and years at once. Section 3.1 asks for a review before saving | Show what was read and ask before saving. Built this way on Dec 31, 2026: reading only fills the form | Switching on the job search |
 
 ## How to plan from this
 

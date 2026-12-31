@@ -14,7 +14,7 @@ Used in all three files:
 
 - **Live:** on the live site today, or in its database. That is `main` at `1dfdf63`, released on
   [Dec 29, 2026](../releases/2026-12-29-monitoring-gmail.md).
-- **Draft:** built, not merged and not live: the submissions table, vendors, search, saved views and the link reader, with their database changes.
+- **Draft:** built and merged into `dev`, not live: the submissions table, vendors, search, saved views and the link reader, with their database changes.
 - **Switched off:** built, but hidden by a setting: the job search (`COSIT_JOB_SEARCH`) and the company side (`COSIT_COMPANIES`).
   For the company side this hides only the pages: see [DATA.md](DATA.md#company-features).
 - **Planned:** not built.
