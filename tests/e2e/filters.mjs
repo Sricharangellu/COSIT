@@ -203,6 +203,14 @@ for (const jobSearch of [false, true]) await runInBrowser(
     const foreign = await page.request.get(`${base}${PATH}/export?ids=${bobs}`);
     assert.equal(foreign.status(), 409);
     assert(!(await foreign.text()).includes("Secret"));
+    const [{ id: bobsJob }] = await sql("select id from public.jobs where title = 'Secret of Bob'");
+    const foreignJob = await page.request.get(`${base}/app/jobs/export?ids=${bobsJob}`);
+    assert.equal(foreignJob.status(), 409);
+    assert(!(await foreignJob.text()).includes("Secret"));
+    const [own] = await sql("select id, title from public.jobs where workspace_id = $1 limit 1", [ann.me.workspace_id]);
+    const ownJob = await page.request.get(`${base}/app/jobs/export?ids=${own.id}`);
+    assert.equal(ownJob.status(), 200);
+    assert((await ownJob.text()).includes(own.title), "her own job is in the file");
     await page.getByText("Manage views").click();
     await page.getByRole("button", { name: "Rename Overdue at A and B" }).click();
     await page.getByLabel("New name").fill("Late ones");
@@ -284,6 +292,8 @@ for (const jobSearch of [false, true]) await runInBrowser(
     api.refuse(null);
     const anon = await person();
     await anon.goto(`${base}${PATH}/export`);
+    await anon.waitForURL(/\/login/);
+    await anon.goto(`${base}/app/jobs/export`);
     await anon.waitForURL(/\/login/);
     step("the file has the chosen columns, is safe to open, and a failure is said instead of half a file");
 

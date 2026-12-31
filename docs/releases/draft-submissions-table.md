@@ -24,8 +24,12 @@ and "restore" for the contacts suggested from Gmail (#64).
   Decision 9, which submission counts as active, is the hardest to change later.
 - CI is green on the exact commit on `test`, and no other open pull request uses one of the six versions.
 - **The Supabase project for tests** gets the change first, **before** `dev` is merged into `test`. Without it every page under `/app` of the test version fails after signing
-  in, while `/api/health` still says ok. `submissions_check.sql` shows which state it is in. If it already has `20261227000000` to `20261229000000`, the scripts for live refuse it. Make a set with the other three:
-  `node scripts/release-sql.mjs --skip=20261227000000,20261228000000,20261229000000 --to=/tmp/cosit-test-release` (needs Postgres on the computer).
+  in, while `/api/health` still says ok. The last row of `submissions_check.sql` shows which state it is in:
+  - `NOT RELEASED YET`: use the scripts for live.
+  - `RELEASED`: nothing to do.
+  - `STOP`: it has a part of the six, or something else differs. If it already has `20261227000000` to `20261229000000`, the scripts for live refuse it. Make a set with
+    the other three: `node scripts/release-sql.mjs --skip=20261227000000,20261228000000,20261229000000 --to=/tmp/cosit-test-release` (needs Postgres on the computer). Run the
+    `submissions_check.sql` of **that** set. If its last row says `NOT RELEASED YET`, use that set. If it says anything else, change nothing and find out what differs.
 - The owner tries the test version, also on a phone: add a job from a link and from text, add a submission, move it on the pipeline, archive a vendor, search, filter and save
   a view, and open "Suggested from Gmail".
 

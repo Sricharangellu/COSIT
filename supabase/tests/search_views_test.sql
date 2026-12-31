@@ -27,7 +27,7 @@ create function pg_temp.company(key text, p_name text, p_kind public.company_kin
   with c as (insert into public.companies (user_id, name, kind) values (auth.uid(), p_name, p_kind) returning id) insert into t select key, id from c $$;
 create function pg_temp.job(key text, p_title text, p_company uuid default null) returns void language sql as $$
   with j as (insert into public.jobs (user_id, title, end_client_id) values (auth.uid(), p_title, p_company) returning id) insert into t select key, id from j $$;
-insert into auth.users (email) select n || '@test.invalid' from unnest(array['jo', 'kim', 'ori']) n;
+insert into auth.users (email) select n || '@test.invalid' from unnest(array['jo', 'kim', 'ori', 'fin']) n;
 select pg_temp.act_as('jo');
 insert into t values ('ws', public.personal_workspace());
 select pg_temp.company('a', 'Acme Staffing'), pg_temp.company('b', 'Beta Partners'), pg_temp.company('client', 'Example Labs', 'client');
@@ -196,9 +196,18 @@ insert into public.saved_views (page, name, query) values ('submissions', 'Mine'
 insert into t values ('org', public.create_workspace('organization', 'Kim Org'));
 select pg_temp.act_as('kim', pg_temp.v('org')::text);
 insert into public.jobs (workspace_id, user_id, title) values (pg_temp.v('org'), auth.uid(), 'Org Engineer');
+with c as (insert into public.companies (workspace_id, user_id, name) values (pg_temp.v('org'), auth.uid(), 'Org Vendor') returning id),
+  p as (insert into public.contacts (workspace_id, user_id, full_name, company_id) select pg_temp.v('org'), auth.uid(), 'Org Recruiter', id from c returning id)
+  insert into t select 'orgvendor', id from c union all select 'orgcontact', id from p;
+with p as (insert into public.contacts (workspace_id, user_id, full_name) values (pg_temp.v('org'), auth.uid(), 'Org Candidate') returning id),
+  k as (insert into public.candidates (workspace_id, user_id, contact_id, arrangement) select pg_temp.v('org'), auth.uid(), id, 'w2' from p returning id)
+  insert into t select 'orgcandidate', id from k;
+insert into public.submissions (workspace_id, user_id, job_id, candidate_id, vendor_id, recruiter_id)
+  select pg_temp.v('org'), auth.uid(), id, pg_temp.v('orgcandidate'), pg_temp.v('orgvendor'), pg_temp.v('orgcontact') from public.jobs;
 reset role;
 insert into public.workspace_members (workspace_id, user_id, role)
-  select pg_temp.v('org'), id, case email when 'ori@test.invalid' then 'recruiter' else 'member' end from auth.users where email in ('ori@test.invalid', 'jo@test.invalid');
+  select pg_temp.v('org'), id, case email when 'ori@test.invalid' then 'recruiter' when 'fin@test.invalid' then 'finance' else 'member' end
+  from auth.users where email in ('ori@test.invalid', 'jo@test.invalid', 'fin@test.invalid');
 select pg_temp.act_as('ori', pg_temp.v('org')::text);
 do $$ begin
   assert (select array_agg(title) from public.job_list) = array['Org Engineer'], 'a list follows the role, as the table does';
@@ -212,6 +221,21 @@ do $$ begin
   perform pg_temp.act_as('jo');
   assert (select count(*) from public.job_list) = 3 and (select count(*) from public.saved_views) = 4, 'her own are untouched';
 end $$;
+-- Companies and contacts are open to every role, submissions only to some. The counts must not tell the others about them.
+do $$ declare who text; expected int; begin
+  foreach who in array array['ori', 'jo', 'fin'] loop
+    expected := case who when 'ori' then 1 else 0 end;
+    perform pg_temp.act_as(who, pg_temp.v('org')::text);
+    assert (select array_agg(name) from public.company_list) = array['Org Vendor'], who || ' sees the companies of the organization, and no others';
+    assert (select array_agg(full_name order by full_name) from public.contact_list) = array['Org Candidate', 'Org Recruiter'], who || ' sees its contacts, and no others';
+    assert (select (submission_count, open_submission_count) from public.company_list) = (expected, expected), who || ': submissions of a vendor';
+    assert (select submission_count from public.contact_list where id = pg_temp.v('orgcontact')) = expected, who || ': submissions of a recruiter';
+    assert (select count(*) from public.submission_list) = expected, who || ': the submissions themselves';
+    -- The only activity here is the submission.
+    assert (select count(last_activity_at) from public.company_list) = expected and (select count(last_activity_at) from public.contact_list) = expected, who || ': the time of the last activity';
+  end loop;
+end $$;
+select pg_temp.refused($q$update public.contact_list set full_name = 'x'$q$, 'contact_list', null);
 
 -- ---------- signed out ----------
 reset role;
