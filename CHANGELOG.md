@@ -6,6 +6,7 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- A technology-independent enterprise engineering framework covering 15 disciplines, linked from the Claude and Codex instructions
 - Workspaces with invitations and five roles (#10)
 - Shared contacts, companies, tasks and activities, with import and merging (#11)
 - Recruiting: candidates, checks, interviews, offers and placements (#12)
