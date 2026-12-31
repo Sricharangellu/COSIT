@@ -14,7 +14,7 @@ are explained in the [README](README.md).
 | **COSIT reads or keeps more of a mailbox than people expect** | Medium | High | Live: at most 60 emails opened per check, no text stored, own rows only, and the privacy page says so. [Details](DATA.md#gmail) | A lawyer's review, Google's review, and deletion after 90 days that does not wait for a sync |
 | **A user's password is guessed or reused** | Medium | Medium | Supabase Auth and its limits | Two-step sign-in for users, limits of our own |
 | **Someone whose details are stored objects**: a contact or a person found in a user's Gmail | Medium | Medium | Users can delete contacts; in the draft, the recruiter of a sent submission only when the account goes. Disconnecting Gmail deletes the suggestions | A way to answer, and legal advice |
-| **The privacy page promises something else than COSIT does** | Live: low. High if the draft goes live without the new text | Medium | [DATA.md](DATA.md#the-privacy-page) lists what the page has to say first | That text, a lawyer's review |
+| **The privacy page promises something else than COSIT does** | Low. The draft has the new text in the same code | Medium | [DATA.md](DATA.md#the-privacy-page) lists what the draft adds to the page | A lawyer's review |
 | **The link reader is used to reach inside networks, or against a site's wishes** | Low | Medium | Draft: addresses, names and redirects are checked, robots.txt is obeyed, some sites are never opened, and each person has a limit ([EDD.md](../architecture/EDD.md#reading-a-job-link)) | A review of the terms of job sites by a lawyer |
 | **An account is not deleted in time** | Medium | Medium | The database removes personal records with the account, [partly tested](DATA.md#how-long-and-how-it-is-deleted) | Written steps, a record of requests |
 | **Personal data in logs** | Low | Medium | Live: only place, code and reference ([log.ts](../../src/lib/log.ts)) | Next.js can still log a message for errors nobody handled |
@@ -24,7 +24,7 @@ are explained in the [README](README.md).
 | **An AI tool reads or changes too much** | Medium | High | The connection in [.mcp.json](../../.mcp.json) is read-only, [settings](../../.claude/settings.json) ask before known commands that change the database, and a [hook](../../.claude/hooks/guard-files.mjs) protects secrets and old migrations from the edit tools only | A technical block on changes through the command line. A connection that cannot see real records |
 | **The owner is unavailable** | Medium | High | The [runbook](../engineering/RUNBOOK.md) | A deputy with emergency access |
 
-**First to fix:** regular backups before more people use COSIT, two-step sign-in everywhere, and the privacy text for the draft before it goes live.
+**First to fix:** regular backups before more people use COSIT and two-step sign-in everywhere.
 
 ## Incidents
 
