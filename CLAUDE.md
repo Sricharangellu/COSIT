@@ -65,6 +65,7 @@ holds the order of work and the open decisions.
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |
 | Why is it like this | `docs/decisions/DECISIONS.md` |
 | The path of a task, step by step | `docs/engineering/WORKFLOW.md` |
+| Cross-disciplinary enterprise engineering standards | `docs/engineering/ENTERPRISE_ENGINEERING_FRAMEWORK.md` |
 | Interface parts and wording | `docs/engineering/DESIGN_SYSTEM.md` |
 | What each release contained | `docs/releases/` and `CHANGELOG.md` |
 | Rules of each area, setup | `README.md` |
@@ -224,6 +225,8 @@ Use the simplest that fits, and combine them only when needed.
 Avoid double work, long agent conversations and loading context nobody needs.
 
 ## 7. Engineering standards
+
+Use [the enterprise engineering framework](docs/engineering/ENTERPRISE_ENGINEERING_FRAMEWORK.md) to identify the disciplines, risks and evidence relevant to each task. Apply it proportionately; it does not override the PRD, the four controls, the rules below or existing approval gates. Do not treat its list of practices as a mandate to introduce new technologies or split the system into services. Report any applicable checks that remain unverified.
 
 Claude Code loads `.claude/rules/engineering.md`, `security.md`, `testing.md` and `documentation.md` at the start of every session. Other
 tools must read them. What matters most:
