@@ -23,6 +23,8 @@ rename the heading to the date.
   application. The privacy page says what is stored
 - Behind the same setting: the day an application was sent, where, and its confirmation; the history of a job; and a download of everything a
   person recorded, with the resume files, as one ZIP
+- Warning before a job gets a second submission through the same vendor, with the existing one to open. A second one needs a reason, which
+  stays in the history; after a rejected or withdrawn one it only warns. "Date sent" and "Follow up on" are now on every submission
 - The owner gets an email when COSIT stops working, and can find an error by the reference a person sees. The list of errors holds no names,
   addresses or messages (`docs/engineering/RUNBOOK.md`)
 - Change your password on Profile, with the current one, and sign out your other devices. "Log out" now ends only the device you use
@@ -42,9 +44,18 @@ rename the heading to the date.
 - A date filter on Contacts and Suggested from Gmail: shortcuts such as "This month", or a day, week, month, year or range from the calendar.
   Each page remembers its own. Suggested from Gmail starts with the last 30 days instead of always reading 90
   (`20261226400000_page_filters.sql` before the app)
+- The history of a job also shows changes of rate, right to represent, vendor, recruiter, date sent, follow-up date and notes, submissions added as an
+  exception or deleted, and who did it (`20261230000000_submission_integrity.sql` before the app;
+  the date sent from `20261230100000_submission_workflow.sql` on). Behind `COSIT_JOB_SEARCH` until the
+  submission page exists
+
 - Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
 
 **Fixed**
+- Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
+- The rates on the wider dashboard leave out applications that still wait for an answer, or ended without a known result, and say how many.
+  Without any answer they say "Not enough data"
+- In the submission form and the status lists, a rejection without a date is no longer given today's date as the day it was sent
 - The privacy page says what COSIT reads and keeps, also from Gmail, which cookies it uses, and what stays until the account is deleted
 - Deleting a company, a contact, a job or a submission no longer deletes calls, emails and notes that also belong to another one of them. The question before
   deleting says what is deleted and what stays

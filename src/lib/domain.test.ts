@@ -27,6 +27,11 @@ describe("findDuplicateSubmissions", () => {
   it("counts a direct application as a route to the client", () => {
     expect(findDuplicateSubmissions([sub("a", "submitted"), sub("b", "screening", null)])).toHaveLength(2);
   });
+
+  it("does not flag an exception through the same vendor: the client sees one vendor", () => {
+    expect(findDuplicateSubmissions([sub("a", "submitted", "v"), sub("b", "submitted", "v")])).toEqual([]);
+    expect(findDuplicateSubmissions([sub("a", "submitted", "v"), sub("b", "submitted", "v"), sub("c", "submitted", "w")])).toHaveLength(3);
+  });
 });
 
 describe("wouldDuplicate", () => {

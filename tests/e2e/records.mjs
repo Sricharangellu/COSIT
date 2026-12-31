@@ -251,7 +251,7 @@ await runInBrowser(
       await shows("Submissions (1)");
       await hides("Duplicate submission risk");
       await add(a);
-      await ann.getByRole("alert").filter({ hasText: "This vendor already has a submission for this job." }).waitFor();
+      await ann.getByRole("group", { name: "Possible duplicate submission" }).waitFor();
       // Asked first. Nothing is saved until the person says so.
       const statuses = async () => (await sql("select v.name, s.status, s.submitted_at is not null as sent from public.submissions s join public.companies v on v.id = s.vendor_id where s.job_id = $1 order by v.name", [job])).map((r) => [r.name, r.status, r.sent]);
       const question = () => ann.getByRole("alert").filter({ hasText: "Already sent by Vendor A" });
@@ -362,6 +362,8 @@ await runInBrowser(
       const box = ann.getByRole("alert").filter({ hasText: "Possible duplicate submissions" });
       assert.equal(await box.getByRole("listitem").count(), 21);
       await box.getByText(`And ${before + 2} more jobs.`).waitFor();
+      // Sent submissions cannot be deleted, so first make them unsent.
+      await sql("update public.submissions set status = 'prospect', submitted_at = null where job_id in (select id from public.jobs where title like 'Many %')");
       await sql("delete from public.jobs where title like 'Many %'");
     });
 

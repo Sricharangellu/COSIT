@@ -5,9 +5,9 @@ import { Card, PageHeader, buttonClass } from "@/components/ui";
 import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
-import { createJob } from "../../actions";
+import { createJob } from "../../job-actions";
 import { addJob } from "../../search-actions";
-import { JobFields } from "../../_components/fields";
+import { JobFields } from "../../_components/job-fields";
 
 export const metadata: Metadata = { title: "Add a job" };
 

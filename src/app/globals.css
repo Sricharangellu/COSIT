@@ -12,6 +12,20 @@ body {
   ::placeholder {
     color: var(--color-slate-500);
   }
+
+  /* A keyboard user should be able to see which control will act. Component-specific focus styles may still take precedence. */
+  :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-indigo-600);
+    outline-offset: 2px;
+  }
+
+  :where(button:enabled, select:enabled, summary) {
+    cursor: pointer;
+  }
+
+  :where(button:disabled, select:disabled) {
+    cursor: not-allowed;
+  }
 }
 
 /* iPhones zoom in on a field with smaller text, also when held sideways. Outside a layer, so that it wins over text-sm. */

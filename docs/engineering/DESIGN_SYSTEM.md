@@ -16,6 +16,7 @@ The parts that exist in code. Use them before making new ones, and do not add a 
   sky and indigo for progress. Never use color alone to say something.
 - **Type:** Geist Sans. Page titles `text-2xl font-semibold tracking-tight`.
 - **Two form components:** a fix to one usually belongs in the other too. Issue #3 was first fixed in only one.
+- **Controls:** standard buttons and fields are at least 44 pixels high below 640 pixels. Input boundaries have stronger contrast. Keyboard focus is visible, including on links, buttons and field controls. Cards and empty states use less padding on small screens.
 - **Forms:** keep what was typed when saving fails, show each error at its field, clear it when the field changes.
 - **Dates:** show them in the user's time zone with `formatDate`.
 - **Empty lists:** say what belongs there and how to add the first one. After a filter, say that nothing matched.

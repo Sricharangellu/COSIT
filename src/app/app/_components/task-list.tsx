@@ -4,7 +4,7 @@ import { Badge, Field, Input, Select, cn, formatDate } from "@/components/ui";
 import { taskState } from "@/lib/domain";
 import type { Company, Task } from "@/lib/types";
 import { CompanyOptions, ContactOptions, JobOptions } from "./options";
-import { createTask, deleteTask, toggleTask } from "../actions";
+import { createTask, deleteTask, toggleTask } from "../task-actions";
 
 type Links = { company_id?: string; contact_id?: string; job_id?: string; submission_id?: string };
 

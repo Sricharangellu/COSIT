@@ -13,7 +13,7 @@ export const EXPORT_TABLES: { file: string; table: string; select?: string; abou
   { file: "interview-questions", table: "interview_questions", about: "Questions and answers. interview_id: interviews" },
   { file: "tasks", table: "tasks", about: "Follow-ups" },
   { file: "activity", table: "activities", about: "Calls, emails, meetings and notes" },
-  { file: "history", table: "job_events", about: "Changes of stage, status and resume. job_id: jobs, submission_id: applications" },
+  { file: "history", table: "job_events", about: "What changed on jobs and applications, and when: stage, status, rate, right to represent, vendor, recruiter, dates, resume, notes (not their text), exceptions with their reason, and deleted applications. actor_id: who did it. job_id: jobs, submission_id: applications" },
   { file: "scores", table: "job_scores", about: "The score of a job when you approved or skipped it. job_id: jobs" },
   { file: "skills-and-experience", table: "profile_facts", about: "What you entered about yourself" },
   { file: "preferences", table: "search_preferences", about: "What you look for, and your day" },

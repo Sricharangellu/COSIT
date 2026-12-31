@@ -26,6 +26,7 @@ const describe: Record<string, (d: Record<string, string>) => string> = {
   "contact.merged": (d) => `merged the contact ${d.from} into ${d.to}`,
   "contact.deleted": (d) => `deleted the contact ${d.name}`,
   "company.deleted": (d) => `deleted the company ${d.name}`,
+  "job.deleted": (d) => `deleted the job ${d.name}`,
   "candidate.checked": (d) =>
     `${d.result === "verified" ? "verified" : d.result === "needed" ? "reopened" : "marked as not required"}: ${CHECKS.find((c) => c.kind === d.check)?.label ?? d.check}, for ${d.name}`,
   "candidate.approved": (d) => `approved the candidate ${d.name}`,
