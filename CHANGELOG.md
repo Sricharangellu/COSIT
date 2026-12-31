@@ -51,6 +51,7 @@ rename the heading to the date.
   submission page exists
 
 **Fixed**
+- Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
 - The rates on the wider dashboard leave out applications that still wait for an answer, or ended without a known result, and say how many.
   Without any answer they say "Not enough data"
 - In the submission form and the status lists, a rejection without a date is no longer given today's date as the day it was sent
