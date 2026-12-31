@@ -22,8 +22,9 @@ and "restore" for the contacts suggested from Gmail (#64).
 
 - **Done on Dec 31, 2026: the owner has answered** the decisions marked "Release of the draft" in [ROADMAP.md](../product/ROADMAP.md#decisions-the-owner-has-to-make): 2, 3, 4, 5, 9, 10, 11 and 12.
   Decision 9, which submission counts as active, is the hardest to change later.
-- CI is green on the exact commit on `test`, and no other open pull request uses one of the six versions.
-- **The Supabase project for tests** gets the change first, **before** `dev` is merged into `test`. Without it every page under `/app` of the test version fails after signing
+- **Done on Dec 31, 2026:** `dev` was merged into `test` (#68, commit `cd71363`), and CI is green on it. If `test` changes again, CI has to be green on the new commit, and no other open pull request uses one of the six versions.
+- **Done on Dec 31, 2026: the Supabase project for tests** has the change. All ten parts of `submissions_check.sql` match, and the last row says `RELEASED, all as expected`. Its
+  list of migrations is empty, which the app does not use. For the next time: this project gets the change first, **before** `dev` is merged into `test`. Without it every page under `/app` of the test version fails after signing
   in, while `/api/health` still says ok. The last row of `submissions_check.sql` shows which state it is in:
   - `NOT RELEASED YET`: use the scripts for live.
   - `RELEASED`: nothing to do.
@@ -111,5 +112,7 @@ Only look, except with the existing TEST records if the owner agrees.
 
 These run again with every `npm run test:db`, except the last three rows.
 
-**Not tried:** the copy of live (step 2), the SQL editor of Supabase, the project for tests, and Postgres 16 outside CI. No saved rate or right to represent can stop the
+The project for tests has the change since Dec 31, 2026 (above). `submissions_check.sql`, run on live the same day, only reading, said `NOT RELEASED YET, as expected before the trial run`.
+
+**Not recorded:** how the project for tests was changed, and the output of the trial on the copy of live (step 2). **Not tried:** the SQL editor of the live project and Postgres 16 outside CI. No saved rate or right to represent can stop the
 release: no new rule applies to those columns. The only rule that a saved record could break is one active submission per job and vendor.
