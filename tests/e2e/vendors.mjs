@@ -148,14 +148,16 @@ await runInBrowser(
     await open(`/app/companies/${newStaff}`);
     await ann.getByText("Submissions through NewStaff (0)").waitFor();
     await open(`/app/jobs/${job}`);
-    // The job history can also link to TechStaff. Verify exactly the two actual submission cards, not every link in the history.
-    const submissionCards = ann.locator('main li[id^="submission-"]');
-    assert.equal(await submissionCards.count(), 2);
-    for (const id of [sent, exception]) {
-      const vendorLink = ann.locator(`#submission-${id}`).getByRole("link", { name: "TechStaff", exact: true });
-      assert.equal(await vendorLink.count(), 1);
-      assert.equal(await vendorLink.getAttribute("href"), `/app/companies/${tech.id}`);
-    }
+    // History entries can also link to these contacts and companies. Check each actual submission card.
+    const assertSubmissionLinks = async (name, href) => {
+      assert.equal(await ann.locator('main li[id^="submission-"]').count(), 2, "the job still has exactly two submissions");
+      for (const id of [sent, exception]) {
+        const link = ann.locator(`#submission-${id}`).getByRole("link", { name, exact: true });
+        assert.equal(await link.count(), 1, `submission ${id} still names ${name}`);
+        assert.equal(await link.getAttribute("href"), href);
+      }
+    };
+    await assertSubmissionLinks("TechStaff", `/app/companies/${tech.id}`);
     step("a recruiter who changes vendor keeps the old submissions with the old vendor on every page, and both pages tell the story");
 
     await sql("update public.companies set kind = 'employer' where id = $1", [tech.id]);
@@ -264,7 +266,7 @@ await runInBrowser(
     await edit.getByText("Saved.", { exact: true }).waitFor();
     assert.deepEqual(await sql("select company_id, title from public.contacts where id = $1", [omar]), [{ company_id: tech.id, title: "Lead" }]);
     await open(`/app/jobs/${job}`);
-    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff", exact: true }).count(), 2, "its submissions still name it");
+    await assertSubmissionLinks("TechStaff", `/app/companies/${tech.id}`);
     await openAdd();
     await add.getByLabel("Name", { exact: true }).fill("TechStaff");
     await button("Save vendor").click();
@@ -284,7 +286,7 @@ await runInBrowser(
     assert.deepEqual(await names(), ["Omar Diaz"]);
     assert(!(await offers("/app/tasks", null, "Contact (optional)")).join().includes("Rita"));
     await open(`/app/jobs/${job}`);
-    assert((await ann.locator("main li p").getByRole("link", { name: "Rita Verma" }).count()) > 0, "submissions still name the recruiter");
+    await assertSubmissionLinks("Rita Verma", `/app/contacts/${rita}`);
     await open(`/app/submissions/${sent}`);
     await ann.getByText("Edit submission").click();
     const submission = formWith("Save submission");
