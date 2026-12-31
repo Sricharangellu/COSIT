@@ -99,8 +99,8 @@ export function CrmForm({
             <>
               <ul className="my-2 list-disc pl-5">
                 {state.similar.map((s) => (
-                  <li key={s.id}>
-                    <Link href={`/w/${workspace}/contacts/${s.id}`} className="underline">
+                  <li key={s.href}>
+                    <Link href={s.href} className="underline">
                       {s.label}
                     </Link>
                   </li>

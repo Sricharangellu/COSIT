@@ -52,6 +52,8 @@ await runInBrowser(
     await form.getByRole("button", { name: "Add submission" }).click();
     await ann.getByText("Submissions (1)").waitFor();
     await ann.getByLabel("Stage", { exact: true }).waitFor({ state: "detached" });
+    await open(ann, "/app");
+    assert.equal(await stat("Sent → interview → offer"), "Interviews: Not enough data\n1 waiting, not counted\nOffers: Not enough data");
     await open(ann, "/app/today");
     await ann.getByText("You are up to date").waitFor();
     assert.deepEqual(await card("Done today").getByRole("listitem").allInnerTexts(), ["1 application sent", "1 job added", "3 stages changed"]);
@@ -86,7 +88,7 @@ await runInBrowser(
     await sql("insert into public.activities (workspace_id, user_id, kind, contact_id, summary) select $1, $2, 'call', id, 'Called back' from public.contacts where full_name = 'Quinn'", [ws, uid]);
 
     await open(ann, "/app");
-    const expected = { "Jobs discovered": "8", Qualified: "6", "Applications sent": "4", "Waiting for you": "2", Replies: "2", Interviewing: "1", "Follow-ups due": "2", "Sent → interview → offer": "50% → 0%" };
+    const expected = { "Jobs discovered": "8", Qualified: "6", "Applications sent": "4", "Waiting for you": "2", Replies: "2", Interviewing: "1", "Follow-ups due": "2", "Sent → interview → offer": "Interviews: 100%\n2 waiting, not counted\nOffers: 0%\n1 waiting, not counted" };
     for (const [label, value] of Object.entries(expected)) assert.equal(await stat(label), value, label);
     const weeks = await ann.locator("tbody tr").evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll("td")].map((c) => Number(c.innerText))));
     assert.equal(weeks.length, 8);

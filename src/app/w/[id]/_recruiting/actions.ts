@@ -44,8 +44,11 @@ export async function createCandidate(_: FormState, formData: FormData): Promise
           const { data, error } = await ctx.supabase.rpc("similar_contacts", { ws: ctx.ws, p_name: person.data.full_name, p_email: person.data.email, p_phone: person.data.phone });
           if (error) return { error };
           const similar = (data as { id: string; full_name: string; email: string | null; phone: string | null }[]).map((c) => ({
-            id: c.id,
+            href: `/w/${ctx.ws}/contacts/${c.id}`,
             label: [c.full_name, c.email, c.phone].filter(Boolean).join(", "),
+            reasons: [],
+            lines: [],
+            strong: false,
           }));
           if (similar.length) return { error: "This person may already be a contact. Open the contact to make them a candidate.", similar };
         }

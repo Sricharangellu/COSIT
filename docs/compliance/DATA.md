@@ -99,7 +99,7 @@ On live, nothing is deleted because of its age. An unused account stays until so
 
 | Data | Kept until |
 | --- | --- |
-| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them ([actions.ts](../../src/app/app/actions.ts)). On dev, a submission that was sent stays, and so do its job and its vendor. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)) |
+| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them (the delete actions in [src/app/app](../../src/app/app)). On dev, a submission that was sent stays, and so do its job and its vendor. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)). With the next release also the title of a deleted job ([submission_integrity.sql](../../supabase/migrations/20261230000000_submission_integrity.sql)) |
 | Job search, switched off: sent applications, resumes, versions in use, history, scores | The account is deleted ([job_search.sql](../../supabase/migrations/20261227000000_job_search.sql), [resume_files.sql](../../supabase/migrations/20261229000000_resume_files.sql)) |
 | Gmail token | The user disconnects, or the account is deleted |
 | `gmail_suggestions` (on dev) | The user saves that person, disconnects Gmail, connects another mailbox, or the account is deleted. Rows that no check updated for 90 days go **at the next "Sync now"**, not by themselves: without a sync they stay longer |

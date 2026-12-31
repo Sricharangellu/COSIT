@@ -130,9 +130,10 @@ export async function loadWork(supabase: SupabaseClient, { jobs, apps, prefs }: 
 export async function loadDone(supabase: SupabaseClient, now: Date, timeZone: string) {
   const start = dayStart(dayKey(now, timeZone), timeZone);
   const [events, tasks, logged] = await Promise.all([
-    supabase.from("job_events").select("*").gte("created_at", start),
+    // Only what doneToday() counts, and all of it.
+    all<JobEvent>((from, to) => supabase.from("job_events").select("*").in("kind", ["stage", "status"]).gte("created_at", start).order("id").range(from, to)),
     supabase.from("tasks").select("id").gte("completed_at", start),
     supabase.from("activities").select("id").gte("occurred_at", start).neq("kind", "note"),
   ]);
-  return { events: must<JobEvent[]>(events), tasks: must<unknown[]>(tasks).length, logged: must<unknown[]>(logged).length };
+  return { events, tasks: must<unknown[]>(tasks).length, logged: must<unknown[]>(logged).length };
 }

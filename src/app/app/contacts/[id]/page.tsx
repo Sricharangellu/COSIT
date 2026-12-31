@@ -8,11 +8,11 @@ import { Card, CardTitle, Details, PageHeader, formatDate } from "@/components/u
 import { requireUser } from "@/lib/auth";
 import { formatRate } from "@/lib/domain";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
-import { deleteContact, updateContact } from "../../actions";
-import { ContactFields } from "../../_components/fields";
+import { deleteContact, updateContact } from "../../contact-actions";
+import { ContactFields } from "../../_components/contact-fields";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
-import { StatusBadge } from "../../_components/status";
+import { ExceptionBadge, StatusBadge } from "../../_components/status";
 
 export const metadata: Metadata = { title: "Contact" };
 
@@ -90,7 +90,10 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
                       </Link>
                       <p className="text-xs text-slate-500">{formatRate(s.rate, s.rate_unit)}</p>
                     </div>
-                    <StatusBadge status={s.status} />
+                    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                      <ExceptionBadge of={s} />
+                      <StatusBadge status={s.status} />
+                    </span>
                   </li>
                 ))}
               </ul>

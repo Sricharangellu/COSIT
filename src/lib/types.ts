@@ -69,6 +69,7 @@ export type Job = {
   min_years: number | null;
   more_links: string[];
   pay_note: string | null;
+  reference_id: string | null;
   verified_on: string | null;
   created_at: string;
 };
@@ -92,6 +93,8 @@ export type Submission = {
   follow_up_on: string | null;
   next_step: string | null;
   notes: string | null;
+  duplicate_of: string | null;
+  duplicate_reason: string | null; // only an exception has one, and keeps it when the original is deleted
   created_at: string;
   updated_at: string;
 };

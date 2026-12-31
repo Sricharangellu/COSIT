@@ -7,11 +7,13 @@ import { maybe, must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KIND_LABEL, formatRate } from "@/lib/domain";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
-import { createContact, deleteCompany, updateCompany } from "../../actions";
-import { CompanyFields, ContactFields } from "../../_components/fields";
+import { deleteCompany, updateCompany } from "../../company-actions";
+import { createContact } from "../../contact-actions";
+import { CompanyFields } from "../../_components/company-fields";
+import { ContactFields } from "../../_components/contact-fields";
 import { ActivityLog } from "../../_components/activity-log";
 import { TaskForm, TaskList } from "../../_components/task-list";
-import { StatusBadge } from "../../_components/status";
+import { ExceptionBadge, StatusBadge } from "../../_components/status";
 
 export const metadata: Metadata = { title: "Company" };
 
@@ -105,7 +107,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                         {s.recruiter ? ` · ${s.recruiter.full_name}` : ""}
                       </p>
                     </div>
-                    <StatusBadge status={s.status} />
+                    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                      <ExceptionBadge of={s} />
+                      <StatusBadge status={s.status} />
+                    </span>
                   </li>
                 ))}
               </ul>

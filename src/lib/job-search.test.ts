@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayStart, describeEvent, doneToday, followUpDay, planDay, reachedStats, sentDates, weekStart, weeklyTrend, type JobEvent, type WorkItem } from "@/lib/job-search";
+import { SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/domain";
+import { addDays, dayStart, doneToday, furthestStep, followUpDay, planDay, reachedStats, sentDates, weekStart, weeklyTrend, type JobEvent, type WorkItem } from "@/lib/job-search";
 
 const NY = "America/New_York";
 let n = 0;
@@ -7,6 +8,23 @@ const status = (submission_id: string, old_value: string | null, new_value: stri
   ({ id: ++n, job_id: "j", submission_id, kind: "status", old_value, new_value, created_at }) as JobEvent;
 const stage = (job_id: string, old_value: string | null, new_value: string) =>
   ({ id: ++n, job_id, submission_id: null, kind: "stage", old_value, new_value, created_at: "2026-12-22T15:00:00Z" }) as JobEvent;
+/** The kinds of 20261230000000 and 20261230100000. They belong to the timeline and must not change any number. */
+const others = (submission_id: string, created_at = "2026-12-22T15:00:00Z") =>
+  [
+    ["rate", "60.00 hourly", "65.00 hourly"],
+    ["rtr", "pending", "signed"],
+    ["rtr_expiry", "2026-12-30", "2027-01-30"],
+    ["sent_on", "2026-12-20T15:00:00Z", "2026-12-21T15:00:00Z"],
+    ["contacted", "yes", null],
+    ["vendor", "Vendor A", "Vendor B"],
+    ["recruiter", "Rita", null],
+    ["follow_up", "2026-12-20", "2026-12-28"],
+    ["notes", null, null],
+    ["override", null, "interviewing"],
+    ["deleted", "Vendor A", "rejected"],
+    ["interview", "scheduled 2026-12-23T15:00:00Z", "completed 2026-12-23T15:00:00Z"],
+    ["resume", "a", "b"],
+  ].map(([kind, old_value, new_value]) => ({ id: ++n, job_id: "j", submission_id: kind === "deleted" ? null : submission_id, kind, old_value, new_value, created_at, actor_id: "me" }) as JobEvent);
 const app = (id: string, s: string, submitted_at: string | null = "2026-12-14T15:00:00Z", job_id = "j") =>
   ({ id, job_id, status: s, submitted_at, follow_up_on: null }) as Parameters<typeof followUpDay>[0];
 const job = (id: string, s: string, st = "open") => ({ id, stage: s, status: st }) as Parameters<typeof reachedStats>[0][number];
@@ -24,18 +42,40 @@ describe("days", () => {
   });
 });
 
+const rate = (value: number | null, waiting = 0, unknown = 0) => ({ value, waiting, unknown });
+
 describe("reachedStats", () => {
   it("counts an interview that ended in a rejection", () => {
-    const s = reachedStats([job("j", "approved")], [app("a", "rejected"), app("b", "submitted")], [status("a", "interviewing", "rejected")]);
-    expect(s).toMatchObject({ sent: 2, replies: 1, interviewRate: 0.5, offerRate: 0 });
+    const s = reachedStats([job("j", "approved")], [app("a", "rejected"), app("b", "rejected")], [status("a", "interviewing", "rejected"), status("b", "submitted", "rejected")]);
+    expect(s).toMatchObject({ sent: 2, replies: 2, interviewRate: rate(0.5), offerRate: rate(0) });
+  });
+  it("leaves out what still waits for an answer, and counts it", () => {
+    const waiting = [app("w1", "submitted"), app("w2", "screening")];
+    expect(reachedStats([], waiting, [])).toMatchObject({ interviewRate: rate(null, 2), offerRate: rate(null) });
+    const s = reachedStats([], [...waiting, app("i", "interviewing"), app("o", "offer"), app("r", "rejected")], [status("r", "submitted", "rejected")]);
+    expect(s).toMatchObject({ interviewRate: rate(2 / 3, 2), offerRate: rate(1, 1) });
+  });
+  it("does not call an ending without a known result a failure", () => {
+    // Withdrawn by the person, and a rejection from before the history: nobody knows whether there was an interview.
+    const apps = [app("w", "withdrawn"), app("old", "rejected"), app("i", "withdrawn")];
+    expect(reachedStats([], apps, [status("w", "submitted", "withdrawn"), status("i", "interviewing", "withdrawn")])).toMatchObject({ interviewRate: rate(1, 0, 2), offerRate: rate(null, 0, 1) });
+  });
+  it("counts the same with every other kind of event in between", () => {
+    const apps = [app("a", "rejected"), app("b", "withdrawn")];
+    const events = [status("a", "interviewing", "rejected"), status("b", "offer", "withdrawn")];
+    const mixed = [...others("a"), events[0]!, ...others("b"), events[1]!, ...others("a")];
+    expect(reachedStats([job("j", "skipped")], apps, mixed)).toEqual(reachedStats([job("j", "skipped")], apps, events));
+    expect(furthestStep(apps[0]!, others("a"))).toBe("submitted");
+    const now = new Date("2026-12-24T12:00:00Z");
+    expect(weeklyTrend(apps, mixed, now, NY)).toEqual(weeklyTrend(apps, events, now, NY));
   });
   it("does not count a step that was set by mistake and set back", () => {
     const events = [status("a", "submitted", "rejected"), status("a", "offer", "submitted"), status("a", "submitted", "offer")];
-    expect(reachedStats([], [app("a", "rejected")], events)).toMatchObject({ interviewRate: 0, offerRate: null, replies: 1 });
+    expect(reachedStats([], [app("a", "rejected")], events)).toMatchObject({ interviewRate: rate(0), offerRate: rate(null), replies: 1 });
   });
   it("uses the step before the first closing when a closed application changes again", () => {
     const events = [status("a", "rejected", "withdrawn"), status("a", "offer", "rejected")];
-    expect(reachedStats([], [app("a", "withdrawn")], events).offerRate).toBe(1);
+    expect(reachedStats([], [app("a", "withdrawn")], events).offerRate).toEqual(rate(1));
   });
   it("counts jobs by stage", () => {
     const jobs = [job("a", "discovered"), job("b", "qualified"), job("c", "approved"), job("d", "skipped"), job("e", "skipped"), job("f", "discovered"), job("g", "approved", "closed")];
@@ -43,7 +83,7 @@ describe("reachedStats", () => {
     expect(s).toMatchObject({ discovered: 7, qualified: 5, waiting: 2, sent: 1 });
   });
   it("has no rates without data", () => {
-    expect(reachedStats([], [], [])).toEqual({ discovered: 0, qualified: 0, sent: 0, waiting: 0, replies: 0, interviewing: 0, interviewRate: null, offerRate: null });
+    expect(reachedStats([], [], [])).toEqual({ discovered: 0, qualified: 0, sent: 0, waiting: 0, replies: 0, interviewing: 0, interviewRate: rate(null), offerRate: rate(null) });
   });
 });
 
@@ -101,6 +141,12 @@ it("doneToday counts each thing once", () => {
   const events = [stage("j", null, "discovered"), stage("j", "discovered", "approved"), status("a", null, "prospect"), status("a", "prospect", "submitted"), status("b", null, "submitted"), status("b", "submitted", "screening"), status("c", "prospect", "withdrawn")];
   expect(doneToday(events, 2, 3)).toEqual({ added: 1, sent: 2, moved: 3, tasksDone: 2, logged: 3 });
 });
+it("doneToday counts no detail of a submission as a stage", () => {
+  expect(doneToday(others("a"), 0, 0)).toEqual({ added: 0, sent: 0, moved: 0, tasksDone: 0, logged: 0 });
+});
+it("doneToday does not call a rejection before sending an application sent", () => {
+  expect(doneToday([status("a", "prospect", "rejected")], 0, 0)).toMatchObject({ sent: 0, moved: 1 });
+});
 
 describe("sentDates", () => {
   const now = new Date("2026-12-26T03:00:00Z"); // still Dec 25 in New York
@@ -131,21 +177,20 @@ describe("sentDates", () => {
     expect(dates({ status: "prospect", sent_on: "2026-12-20" })).toMatchObject({ field: "sent_on" });
     expect(dates({ status: "prospect", confirmed_on: "2026-12-20" })).toMatchObject({ field: "confirmed_on" });
   });
+  it("never gives a date by itself to what is not known to be sent", () => {
+    const sent = SUBMISSION_STATUSES.filter((status) => (dates({ status }) as { submitted_at: string | null }).submitted_at);
+    expect(sent).toEqual(["submitted", "screening", "interviewing", "offer", "accepted"]);
+    // A stage that is added later counts as not sent until someone says otherwise.
+    const later = "vendor_contacted" as SubmissionStatus;
+    expect(dates({ status: later }, "2026-12-20T15:00:00Z")).toEqual({ submitted_at: null, confirmed_on: null });
+    expect(dates({ status: later, sent_on: "2026-12-20" })).toMatchObject({ field: "sent_on" });
+  });
+  it("keeps the date of something rejected, and takes one that is given", () => {
+    expect(dates({ status: "rejected" }, "2026-12-20T15:00:00Z")).toMatchObject({ submitted_at: "2026-12-20T15:00:00Z" });
+    expect(dates({ status: "rejected", sent_on: "2026-12-18" })).toMatchObject({ submitted_at: "2026-12-18T17:00:00.000Z" });
+  });
   it("does not mark something withdrawn as sent", () => {
     expect(dates({ status: "withdrawn" })).toEqual({ submitted_at: null, confirmed_on: null });
     expect(dates({ status: "withdrawn", confirmed_on: "2026-12-20" })).toMatchObject({ field: "confirmed_on" });
-  });
-});
-
-describe("describeEvent", () => {
-  const resume = (old_value: string | null, new_value: string | null) => ({ id: 1, job_id: "j", submission_id: "s", kind: "resume", old_value, new_value, created_at: "" }) as JobEvent;
-  it("says what changed in plain words", () => {
-    expect(describeEvent(stage("j", null, "discovered"))).toEqual(["Job added"]);
-    expect(describeEvent(stage("j", "discovered", "approved"))).toEqual(["Stage changed from Discovered to Approved"]);
-    expect(describeEvent(status("s", null, "submitted"))).toEqual(["Application added as Submitted"]);
-    expect(describeEvent(status("s", "submitted", "rejected"))).toEqual(["Status changed from Submitted to Rejected"]);
-    expect(describeEvent(resume(null, "a"))).toEqual(["Resume chosen: ", { version: "a" }]);
-    expect(describeEvent(resume("a", "b"))).toEqual(["Resume changed from ", { version: "a" }, " to ", { version: "b" }]);
-    expect(describeEvent(resume("a", null))).toEqual(["Resume removed: ", { version: "a" }]);
   });
 });
