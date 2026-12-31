@@ -38,6 +38,7 @@ rename the heading to the date.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
 
 **Fixed**
+- Bulk submission updates skip records that changed concurrently instead of overwriting a newer edit
 - The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say
   how many. Without any answer they say "Not enough data"
 - A rejection without a date is no longer given today's date as the day it was sent

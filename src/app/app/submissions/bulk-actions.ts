@@ -24,9 +24,9 @@ function readItems(formData: FormData): Item[] | null {
   return [...new Map(result.data.map(([id, seen]) => [id, { id, seen }])).values()];
 }
 
-type Row = Pick<SubmissionListRow, "id" | "pipeline_stage" | "status" | "rtr" | "contacted_at" | "vendor_id" | "vendor_name" | "job_title">;
+type Row = Pick<SubmissionListRow, "id" | "pipeline_stage" | "status" | "rtr" | "contacted_at" | "vendor_id" | "vendor_name" | "job_title" | "updated_at">;
 const readRows = (supabase: SupabaseClient, ids: string[]) =>
-  supabase.from("submission_list").select("id, pipeline_stage, status, rtr, contacted_at, vendor_id, vendor_name, job_title").in("id", ids);
+  supabase.from("submission_list").select("id, pipeline_stage, status, rtr, contacted_at, vendor_id, vendor_name, job_title, updated_at").in("id", ids);
 
 const changedTo = (stage: Stage) => `its status changed to ${STAGE_LABEL[stage]} meanwhile`;
 
@@ -49,7 +49,8 @@ async function changeAll(supabase: SupabaseClient, items: Item[], plan: (row: Ro
       reasons.set(id, change.reason);
       continue;
     }
-    const key = JSON.stringify([row.status, row.rtr, !row.contacted_at, change.values]);
+    // Use the exact database timestamp, not a Date, to avoid losing fractional-second precision.
+    const key = JSON.stringify([row.updated_at, row.status, row.rtr, !row.contacted_at, change.values]);
     const group = groups.get(key) ?? { row, values: change.values, ids: [] };
     group.ids.push(id);
     groups.set(key, group);
@@ -58,7 +59,7 @@ async function changeAll(supabase: SupabaseClient, items: Item[], plan: (row: Ro
   const saved = new Set<string>();
   const missed: string[] = [];
   for (const { row, values, ids: group } of groups.values()) {
-    const change = supabase.from("submissions").update(values).in("id", group).eq("status", row.status).eq("rtr", row.rtr);
+    const change = supabase.from("submissions").update(values).in("id", group).eq("status", row.status).eq("rtr", row.rtr).eq("updated_at", row.updated_at);
     // A first contact recorded meanwhile is not replaced.
     const result = await (row.contacted_at ? change : change.is("contacted_at", null)).select("id");
     if (result.error) {
