@@ -50,6 +50,8 @@ rename the heading to the date.
   the date sent from `20261230100000_submission_workflow.sql` on). Behind `COSIT_JOB_SEARCH` until the
   submission page exists
 
+- Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
+
 **Fixed**
 - Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
 - The rates on the wider dashboard leave out applications that still wait for an answer, or ended without a known result, and say how many.
