@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
+import { routeNames } from "@/lib/submission-rules";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { scoreJob } from "@/lib/job-score";
@@ -97,6 +98,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <ul className="grid gap-3">
           {jobs.map((j) => {
             const dupes = findDuplicateSubmissions(j.submissions);
+            const routes = routeNames(j.submissions, "direct");
             const lead = furthestSubmission(j.submissions);
             return (
               <li key={j.id}>
@@ -113,9 +115,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       {[j.location, j.employment_type && EMPLOYMENT_TYPE_LABEL[j.employment_type]].filter(Boolean).map((x) => `${x} · `).join("")}
                       {j.submissions.length === 0
                         ? "No submissions"
-                        : `${j.submissions.length} vendor${j.submissions.length > 1 ? "s" : ""}: ${j.submissions
-                            .map((s) => s.vendor?.name ?? "direct")
-                            .join(", ")}`}
+                        : `${routes.length} vendor${routes.length > 1 ? "s" : ""}: ${routes.join(", ")}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

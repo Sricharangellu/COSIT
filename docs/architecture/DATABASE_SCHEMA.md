@@ -26,7 +26,7 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `allocations`, `allocation_lines`, `allocation_items` | Shares worked out from an agreement | `finance.read` | functions |
 | `resumes`, `profile_facts`, `search_preferences`, `interview_questions` | Personal job search | that person | that person |
 | `resume_versions`, `job_scores` | Fixed records: added, never changed | that person | that person, add only |
-| `job_events` | History of stages, statuses and resumes used | that person | a trigger |
+| `job_events` | History of jobs and their submissions, with the person | that person | triggers |
 | `gmail_suggestions` | Results of the last 90 days of checks for contacts in Gmail, without text or subject | that person | that person |
 | `page_filters` | The date filter that each page remembers | that person | that person |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
@@ -47,6 +47,47 @@ Tasks and activities can link to a company, contact, job or submission.
 
 `contacts.gmail_read_at` says up to when Gmail was read for that address. A trigger empties it when the address changes or another Gmail
 account is connected; then the next sync looks back 90 days.
+
+## One active submission per job and vendor
+
+For personal workspaces, since `20261230000000_submission_integrity.sql`:
+
+- **Active** is every status except `rejected` and `withdrawn`. A direct application, without a vendor, is a route of its own.
+- A second active submission gets `23505`. The trigger `submissions_one_active` decides, one save at a time per job, and unique indexes stand
+  behind it. The rule also holds when a closed one is reopened, the vendor changes, or a vendor is deleted.
+- The job of a submission never changes (`P0001`). Its history belongs to the job too.
+- A submission with a date sent cannot be deleted. The date can be removed only together with setting the status back to `prospect` (`P0001`
+  otherwise), and then it can: that is how a mistake is corrected. The history keeps the change, and one line stays on the job after the
+  deletion. Deleting the job then deletes its history too.
+- **Exception:** `duplicate_of` names the active submission on the same route and `duplicate_reason` says why (3 to 500 characters). Neither can
+  change later. Another vendor ends the exception. If the original is deleted, the reason stays. One submission has at most one active exception.
+- `P0001` means that the message is written for the person, for example when the original was closed meanwhile.
+- Organizations cannot have exceptions. Their rule is `submissions_job_candidate_uniq`: a candidate once per job.
+
+## History
+
+`job_events` is for personal workspaces. Organizations have `audit_logs`. Only triggers write it, and nobody can change it.
+
+| `kind` | `old_value`, `new_value` |
+| --- | --- |
+| `stage` | Stage of the job |
+| `status`, `rtr`, `follow_up` | The value itself |
+| `rate` | `65.00 hourly` |
+| `vendor`, `recruiter` | The name on that day. "a deleted company" or "a deleted contact" when the record was deleted |
+| `resume` | Id of the resume version |
+| `notes` | Both empty: that they changed, never the text |
+| `override` | The reason of an exception |
+| `deleted` | On the job: vendor and last status of a deleted submission |
+| `contacted`, `rtr_expiry`, `interview` | Allowed, not written yet |
+
+`actor_id` is empty for entries from before that migration. A deleted job is in `audit_logs` as `job.deleted`, with its title.
+A correction of the date sent alone leaves no entry.
+
+## Jobs that look alike
+
+`match_jobs()` returns up to five jobs of the person with 55 points or more, and the reasons. It never blocks. The weights are in a comment above
+the function. Descriptions are read only for the 20 most likely jobs. `similar_jobs()` stays until a later release, because the running
+version calls it.
 
 ## Roles
 

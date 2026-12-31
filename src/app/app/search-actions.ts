@@ -99,9 +99,12 @@ export async function addJob(_: FormState, formData: FormData): Promise<FormStat
     const { data, error } = await supabase.rpc("similar_jobs", { p_link: job.source_url, p_title: job.title, p_company: company_name });
     if (error) return failure(error);
     const similar = (data as { id: string; title: string; company: string | null; reason: string }[]).map((s) => ({
-      id: s.id,
+      href: `/app/jobs/${s.id}`,
       label: `${[s.title, s.company].filter(Boolean).join(" at ")} (${s.reason.toLowerCase()})`,
-      canAddLink: Boolean(job.source_url) && s.reason !== "Same link",
+      reasons: [s.reason],
+      lines: [],
+      strong: s.reason === "Same link",
+      addLinkTo: job.source_url && s.reason !== "Same link" ? s.id : undefined,
     }));
     if (similar.length) return { error: "You may already have this job.", similar };
   }

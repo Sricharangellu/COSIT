@@ -7,8 +7,8 @@ import { Badge, Details, EmptyState, PageHeader, buttonClass, formatDate } from 
 import { requireUser } from "@/lib/auth";
 import { containsText, needsFollowUp } from "@/lib/domain";
 import type { Company, Contact } from "@/lib/types";
-import { createContact } from "../actions";
-import { ContactFields } from "../_components/fields";
+import { createContact } from "../contact-actions";
+import { ContactFields } from "../_components/contact-fields";
 import { defaultFilter, loadPageFilter } from "../_components/page-filter";
 import { parsePeriod, periodInstants } from "@/lib/activity-period";
 import { dayKey } from "@/lib/timezone";

@@ -12,7 +12,7 @@ import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
 import { changePassword, signOutOtherDevices } from "../account-actions";
-import { savePreferences, updateProfile } from "../actions";
+import { savePreferences, updateProfile } from "../profile-actions";
 import { loadPreferences } from "../_components/search-data";
 import { saveLookingFor } from "../search-actions";
 import { disconnectGmail, syncGmail } from "../gmail-actions";

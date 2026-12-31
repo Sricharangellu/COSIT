@@ -6,8 +6,8 @@ import { must } from "@/lib/query";
 import { requireUser } from "@/lib/auth";
 import { COMPANY_KINDS, COMPANY_KIND_LABEL, type CompanyKind } from "@/lib/domain";
 import type { Company } from "@/lib/types";
-import { createCompany } from "../actions";
-import { CompanyFields } from "../_components/fields";
+import { createCompany } from "../company-actions";
+import { CompanyFields } from "../_components/company-fields";
 
 export const metadata: Metadata = { title: "Vendors & companies" };
 

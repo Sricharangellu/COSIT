@@ -106,11 +106,11 @@ export type SubmissionLike = {
 /**
  * A duplicate submission is when the same job (same end client) has been sent to the
  * client by more than one route. Clients often reject candidates who arrive twice.
- * Returns the ids of the submissions that conflict, or an empty array.
+ * An exception through the same vendor is no second route. Returns the submissions that conflict, or an empty array.
  */
 export function findDuplicateSubmissions<T extends SubmissionLike>(submissions: T[]): T[] {
   const sent = submissions.filter((s) => SENT_TO_CLIENT.has(s.status));
-  return sent.length > 1 ? sent : [];
+  return new Set(sent.map((s) => s.vendor_id)).size > 1 ? sent : [];
 }
 
 /**

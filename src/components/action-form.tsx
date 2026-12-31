@@ -83,6 +83,7 @@ export function ActionForm({
   // Messages from the last submit are stale once another is running or the user edits.
   const stale = pending || edited === state;
   const fieldErrors = unread ?? (stale ? undefined : state.fieldErrors);
+  const { conflict, confirm, similar } = stale ? {} : state;
   const id = useId();
   const noField = useFieldErrors(ref, id, fieldErrors);
   const change = () => {
@@ -121,7 +122,7 @@ export function ActionForm({
         if (e.key === "Enter" && e.target instanceof HTMLSelectElement) e.preventDefault();
       }}
     >
-      <FormContext value={{ id, pending, clean: requireChanges && !dirty, fieldErrors: fieldErrors ?? {} }}>{children}</FormContext>
+      <FormContext value={{ id, pending, clean: requireChanges && !dirty, fieldErrors: fieldErrors ?? {}, conflict, confirm, similar }}>{children}</FormContext>
       {!stale && state.error && (!state.fieldErrors || noField) ? (
         <div role="alert" className="mt-3 text-sm text-red-700">
           <p>{state.error}</p>
@@ -139,12 +140,12 @@ export function ActionForm({
             <div className="mt-2 space-y-3 text-slate-700">
               <ul className="space-y-2">
                 {state.similar.map((s) => (
-                  <li key={s.id} className="flex flex-wrap items-center gap-3">
-                    <Link href={`/app/jobs/${s.id}`} className="text-indigo-600 underline">
+                  <li key={s.href} className="flex flex-wrap items-center gap-3">
+                    <Link href={s.href} className="text-indigo-600 underline">
                       {s.label}
                     </Link>
-                    {s.canAddLink ? (
-                      <button type="submit" name="$addLinkTo" value={s.id} className={buttonClass.secondary}>
+                    {s.addLinkTo ? (
+                      <button type="submit" name="$addLinkTo" value={s.addLinkTo} className={buttonClass.secondary}>
                         Same job: add the link to it
                       </button>
                     ) : null}

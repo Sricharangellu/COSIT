@@ -108,12 +108,12 @@ try {
         "Status changed from Submitted to Interviewing",
         "Resume changed from Résumé: Ann/2026, version 1 to Résumé: Ann/2026, version 2",
         "Resume chosen: Résumé: Ann/2026, version 1",
-        "Application added as Submitted",
+        "Submission added as Submitted",
         "Job added",
       ];
       await card(ann, "History").getByText(expected[0]).waitFor();
       assert.deepEqual(await lines(), expected);
-      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc/);
+      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /\d{1,2}:\d{2} [AP]M · Vendör, Inc · you$/);
       assert.equal(await card(ann, "History").getByRole("link", { name: "Résumé: Ann/2026, version 2" }).getAttribute("href"), `/app/resumes/${resume}`);
       assert.equal(await ann.getByText("older than the history").count(), 0);
       await shot(ann, "job-applications-job");
@@ -127,6 +127,10 @@ try {
         await new Promise((r) => setTimeout(r, 100));
       }
       assert.equal((await saved()).status, "interviewing", "an open form does not bring back the old status");
+      await open(ann, jobUrl);
+      assert.deepEqual((await lines()).slice(0, 2), ["Notes updated", expected[0]], "that the notes changed, not what they say");
+      assert.equal((await card(ann, "History").innerText()).includes("Call on Monday"), false);
+      await ann.getByText("Edit submission").click();
       step("saving an open form keeps a status that was changed outside it");
 
       // Set back to correct a mistake: neither date stays.
@@ -137,6 +141,15 @@ try {
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
       await ann.getByLabel("Change status").selectOption("submitted");
       await card(ann, "History").getByText("Status changed from Prospect to Submitted").waitFor();
+      // The vendor is deleted: the history does not turn the submission into a direct application.
+      const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
+      await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);
+      await sql("delete from public.companies where id = $1", [gone]);
+      await open(ann, jobUrl);
+      assert.deepEqual((await lines()).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);
+      assert.match(await card(ann, "History").getByRole("listitem").first().innerText(), /[AP]M · vendor was removed · person not recorded$/);
+      await sql("update public.submissions set vendor_id = $1, rate = null, rtr = 'not_requested'", [vendor]);
+      step("rate, RTR and a removed vendor are in the history, and a change without a person says so");
       const [old] = await sql("insert into public.jobs (workspace_id, user_id, title) values ($1, $2, 'Older job') returning id", [ws, uid]);
       await sql("delete from public.job_events where job_id = $1", [old.id]);
       await open(ann, `/app/jobs/${old.id}`);

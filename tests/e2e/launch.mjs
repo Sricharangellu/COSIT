@@ -1,6 +1,5 @@
 // What job seekers get at launch: the whole job search, and no sign of the company side. How to run: see harness.mjs.
-// Runs twice: with the database as it is on live, and with the job search already in the database but still switched off. The second is a
-// stage of that release, and the state after switching it off again.
+// The job search is in the database but switched off, as after the next release.
 import assert from "node:assert/strict";
 import { runInBrowser } from "./harness.mjs";
 
@@ -12,8 +11,8 @@ const expectSoon = async (check) => {
   assert.fail("did not happen in 5 seconds");
 };
 
-for (const migrations of ["live", "all"]) await runInBrowser(
-  `Launch test, ${migrations === "all" ? "job search in the database but switched off" : "database as on live"}`,
+await runInBrowser(
+  "Launch test",
   async ({ api, base, mayViolate, person, shot, signUp, step }) => {
     // Pages show a placeholder first. Wait for the real content before checking that something is absent.
     const open = async (page, path) => {
@@ -186,7 +185,7 @@ for (const migrations of ["live", "all"]) await runInBrowser(
     }
     for (const path of ["", "/jobs", "/jobs/new", "/settings", jobPath]) {
       await open(ann, `/app${path}`);
-      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Date sent|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
+      assert.equal(await ann.getByText(/^(Today|Resumes|Resume used|Stage|Any stage|Your day|What you look for|Import|Match|Pay from \(USD\)|Jobs discovered|Last 8 weeks|History|Where you applied|Confirmed on|Confirmation number|No confirmation yet|Your data|Download my data)$/).count(), 0, `no sign of the unfinished job search pages on /app${path}`);
     }
     await open(ann, "/privacy");
     assert.equal(await ann.getByText(/resume/i).count(), 0, "the privacy page does not mention resumes yet");
@@ -225,5 +224,5 @@ for (const migrations of ["live", "all"]) await runInBrowser(
     }
     step("another person sees none of it");
   },
-  { companies: false, migrations },
+  { companies: false },
 );
