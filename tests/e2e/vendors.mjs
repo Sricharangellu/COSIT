@@ -148,7 +148,14 @@ await runInBrowser(
     await open(`/app/companies/${newStaff}`);
     await ann.getByText("Submissions through NewStaff (0)").waitFor();
     await open(`/app/jobs/${job}`);
-    assert.equal(await ann.locator("main li p").getByRole("link", { name: "TechStaff", exact: true }).count(), 2);
+    // The job history can also link to TechStaff. Verify exactly the two actual submission cards, not every link in the history.
+    const submissionCards = ann.locator('main li[id^="submission-"]');
+    assert.equal(await submissionCards.count(), 2);
+    for (const id of [sent, exception]) {
+      const vendorLink = ann.locator(`#submission-${id}`).getByRole("link", { name: "TechStaff", exact: true });
+      assert.equal(await vendorLink.count(), 1);
+      assert.equal(await vendorLink.getAttribute("href"), `/app/companies/${tech.id}`);
+    }
     step("a recruiter who changes vendor keeps the old submissions with the old vendor on every page, and both pages tell the story");
 
     await sql("update public.companies set kind = 'employer' where id = $1", [tech.id]);
