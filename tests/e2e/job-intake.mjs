@@ -119,11 +119,40 @@ await runInBrowser(
     await card("Match").getByText("85 Excellent").waitFor();
     await ann.getByLabel("Stage", { exact: true }).selectOption("approved");
     await ann.getByText(/When you chose approved on .*: 85/).waitFor();
-    await ann.getByRole("button", { name: "Read the description again" }).click();
+    const skills = async () => (await sql("select skills from public.jobs where title = 'Senior ML Engineer'"))[0].skills;
+    const readAgain = ann.getByRole("button", { name: "Read the description again" });
+    await ann.getByLabel("Required skills").fill("Python, COBOL, Go");
+    await readAgain.click();
+    await ann.getByText("Changed: required skills. Check the fields, then press Save requirements.").waitFor();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "PyTorch, Python");
+    await shot(ann, "job-intake-read-again");
+    await readAgain.click();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor(); // read twice: the first text is still the one to go back to
+    await ann.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "Python, COBOL, Go", "what was typed comes back");
+    assert.equal(await ann.getByText("Check the fields, then press").count(), 0);
+    assert(await readAgain.evaluate((b) => b === document.activeElement), "the keyboard stays in the form");
+    await readAgain.click();
+    await ann.getByText("Before: Python, COBOL, Go").waitFor();
+    await ann.reload();
+    assert.equal(await ann.getByLabel("Required skills").inputValue(), "Python, COBOL");
+    assert.deepEqual(await skills(), ["Python", "COBOL"], "reading saves nothing");
+    await card("Match").getByText("85 Excellent").waitFor();
+    // Back to the saved words by hand: saved, and the review is over although the page has nothing new to show.
+    await readAgain.click();
+    await ann.getByLabel("Required skills").fill("Python, COBOL");
+    await ann.getByRole("button", { name: "Save requirements" }).click();
+    await card("What it asks for").getByText("Saved.", { exact: true }).waitFor();
+    await ann.getByText("Check the fields, then press").waitFor({ state: "detached" });
+    await readAgain.click();
+    await card("What it asks for").getByText("Saved.", { exact: true }).waitFor({ state: "detached" });
+    await ann.getByRole("button", { name: "Save requirements" }).click();
     await card("Match").getByText("95 Excellent").waitFor();
+    assert.deepEqual(await skills(), ["PyTorch", "Python"]);
     await ann.getByText(/When you chose approved on .*: 85/).click();
     await ann.getByText(/Required, not confirmed: COBOL/).waitFor();
-    step("corrected skills change the score, and a decision keeps the score it was made with");
+    step("reading the description again only fills the form, corrected skills change the score, and a decision keeps the score it was made with");
 
     const csv = `title,company,urls,work_mode,employment_type,salary,description
 ML Engineer,Example Labs,https://a.test/jobs/1/,,,,

@@ -214,7 +214,10 @@ do $$ declare n int; begin
   update public.companies set archived_at = now() where id = pg_temp.v('b'); get diagnostics n = row_count; assert n = 0, 'nor a company';
   delete from public.contacts where id = pg_temp.v('dup'); get diagnostics n = row_count; assert n = 0, 'and a delete does not say that it was sent';
   assert not exists (select 1 from public.interviews), 'nor sees an interview';
+  -- Without "where": a condition would also need the right to see the row, and hide a rule that lets anyone change it.
+  update public.interviews set status = 'cancelled'; get diagnostics n = row_count; assert n = 0, 'nor changes one';
 end $$;
+select pg_temp.refused($q$delete from public.interviews$q$, 'permission denied', '42501');                                   -- nobody can
 select pg_temp.refused($q$insert into public.interviews (user_id, submission_id, starts_at) values (auth.uid(), pg_temp.v('sub'), now())$q$, 'no longer exists', 'P0001');
 select pg_temp.refused($q$insert into public.interviews (user_id, submission_id, starts_at) values (auth.uid(), gen_random_uuid(), now())$q$, 'no longer exists', 'P0001');
 select pg_temp.refused($q$insert into public.companies (user_id, workspace_id, name) values (auth.uid(), pg_temp.v('ws'), 'Forged')$q$, 'row-level security', '42501');

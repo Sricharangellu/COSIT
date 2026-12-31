@@ -122,7 +122,7 @@ export function ActionForm({
         if (e.key === "Enter" && e.target instanceof HTMLSelectElement) e.preventDefault();
       }}
     >
-      <FormContext value={{ id, pending, clean: requireChanges && !dirty, fieldErrors: fieldErrors ?? {}, conflict, confirm, similar }}>{children}</FormContext>
+      <FormContext value={{ id, pending, clean: requireChanges && !dirty, saved: !stale && state.ok, fieldErrors: fieldErrors ?? {}, conflict, confirm, similar }}>{children}</FormContext>
       {!stale && state.error && (!state.fieldErrors || noField) ? (
         <div role="alert" className="mt-3 text-sm text-red-700">
           <p>{state.error}</p>

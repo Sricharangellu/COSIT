@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
-import { skillKey, understand } from "@/lib/job-score";
+import { skillKey } from "@/lib/job-score";
 import { factSchema, lookingForSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
 import { ReadError } from "@/lib/query";
 import { all } from "./_components/search-data";
@@ -48,23 +48,15 @@ const uuid = (formData: FormData, key = "id") => {
 // ---------------------------------------------------------------------------
 // Jobs
 // ---------------------------------------------------------------------------
-/** Saves the corrected requirements, or reads them from the description again. */
+/** Saves the requirements as they stand in the form. Reading the description only fills the form, in the browser. */
 export async function saveRequirements(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await open();
   const id = uuid(formData);
-  let values: { skills: string[]; preferred_skills: string[]; min_years: number | null };
-  if (formData.has("$read")) {
-    const job = await supabase.from("jobs").select("description").eq("id", id).maybeSingle<{ description: string | null }>();
-    if (job.error) return failure(job.error);
-    if (!job.data?.description) return { error: "This job has no description to read." };
-    const found = understand(job.data.description);
-    values = { skills: found.required, preferred_skills: found.preferred, min_years: found.years };
-  } else {
-    const parsed = parseForm(requirementsSchema, formData);
-    if (parsed.error) return parsed.error;
-    values = parsed.data;
-  }
-  const { data, error } = await supabase.from("jobs").update(values).eq("id", id).select("id");
+  // The button of an earlier version read the description and saved at once, without a review (PRD 3.1). A page left open can still send it.
+  if (formData.has("$read")) return { error: "Nothing was saved. Reload the page, then read the description again." };
+  const parsed = parseForm(requirementsSchema, formData);
+  if (parsed.error) return parsed.error;
+  const { data, error } = await supabase.from("jobs").update(parsed.data).eq("id", id).select("id");
   if (error) return failure(error);
   return data.length ? saved("Saved.") : GONE;
 }

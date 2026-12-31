@@ -90,14 +90,14 @@ tested in [rls_test.sql](../../supabase/tests/rls_test.sql). The owner can, [lik
 The [page](../../src/app/privacy/page.tsx) names Supabase, Vercel and Google. The version on live describes the live code: what Gmail reads and keeps, what stays in the
 internal log, and that addresses in logs can hold search words.
 
-**The draft does more than the page says.** Before it goes live, the page has to say that:
+**The draft does more than the live page says.** Its own version of the page, in the same code, says that:
 
 - the title of a deleted job stays in the internal log, like the names of deleted contacts and companies;
 - saved views are stored, with the words in their filters;
 - COSIT's server opens a job link that someone pastes, and what that site sees;
 - filters, not only searches, are part of page addresses.
 
-The new text must go live together with that code, not after it.
+So the new text goes live together with that code. No lawyer has reviewed it, as far as recorded.
 
 ### Reading a job link
 

@@ -40,6 +40,8 @@ rename the heading to the date.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
 
 **Fixed**
+- "Read the description again" on a job (`COSIT_JOB_SEARCH`) no longer replaces the saved skills and years at once. It fills the form, shows what each field held
+  before, and can be undone. Only "Save requirements" saves. A field for which nothing was found stays as it is
 - Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
 - Bulk submission updates skip records that changed concurrently instead of overwriting a newer edit
 - The rates on the wider dashboard (`COSIT_JOB_SEARCH`) leave out applications that still wait for an answer, or ended without a known result, and say

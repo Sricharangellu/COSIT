@@ -15,14 +15,23 @@ this line. Each step marked **yes** needs the owner's yes for that step.
 | Settings | No new one. `COSIT_JOB_SEARCH` and `COSIT_COMPANIES` stay off: switching one on is a decision of its own |
 
 What changes for users is in [CHANGELOG.md](../../CHANGELOG.md): the submission page and table, filters and saved views, search over everything, adding a job from a link,
-archiving vendors, and one **active** submission per job and vendor instead of one ever.
+archiving vendors, and one **active** submission per job and vendor instead of one ever. Also clearer controls and more room on a phone (#62), and search, filters
+and "restore" for the contacts suggested from Gmail (#64).
 
 ## Before the day
 
+- **Done on Dec 31, 2026: the owner has answered** the decisions marked "Release of the draft" in [ROADMAP.md](../product/ROADMAP.md#decisions-the-owner-has-to-make): 2, 3, 4, 5, 9, 10, 11 and 12.
+  Decision 9, which submission counts as active, is the hardest to change later.
 - CI is green on the exact commit on `test`, and no other open pull request uses one of the six versions.
-- **The Supabase project for tests** gets the change first. If it already has `20261227000000` to `20261229000000`, the scripts for live refuse it. Make a set with the other three:
-  `node scripts/release-sql.mjs --skip=20261227000000,20261228000000,20261229000000 --to=/tmp/cosit-test-release` (needs Postgres on the computer).
-- The owner tries the test version: add a submission, archive a vendor, search, filter and save a view.
+- **The Supabase project for tests** gets the change first, **before** `dev` is merged into `test`. Without it every page under `/app` of the test version fails after signing
+  in, while `/api/health` still says ok. The last row of `submissions_check.sql` shows which state it is in:
+  - `NOT RELEASED YET`: use the scripts for live.
+  - `RELEASED`: nothing to do.
+  - `STOP`: it has a part of the six, or something else differs. If it already has `20261227000000` to `20261229000000`, the scripts for live refuse it. Make a set with
+    the other three: `node scripts/release-sql.mjs --skip=20261227000000,20261228000000,20261229000000 --to=/tmp/cosit-test-release` (needs Postgres on the computer). Run the
+    `submissions_check.sql` of **that** set. If its last row says `NOT RELEASED YET`, use that set. If it says anything else, change nothing and find out what differs.
+- The owner tries the test version, also on a phone: add a job from a link and from text, add a submission, move it on the pipeline, archive a vendor, search, filter and save
+  a view, and open "Suggested from Gmail".
 
 ## Steps
 
@@ -84,7 +93,7 @@ Only look, except with the existing TEST records if the owner agrees.
 
 - **Before step 5:** nothing to undo.
 - **Between 5 and 8:** leave the database as it is. The old version works with it.
-- **After 8, the code:** [Instant Rollback](../engineering/RUNBOOK.md#go-back-a-version) to `1dfdf63`, which has `/api/health`. The database stays. What people see then: archived vendors and contacts are back in the
+- **After 8, the code:** [Instant Rollback](../engineering/RUNBOOK.md#go-back-a-version) to `1dfdf63`, which has `/api/health`. The free plan goes back one deployment only, so a fix released after this one takes this way back away. The database stays. What people see then: archived vendors and contacts are back in the
   lists, the table, saved views and reasons for a second submission are not shown but kept, and the warning about deleting contacts above counts again. With `COSIT_JOB_SEARCH=on`, that version shows
   new kinds of history as "a deleted version", so switch it off as well.
 - **The database cannot be undone by a script.** The two old indexes cannot come back once someone added a second submission after a withdrawn one. Repair with a new migration. The last resort is the
