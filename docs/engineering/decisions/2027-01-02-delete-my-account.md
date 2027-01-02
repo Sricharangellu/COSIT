@@ -37,9 +37,9 @@ Each voter worked alone in round 1. All three voted **A with O1**:
 | `backend-engineer` | Voter | 2 |
 | `security-engineer`, another run | Red team | 1 |
 | `solution-architect`, another run | Evaluator, proposed nothing | 1 |
-| `security-engineer`, `code-reviewer`, `qa-engineer`, three other runs | Reviewed and tested the finished code | 1 (security), 2 (code), 2 (QA) |
+| `security-engineer`, `code-reviewer`, `qa-engineer`, three other runs | Reviewed and tested the finished code | 1 (security), 2 (code), 2 (QA). The code reviewer role ran once more, as a new run, for the merge with `dev` |
 
-The lead wrote the combined design and the code. No `product-manager` or `ux-designer` took part. That is eight runs, all of the same model.
+The lead wrote the combined design and the code. No `product-manager` or `ux-designer` took part. That is nine runs, all of the same model.
 
 ## Debate
 

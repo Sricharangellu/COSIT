@@ -97,6 +97,8 @@ internal log, and that addresses in logs can hold search words.
 - saved views are stored, with the words in their filters;
 - COSIT's server opens a job link that someone pastes, and what that site sees;
 - filters, not only searches, are part of page addresses;
+- interviewers are named in notes about interviews;
+- the time zone is guessed from the IP address until the browser has sent its own;
 - people delete their account themselves, what stays after that, and what a company keeps.
 
 So the new text goes live together with that code. No lawyer has reviewed it, as far as recorded.
@@ -116,7 +118,7 @@ What a user records is never deleted because of its age. An unused account stays
 
 | Data | Kept until |
 | --- | --- |
-| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them (the delete actions in [src/app/app](../../src/app/app)). A submission that was sent stays, and so do its job and its vendor: on live the app refuses, in the draft the database refuses for the submission and its job. In the draft its recruiter stays too and can only be archived. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)). In the draft also the title of a deleted job ([submission_integrity.sql](../../supabase/migrations/20261230000000_submission_integrity.sql)) |
+| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them (the delete actions in [src/app/app](../../src/app/app)). A submission that was sent stays, and so do its job, its interviews and its vendor: on live the app refuses, in the draft the database refuses for the submission and its job. In the draft its recruiter stays too and can only be archived. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)). In the draft also the title of a deleted job ([submission_integrity.sql](../../supabase/migrations/20261230000000_submission_integrity.sql)) |
 | `job_events` (draft) | The job is deleted, or the account. The history of a deleted submission goes with it, except for one line on the job with the vendor's name |
 | `saved_views` (draft) | The user deletes the view, or the account is deleted |
 | `link_reads` (draft) | About a day: each reading of a link, by anyone, first removes older times. Without one they stay longer. Deleted with the account |

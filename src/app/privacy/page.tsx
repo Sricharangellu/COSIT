@@ -17,13 +17,14 @@ export default async function PrivacyPage() {
       <h1 className="mt-4 text-3xl font-semibold text-slate-900">Privacy Policy</h1>
       <div className="mt-6 space-y-4 text-sm leading-6">
         <p>
-          COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, tasks and notes. It also stores
-          your account email, your profile, with your work authorization if you enter it, the date filter you last used on a page, and the views
+          COSIT stores the information you enter about your job search: companies, contacts, jobs, submissions, interviews, tasks and notes. It also
+          stores your account email, your profile, with your work authorization if you enter it, the date filter you last used on a page, and the views
           you save for a list, with the words in their filters.
         </p>
         <p>
           <strong>Other people.</strong> Your contacts are people such as recruiters and hiring managers. We store what you enter about them: name,
-          title, email, phone, LinkedIn address and notes. COSIT does not tell them.
+          title, email, phone, LinkedIn address and notes. For an interview, we store the interviewer&apos;s name and what you
+          note about it, such as feedback. COSIT does not tell them.
         </p>
         <p>
           <strong>Job links.</strong> If you paste a link to a job, COSIT&apos;s server opens that page to fill in the form. The site sees our server
@@ -98,10 +99,11 @@ export default async function PrivacyPage() {
         </p>
         <p>
           <strong>Cookies.</strong> We use cookies to keep you signed in, to show times in your time zone, and to protect the step that connects Gmail.
+          Until your browser has told us your time zone, we use the one Vercel guesses from your IP address. We do not store that guess.
         </p>
         <p>
           <strong>Deleting records.</strong> You can delete companies, contacts, jobs, submissions, tasks and activities. Submissions that were sent
-          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor, the
+          stay until your account is deleted, with their jobs, interviews and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor, the
           recruiter and the client of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
           an internal log until your account is deleted.
         </p>

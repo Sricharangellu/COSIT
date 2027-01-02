@@ -12,7 +12,8 @@ rename the heading to the date.
 - Browser tabs show the name of the job, the contact or the company
 - Delete your account yourself on Settings, with your password: at once, with everything in it, and for good. COSIT then asks Google to end its access to your
   Gmail. An account that is or was in a company's workspace is not deleted by the button; the page says whom to write to
-- The privacy page says how to delete an account, what stays after that, and what a company keeps
+- The privacy page says how to delete an account, what stays after that, and what a company keeps. It also names interviewers and your
+  notes about interviews, and the time zone guessed from the internet address
 
 **Fixed**
 - "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
