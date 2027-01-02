@@ -49,6 +49,8 @@ export async function GET(request: NextRequest) {
       refresh_token_enc: encryptToken(result.refreshToken),
       connected_at: new Date().toISOString(),
       last_synced_at: null,
+      // The first visit of the suggestions checks this mailbox, unless results of it are stored.
+      last_scanned_at: null,
       last_error: null,
     });
     if (error) {

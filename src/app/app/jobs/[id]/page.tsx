@@ -1,6 +1,7 @@
 import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,22 +41,31 @@ import { PipelineBadge } from "../../_components/status";
 import { loadChoices } from "../../_components/submission-choices";
 import { findSimilarJobs } from "../../_components/similar-jobs-data";
 
-export const metadata: Metadata = { title: "Job" };
-
 type JobRow = Job & { end_client: Pick<Company, "id" | "name"> | null };
 type SubRow = Submission & {
   vendor: Pick<Company, "id" | "name"> | null;
   recruiter: Pick<Contact, "id" | "full_name" | "phone" | "email"> | null;
 };
 
-export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+/** Once per request, for the title of the tab and the page. */
+const loadJob = cache(async (id: string) => {
+  const { supabase } = await requireUser();
+  return maybe(await supabase.from("jobs").select("*, end_client:companies(id, name)").eq("id", id).maybeSingle<JobRow>());
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  // The page itself says what went wrong.
+  const job = await loadJob(id).catch(() => null);
+  return { title: job?.title ?? "Job" };
+}
+
+export default async function JobPage({ params }: Props) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
-  const job = maybe(await supabase
-    .from("jobs")
-    .select("*, end_client:companies(id, name)")
-    .eq("id", id)
-    .maybeSingle<JobRow>());
+  const job = await loadJob(id);
   if (!job) notFound();
 
   const timeZone = await getTimeZone();

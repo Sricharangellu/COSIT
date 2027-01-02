@@ -57,6 +57,10 @@ type Stand = Pick<Submission, "status" | "pipeline_stage">;
 export const statusLabel = (status: SubmissionStatus, now?: Partial<Stand>): string =>
   moveLabel(now?.status === status && now.pipeline_stage ? moveOf({ status, pipeline_stage: now.pipeline_stage }) : MOVES.find((m) => STATUS[m] === status)!);
 
+/** The stage of a submission that was not sent yet, as the database works it out (submissions.pipeline_stage). */
+export const unsentStage = (rtr: RtrStatus, contacted: boolean): Stage =>
+  rtr === "signed" ? "rtr_signed" : rtr === "pending" ? "rtr_pending" : rtr === "declined" || contacted ? "vendor_contacted" : "new";
+
 /** The submission that got furthest. A closed one only when nothing else is left. */
 export function furthestSubmission<T extends Stand>(submissions: T[]): T | undefined {
   const order: Move[] = ["withdrawn", "rejected", ...MOVES.filter((m) => m !== "withdrawn" && m !== "rejected")];
