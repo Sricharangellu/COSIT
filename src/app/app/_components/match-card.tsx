@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardTitle, formatDate } from "@/components/ui";
 import { MIN_JUDGED, PART_LABEL, understand, type Reason, type Score } from "@/lib/job-score";
 import { JOB_STAGE_LABEL } from "@/lib/job-search";
+import { REQUIREMENTS_FORM, seenOf } from "@/lib/seen";
 import type { Job } from "@/lib/types";
 import { RequirementsForm } from "./requirements-form";
 import { ScoreBadge } from "./status";
@@ -72,6 +73,7 @@ export function RequirementsCard({ job }: { job: Job }) {
       <RequirementsForm
         key={JSON.stringify([job.skills, job.preferred_skills, job.min_years])}
         id={job.id}
+        seen={seenOf(job, REQUIREMENTS_FORM)}
         saved={{ skills: job.skills.join(", "), preferred_skills: job.preferred_skills.join(", "), min_years: job.min_years === null ? "" : String(job.min_years) }}
         found={job.description ? found : null}
       />

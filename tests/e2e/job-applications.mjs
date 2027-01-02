@@ -159,10 +159,12 @@ try {
       assert.deepEqual([await edit.getByLabel("Date sent").inputValue(), await edit.getByLabel("Confirmed on").inputValue()], ["", ""]);
       await moveTo(ann.locator("main"), "submitted", { asks: true });
       await card(ann, "Timeline").getByText("Status changed from New opportunity to Submitted").waitFor();
-      // The vendor is deleted: the history does not turn the submission into a direct application.
+      // A vendor that was deleted before 20270102000000_keep_sent_companies.sql: the history does not turn the submission into a direct application.
       const [{ id: gone }] = await sql("insert into public.companies (workspace_id, user_id, name, kind) values ($1, $2, 'Short Lived', 'vendor') returning id", [ws, uid]);
       await sql("update public.submissions set vendor_id = $1, rate = 65, rtr = 'signed'", [gone]);
+      await sql("alter table public.companies disable trigger companies_keep_sent");
       await sql("delete from public.companies where id = $1", [gone]);
+      await sql("alter table public.companies enable trigger companies_keep_sent");
       await ann.reload();
       await card(ann, "Timeline").getByText("Vendor was removed").waitFor();
       assert.deepEqual((await lines(ann, "Timeline")).slice(0, 4), ["Vendor was removed", "Vendor changed from Vendör, Inc to Short Lived", "Rate set to $65.00/hr", "RTR signed"]);

@@ -23,6 +23,7 @@ export function settingProblems(s: Settings): string[] {
   const missing = google.filter((name) => !s[name]);
   if (missing.length > 0 && missing.length < google.length) problems.push(`Gmail is half set up. Also set ${missing.join(" and ")}, or remove the others`);
   if (s.GMAIL_TOKEN_KEY && Buffer.from(s.GMAIL_TOKEN_KEY, "base64").length !== 32) problems.push("GMAIL_TOKEN_KEY must be 32 bytes in base64");
+  if (s.AUTH_LIMIT_KEY && Buffer.from(s.AUTH_LIMIT_KEY, "base64").length !== 32) problems.push("AUTH_LIMIT_KEY must be 32 bytes in base64");
   if (environmentOf(s) === "production") {
     for (const name of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SITE_URL"]) {
       const value = s[name] ?? "";
@@ -38,4 +39,6 @@ export function settingProblems(s: Settings): string[] {
 export function checkSettings(s: Settings): void {
   const problems = settingProblems(s);
   if (problems.length) throw new Error(`COSIT cannot be built with these settings:\n- ${problems.join("\n- ")}`);
+  // No reason to stop: without the key, COSIT works as it did before the limits existed.
+  if (environmentOf(s) === "production" && !s.AUTH_LIMIT_KEY) console.warn("AUTH_LIMIT_KEY is not set, so COSIT itself does not limit sign-in tries. See docs/engineering/RUNBOOK.md.");
 }

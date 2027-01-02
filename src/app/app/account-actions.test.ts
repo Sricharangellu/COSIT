@@ -6,7 +6,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedIn = vi.hoisted(() => ({ requireUser: vi.fn() }));
+const tooManyTries = vi.hoisted(() => vi.fn(async (): Promise<object | null> => null));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => signedIn);
+vi.mock("@/lib/auth-limit", () => ({ tooManyTries }));
 
 import { cookielessClient } from "@/lib/password-reset";
 import { changePassword, signOutOtherDevices } from "./account-actions";

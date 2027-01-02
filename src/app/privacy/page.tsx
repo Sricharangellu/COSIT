@@ -92,12 +92,17 @@ export default async function PrivacyPage() {
           addresses of pages you open, which can contain words you searched or filtered for.
         </p>
         <p>
+          <strong>Sign-in limits.</strong> When these are switched on, we count tries to sign in, sign up, and reset or change a password, so that
+          nobody can guess without end. We store coded forms of your IP address, and of your email or account number, that nobody can read without
+          our key. Counts older than a day are deleted when someone next tries.
+        </p>
+        <p>
           <strong>Cookies.</strong> We use cookies to keep you signed in, to show times in your time zone, and to protect the step that connects Gmail.
         </p>
         <p>
           <strong>Deleting records.</strong> You can delete companies, contacts, jobs, submissions, tasks and activities. Submissions that were sent
-          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor and the
-          recruiter of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
+          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor, the
+          recruiter and the client of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
           an internal log until your account is deleted.
         </p>
         <p>

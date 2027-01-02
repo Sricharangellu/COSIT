@@ -74,7 +74,8 @@ export function ActionForm({
   const [handled, setHandled] = useState(state);
   if (state !== handled) {
     setHandled(state);
-    if (state.ok) setDirty(false);
+    // What was typed while the save ran is not saved yet, so the button stays on.
+    if (state.ok && (edited === null || resetOnSuccess)) setDirty(false);
   }
   useEffect(() => {
     if ((state.ok && resetOnSuccess) || (state.error && resetOnError)) ref.current?.reset();
@@ -122,7 +123,7 @@ export function ActionForm({
         if (e.key === "Enter" && e.target instanceof HTMLSelectElement) e.preventDefault();
       }}
     >
-      <FormContext value={{ id, pending, clean: requireChanges && !dirty, saved: !stale && state.ok, fieldErrors: fieldErrors ?? {}, conflict, confirm, similar }}>{children}</FormContext>
+      <FormContext value={{ id, pending, outcome: state, clean: requireChanges && !dirty, saved: !stale && state.ok, fieldErrors: fieldErrors ?? {}, conflict, confirm, similar }}>{children}</FormContext>
       {!stale && state.error && (!state.fieldErrors || noField) ? (
         <div role="alert" className="mt-3 text-sm text-red-700">
           <p>{state.error}</p>
@@ -137,6 +138,18 @@ export function ActionForm({
             </div>
           ) : null}
         </div>
+      ) : null}
+      {/* Stays while the person types, so that they can compare and copy. */}
+      {state.newer?.length ? (
+        <section aria-label="Saved elsewhere" className="mt-3 space-y-2 rounded-md border border-slate-200 p-3 text-sm">
+          <p className="text-slate-700">Your text is still in the form. Saving again replaces this newer text:</p>
+          {state.newer.map(({ label, value }) => (
+            <div key={label}>
+              <p className="font-medium text-slate-900">{label}</p>
+              <p className="max-h-40 overflow-y-auto wrap-anywhere whitespace-pre-wrap text-slate-700">{value || "Empty"}</p>
+            </div>
+          ))}
+        </section>
       ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (
         <div role="status" className="mt-3 text-sm">

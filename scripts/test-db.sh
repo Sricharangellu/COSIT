@@ -71,6 +71,8 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/job_intake_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/resume_files_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_integrity_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_workflow_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/kept_companies_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/auth_limits_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/search_views_test.sql
 
 # Eight people pressing "Add" at the same moment, in eight connections. Each keeps its transaction open for a moment, so that they overlap.
@@ -101,3 +103,39 @@ SQL
 at_once "the same vendor" "status" "'submitted'"
 at_once "the same exception" "duplicate_of, duplicate_reason" "(select id from public.submissions where duplicate_of is null), 'Asked again'"
 echo "Simultaneous submissions passed"
+
+# A company is deleted while another connection, which is not finished yet, makes it the vendor or the client of a sent submission.
+# The delete has to wait and then refuse, or the submission loses who sent the person, or where to.
+RACED="'10000000-0000-0000-0000-0000000000f2'"
+sent_meanwhile() { # <what> <statement of the other connection>
+  local output pid
+  output=$(mktemp)
+  psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -o /dev/null <<SQL
+set session_replication_role = replica; -- a sent submission cannot be deleted
+delete from public.submissions where user_id = '00000000-0000-0000-0000-0000000000f1';
+set session_replication_role = origin;
+update public.jobs set end_client_id = null where id = '30000000-0000-0000-0000-0000000000f1';
+delete from public.companies where id = $RACED;
+insert into public.companies (id, user_id, workspace_id, name) select $RACED, user_id, workspace_id, 'Raced' from public.companies where id = '10000000-0000-0000-0000-0000000000f1';
+insert into public.submissions (user_id, workspace_id, job_id) select user_id, workspace_id, id from public.jobs where id = '30000000-0000-0000-0000-0000000000f1';
+$3
+SQL
+  psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -o /dev/null -c "begin" -c "$2" -c "select pg_sleep(1)" -c "commit" &
+  pid=$!
+  for _ in $(seq 50); do
+    [[ $(psql -d "$DB" -XAtqc "select count(*) from pg_stat_activity where datname = current_database() and query like 'select pg_sleep(1)%'") == 1 ]] && break
+    sleep 0.05
+  done
+  psql -d "$DB" -Xq -v VERBOSITY=sqlstate -c "delete from public.companies where id = $RACED" > "$output" 2>&1 || true
+  wait "$pid"
+  if ! grep -q 'P0001' "$output" || [[ $(psql -d "$DB" -XAtqc "select count(*) from public.companies where id = $RACED") != 1 ]]; then
+    echo "Deleted at the same moment, $1: not refused" >&2; cat "$output" >&2; rm -f "$output"; return 1
+  fi
+  rm -f "$output"
+}
+RACER="where user_id = '00000000-0000-0000-0000-0000000000f1'"
+SEND="update public.submissions set status = 'submitted', submitted_at = now() $RACER"
+sent_meanwhile "a submission through it is sent" "$SEND" "update public.submissions set vendor_id = $RACED $RACER;"
+sent_meanwhile "a submission to its job is sent" "$SEND" "update public.jobs set end_client_id = $RACED $RACER;"
+sent_meanwhile "a submission that was sent is added to its job" "insert into public.submissions (user_id, workspace_id, job_id, status, submitted_at) select user_id, workspace_id, id, 'submitted', now() from public.jobs $RACER" "delete from public.submissions $RACER; update public.jobs set end_client_id = $RACED $RACER;"
+echo "Companies of sent submissions are kept"

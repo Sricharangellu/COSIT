@@ -8,9 +8,11 @@ import { jobSearchEnabled } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
 import { skillKey } from "@/lib/job-score";
+import { REQUIREMENTS_FORM } from "@/lib/seen";
 import { factSchema, lookingForSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
 import { ReadError } from "@/lib/query";
 import { all } from "./_components/search-data";
+import { openEdit } from "./_lib/action-helpers";
 import { companyIds } from "./_lib/company-ids";
 
 // Importing jobs, and what the person looks for and can show. Every action checks the user and the setting first.
@@ -56,9 +58,11 @@ export async function saveRequirements(_: FormState, formData: FormData): Promis
   if (formData.has("$read")) return { error: "Nothing was saved. Reload the page, then read the description again." };
   const parsed = parseForm(requirementsSchema, formData);
   if (parsed.error) return parsed.error;
-  const { data, error } = await supabase.from("jobs").update(parsed.data).eq("id", id).select("id");
-  if (error) return failure(error);
-  return data.length ? saved("Saved.") : GONE;
+  const edit = await openEdit(supabase, "jobs", id, formData, parsed.data, REQUIREMENTS_FORM, { refill: false });
+  if (edit.refused) return edit.refused;
+  const { error, refused } = await edit.save();
+  if (refused) return refused;
+  return error ? failure(error) : saved("Saved.");
 }
 
 export async function importJobs(_: FormState, formData: FormData): Promise<FormState> {

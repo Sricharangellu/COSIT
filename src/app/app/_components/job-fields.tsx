@@ -42,7 +42,7 @@ export function JobFields({
         <Input id={`${p}-duration`} name="duration" placeholder="12 months" defaultValue={of("duration")} />
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
-        <Select id={`${p}-status`} name="status" defaultValue={of("status") || "open"}>
+        <Select id={`${p}-status`} name="status" data-saved={of("status") || "open"} defaultValue={of("status") || "open"}>
           {JOB_STATUSES.map((s) => (
             <option key={s} value={s}>
               {JOB_STATUS_LABEL[s]}
@@ -65,7 +65,7 @@ export function JobFields({
       </Field>
       {editing ? (
         <Field label="End client" htmlFor={`${p}-end_client_id`} hint="The company you'd actually work for.">
-          <Select id={`${p}-end_client_id`} name="end_client_id" defaultValue={of("end_client_id")}>
+          <Select id={`${p}-end_client_id`} name="end_client_id" data-saved={of("end_client_id")} defaultValue={of("end_client_id")}>
             <option value="">Unknown / not disclosed</option>
             <CompanyOptions companies={companies} kinds={["client", "employer"]} current={value.end_client_id as string | null} />
           </Select>
@@ -85,7 +85,7 @@ export function JobFields({
         <Input id={`${p}-location`} name="location" placeholder="Dallas, TX" defaultValue={of("location")} />
       </Field>
       <Field label="Work mode" htmlFor={`${p}-work_mode`} hint={hint("work_mode")}>
-        <Select id={`${p}-work_mode`} name="work_mode" defaultValue={of("work_mode")}>
+        <Select id={`${p}-work_mode`} name="work_mode" data-saved={of("work_mode")} defaultValue={of("work_mode")}>
           <option value="">Not specified</option>
           {WORK_MODES.map((m) => (
             <option key={m} value={m}>
@@ -95,7 +95,7 @@ export function JobFields({
         </Select>
       </Field>
       <Field label="Employment type" htmlFor={`${p}-employment_type`} hint={hint("employment_type")}>
-        <Select id={`${p}-employment_type`} name="employment_type" defaultValue={of("employment_type")}>
+        <Select id={`${p}-employment_type`} name="employment_type" data-saved={of("employment_type")} defaultValue={of("employment_type")}>
           <option value="">Not stated</option>
           {EMPLOYMENT_TYPES.map((t) => (
             <option key={t} value={t}>
@@ -112,7 +112,7 @@ export function JobFields({
           <Input id={`${p}-salary_max`} name="salary_max" inputMode="decimal" defaultValue={of("salary_max")} />
         </Field>
         <Field label="Per" htmlFor={`${p}-salary_unit`}>
-          <Select id={`${p}-salary_unit`} name="salary_unit" defaultValue={of("salary_unit") || "annual"}>
+          <Select id={`${p}-salary_unit`} name="salary_unit" data-saved={of("salary_unit") || "annual"} defaultValue={of("salary_unit") || "annual"}>
             <option value="annual">Year</option>
             <option value="hourly">Hour</option>
           </Select>

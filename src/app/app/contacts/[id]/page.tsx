@@ -8,6 +8,7 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-for
 import { Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { CLOSED_STATUSES } from "@/lib/domain";
+import { CONTACT_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, Task } from "@/lib/types";
 import { archiveContactQuestion, count, earlierCompanies, isRecruiterTitle } from "@/lib/vendors";
 import { archiveContact, deleteContact, updateContact } from "../../contact-actions";
@@ -17,6 +18,7 @@ import { loadCompanyChoices } from "../../_components/company-data";
 import { ContactFields } from "../../_components/contact-fields";
 import { all } from "../../_components/search-data";
 import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
+import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 
 type Row = Contact & { company: Pick<Company, "id" | "name" | "kind"> | null };
@@ -140,6 +142,7 @@ export default async function ContactPage({ params }: Props) {
       <Details summary="Edit contact details">
         <ActionForm requireChanges action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <SeenField seen={seenOf(contact, CONTACT_FORM)} />
           <ContactFields value={contact} companies={companies} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

@@ -9,17 +9,38 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { requireUser } = await import("@/lib/auth");
+const { COMPANY_FORM, seenOf } = await import("@/lib/seen");
 const { archiveCompany, createCompany, deleteCompany, updateCompany } = await import("./company-actions");
 
 startEachTest();
 
 describe("deleteCompany", () => {
+  beforeEach(() => void (db.tables.submission_list = []));
   const remove = () => deleteCompany({}, form({ id: VENDOR }));
 
   it("refuses while a submission was sent through it, and says what to do", async () => {
     submission().submitted_at = SENT_AT;
-    expect((await remove()).error).toMatch(/^Nothing was deleted\. You were sent to a job through this company.*Archive it instead.*change the vendor of that submission first/);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. This company is the vendor of a submission that was sent.*Archive it instead\..*choose another vendor for that submission\.$/);
     expect(db.tables.companies).toHaveLength(1);
+  });
+  it("refuses while it is the client of a sent submission, and takes nothing off the history", async () => {
+    submission().vendor_id = null;
+    db.tables.submission_list = [{ id: ID, end_client_id: VENDOR, submitted_at: SENT_AT }];
+    db.tables.activities = [{ id: "call", company_id: VENDOR, contact_id: "c1", job_id: null, submission_id: null }];
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. This company is the client of a submission that was sent.*Archive it instead\..*choose another end client for that job\.$/);
+    expect(db.tables.companies).toHaveLength(1);
+    expect(db.tables.activities[0]).toMatchObject({ company_id: VENDOR });
+  });
+  it("deletes nothing when that cannot be read", async () => {
+    db.refuse = (table) => (table === "submission_list" ? "57014" : null);
+    expect((await remove()).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
+    expect(db.tables.companies).toHaveLength(1);
+  });
+  it("passes on the refusal of the database, and asks to try again after a deadlock", async () => {
+    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "P0001" : null);
+    expect((await remove()).error).toBe("refused by the test");
+    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "40P01" : null);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. .*changed at the same moment\. Try again\.$/);
   });
   it("explains the clash with a direct application that was added at the same moment", async () => {
     db.refuse = (table, change) => {
@@ -101,6 +122,8 @@ describe("saving a company", () => {
   const rpc = vi.fn<(name: string, values: Row) => Promise<Answer>>(async () => (found ? { data: found, error: null } : { data: null, error: { code: "57014", message: "x" } }));
   const match = (more: Row = {}) => ({ id: VENDOR, name: "TechStaff", kind: "vendor", archived: false, reason: "Same name", ...more });
   const vendor = { name: "Tech Staff, Inc.", kind: "vendor", website: "" };
+  /** An edit form that was opened a moment ago. */
+  const opened = (values: Record<string, string>) => form({ $seen: seenOf(db.tables.companies![0]!, COMPANY_FORM), ...values });
   beforeEach(() => {
     found = [];
     rpc.mockClear();
@@ -134,19 +157,51 @@ describe("saving a company", () => {
   it("saves nothing when it cannot be checked", async () => {
     found = null;
     expect((await createCompany({}, form(vendor))).error).toMatch(/^We couldn't check for a similar company\. Nothing was saved\..*Reference: abcd1234/);
-    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).error).toMatch(/Nothing was saved/);
+    expect((await updateCompany({}, opened({ ...vendor, id: VENDOR }))).error).toMatch(/Nothing was saved/);
     expect(db.tables.companies).toMatchObject([{ name: "TechStaff" }]);
   });
   it("asks when renaming, only about what changed", async () => {
     found = [match({ id: ID, name: "Tech Staff" })];
-    await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
+    await updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
     expect(rpc).not.toHaveBeenCalled();
-    expect((await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", website: "https://x.invalid" }))).similar).toHaveLength(1);
+    expect((await updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", website: "https://x.invalid" }))).similar).toHaveLength(1);
     expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "", p_website: "https://x.invalid", p_except: VENDOR });
-    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).similar).toHaveLength(1);
+    expect((await updateCompany({}, opened({ ...vendor, id: VENDOR }))).similar).toHaveLength(1);
     expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "Tech Staff, Inc.", p_website: null, p_except: VENDOR });
     expect(db.tables.companies).toMatchObject([{ name: "TechStaff", location: "Plano" }]);
-    expect(await updateCompany({}, form({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
+    expect(await updateCompany({}, opened({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
+  });
+  it("does not overwrite what was saved elsewhere, and shows the newer text beside what was typed", async () => {
+    Object.assign(db.tables.companies![0]!, { notes: "Old", phone: "1", updated_at: "a" });
+    const page = opened({ id: VENDOR, name: "TechStaff", kind: "vendor", notes: "Mine", phone: "1", location: "Plano" });
+    Object.assign(db.tables.companies![0]!, { notes: "Newer", phone: "2", updated_at: "b" });
+    expect(await updateCompany({}, page)).toEqual({
+      error: "Nothing was saved. Changed elsewhere after you opened this form: Notes and Phone. Check the form, then save again.",
+      newer: [{ label: "Notes", value: "Newer" }],
+      seen: { notes: expect.stringMatching(/^[0-9a-f]{16}$/), phone: expect.stringMatching(/^[0-9a-f]{16}$/) },
+    });
+    expect(db.tables.companies![0]).toMatchObject({ notes: "Newer", phone: "2" });
+    expect(db.tables.companies![0]).not.toHaveProperty("location");
+  });
+  it("asks about a change elsewhere before it asks about a similar company", async () => {
+    found = [match({ id: ID })];
+    const page = opened({ ...vendor, id: VENDOR });
+    db.tables.companies![0]!.name = "Renamed elsewhere";
+    expect((await updateCompany({}, page)).error).toMatch(/^Nothing was saved\. Changed elsewhere .*: Name\./);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("sees a save at the same moment, and lets one pass that is about something else", async () => {
+    const row = db.tables.companies![0]!;
+    const edit = () => updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
+    db.meanwhile = () => Object.assign(row, { location: "Austin", updated_at: "b" });
+    expect((await edit()).error).toMatch(/: Location\. Check the form, then save again\./);
+    db.meanwhile = () => Object.assign(row, { archived_at: SENT_AT, updated_at: "c" });
+    expect(await edit()).toEqual({ ok: true });
+    expect(row).toMatchObject({ location: "Plano", archived_at: SENT_AT });
+  });
+  it("saves nothing from a page that does not say what it showed", async () => {
+    for (const $seen of ["", "x", "[]", "{}"]) expect((await updateCompany({}, form({ ...vendor, id: VENDOR, $seen }))).error).toMatch(/^Nothing was saved\..*reload the page/);
+    expect(db.tables.companies).toMatchObject([{ name: "TechStaff" }]);
   });
   it("is archived, and brought back from the question", async () => {
     await archiveCompany({}, form({ id: VENDOR, $archive: "1" }));

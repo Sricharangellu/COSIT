@@ -88,8 +88,32 @@ the GitHub account, so renaming the account needs a change there.
 | Supabase secret keys | Supabase → Project Settings → API Keys | COSIT uses none. Replace a leaked one at once: it skips every access rule |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud → the OAuth client, then Vercel, then redeploy | Connected people stay connected |
 | `GMAIL_TOKEN_KEY` | A new value in Vercel (`openssl rand -base64 32`), then redeploy | Everyone must disconnect and connect Gmail again |
+| `AUTH_LIMIT_KEY` | [Limit sign-in tries](#limit-sign-in-tries), from step 2 | Counts start again |
 
 Put keys directly into the dashboards, never into a chat, a ticket or the repository.
+
+## Limit sign-in tries
+
+COSIT can refuse too many tries to sign in, sign up, or reset or change a password. The numbers are in `auth_limits()` in
+`20270102010000_auth_limits.sql`. **Off** until all steps are done. Each step on live needs the owner's yes.
+
+1. [Back up and test the restore](#back-up-and-restore). Then apply `20270102000000_keep_sent_companies.sql` and `20270102010000_auth_limits.sql`, in this order, and
+   [mark them as applied](../architecture/EDD.md#mark-a-migration-as-applied).
+2. On your own computer: `node scripts/auth-limit-key.mjs`. It shows a new key once, and one SQL statement. The statement holds no secret.
+3. Run the statement in Supabase → SQL Editor.
+4. Save the key in Vercel as `AUTH_LIMIT_KEY`, as a sensitive value, and redeploy. The test version has its own database, so it gets its own key and statement.
+5. Check it on the test version first: eleven sign-ins with a wrong password and an invented email. The eleventh must say "Too many tries". Then
+   look at `app_errors`: no `auth_limit_not_set_up` and no `no_visitor_address`.
+
+| You see in `app_errors` | It means |
+| --- | --- |
+| `auth_limit_not_set_up` | The key is in Vercel, the statement is not in this database. Nothing is limited |
+| `42501` at "sign in" | Key and statement do not belong together. Nothing is limited |
+| `no_visitor_address` | The server does not know where the try came from. Then only changing a password is limited, and the count for one account is still reported |
+| `many_tries_for_one_account` | More than 100 tries for one account within an hour. Nobody is locked out. Look at the sign-in log in Supabase |
+
+**Off in an emergency,** at once: `delete from public.auth_limit_key;`. Or remove `AUTH_LIMIT_KEY` in Vercel and redeploy. When counting itself fails,
+people can still sign in, and the error is recorded.
 
 ## Back up and restore
 
