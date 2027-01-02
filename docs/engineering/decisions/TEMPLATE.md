@@ -1,4 +1,4 @@
-# 0000: <decision in one sentence>
+# <decision in one sentence>
 
 | | |
 | --- | --- |
@@ -15,13 +15,16 @@
 <!-- Each option in a line or two. Then each agent run: role, its own vote, main reason. Only runs that took place. -->
 
 ## Who took part
-<!-- Agents the session offered. Then each run: agent, role, rounds. Roles held together. Views that were missing. Lead only, if no agent could be started. -->
+| Agent | Role | Date | Commit read | Own vote or verdict |
+| --- | --- | --- | --- | --- |
+<!-- One row for each run that took place, such as: | `backend-engineer` | Voter, 2 rounds | 2027-01-02 | `eb9700c` | A, kept in round 2 |
+Below: agents the session offered, roles held together, views that were missing, runs on a later version. Lead only, if no agent could be started. -->
 
 ## Debate
 <!-- Strongest objections, answers, who changed their mind and why. -->
 
 ## Evaluator
-<!-- Claims checked, with result. Accept, change or reject. -->
+<!-- Claims checked, with result. Accept, change or reject. If the design changed afterwards: who looked at the new version, or "nobody". -->
 
 ## Red team
 <!-- Weakness, and the answer to it. "Not part of Standard" if skipped. No details of weaknesses that are still open. -->

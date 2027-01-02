@@ -12,7 +12,8 @@ Return the design to the orchestrator.
   `docs/decisions/DECISIONS.md` and the code involved.
 - Identify existing components that can be reused, and everything else that uses what will change.
 - Design modular solutions that scale to the need we can show, not to an imagined one. Choose the simplest that meets the criteria.
-- Define database schemas, relationships and access policies.
+- Define database schemas, relationships and access policies. Read `.claude/skills/supabase-postgres-best-practices/SKILL.md` first, and for anything with AI
+  `.claude/skills/enterprise-ai-architecture/SKILL.md`. Say in the report which you read.
 - Define contracts and integration boundaries. COSIT has no public API: its contracts are server actions and database functions.
 - Evaluate security, performance and scalability: many people at once, a call that fails, a list over 1,000 rows.
 - Identify migration and backward-compatibility risks. The running version must keep working after the database change.

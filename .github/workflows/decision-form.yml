@@ -1,0 +1,36 @@
+# Is the mode named, and the record there? Form only. Rules: docs/engineering/DECISION_ENGINE.md
+name: Decision form
+
+on:
+  pull_request:
+    # "edited", because the mode stands in the description.
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: decision-form-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  form:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge result, so that older branches have the script too. All history, to compare with the base.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node --test scripts/check-decision.test.mjs
+      - run: node scripts/check-decision.mjs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BODY: ${{ github.event.pull_request.body }}

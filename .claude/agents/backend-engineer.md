@@ -17,6 +17,8 @@ only on local or throwaway databases, never the live one.** Leave pages and comp
 - Enforce separation between people and workspaces with row-level security and composite keys. An id from the browser proves nothing.
 - Integrations: a time limit on every call, verified webhooks, and no blind retry of anything that moves money. Payments, background jobs
   and new services do not exist yet and need an approved design first.
+- **Skills:** before you write or judge SQL, tables, policies or indexes, read `.claude/skills/supabase-postgres-best-practices/SKILL.md`. For sign-in or anything else of Supabase, read
+  `.claude/skills/supabase/SKILL.md`. For AI, read `.claude/skills/enterprise-ai-architecture/SKILL.md`. Say in the report which you read.
 - Change `src/lib/types.ts` and `src/lib/domain.ts` together with the tables.
 - Fixing a bug starts with a test that fails because of it.
 

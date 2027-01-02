@@ -71,21 +71,17 @@ Each step still needs its own plan, and each merge and release its own yes.
 
 ### Before the first invitations
 
-Decided by the owner on Jan 1, 2027 (PRD section 22). These steps come before any outside consultant is invited, in this order:
+The owner decided the goal and the scope on Jan 1, 2027 (PRD section 22), and the order on Jan 2, 2027. The eight steps, their cards and what has to
+be true before the first invitation are in [record 0002](../engineering/decisions/0002-order-of-work.md). In short:
 
-1. Make CI green again: an interview test broke when the year changed to 2027. Finish Trello card 33, so the migration history of the live
-   database and the documents agree.
-2. Setup and security: own domain and email service (card 5); Supabase Pro with daily backups and a monthly restore test (card 13);
-   two-step sign-in on Supabase, Vercel, GitHub and Google (card 8); GitHub secret scanning and push protection; a stronger password rule
-   and limits of COSIT's own on sign-in and sign-up; start Google's verification of the Gmail scope; deleting one's own account (card 15);
-   deleting accounts after 18 months without a sign-in, with two warning emails first.
-3. Priority one (PRD 22.4): jobs linked to the vendor who sent them, the Gmail add-on with "Add job to COSIT", and the page of job suggestions.
-4. "Was I already submitted?", reminders outside the app, a calendar view, and the vendor relationship basics (PRD 22.5).
-5. The privacy page matches the code (card 24) and describes the job search. Then switch the job search on.
-6. Fix the open bugs of cards 23, 27, 28 and 31.
-7. Lock `main` and `test` on GitHub, and apply live migrations through CI after the owner's yes.
-8. Fold `ROADMAP.md`, `DEVELOPMENT_PLAN.md` and the engineering framework into `PRD.md`, `PROJECT_STATUS.md` and `DECISIONS.md`.
-9. Invite 10 to 20 consultants and count the three success measures (PRD 22.3) every week.
+1. Baseline: checks green, branches locked, a tested backup, two-step sign-in, domain and email.
+2. Protect what people save, with limits on sign-in and sign-up.
+3. Delete one's own account, and a privacy page that matches the code. Then switch the job search on.
+4. "Was I already submitted?"
+5. Jobs from vendor emails.
+6. The Gmail add-on.
+7. Follow-up: reminders, calendar, vendor relationships, the three success measures, deletion after 18 months without a sign-in.
+8. Remaining bugs, fewer plan documents, live changes through CI. Then invite 10 to 20 consultants.
 
 ### After the first invitations, before charging money
 

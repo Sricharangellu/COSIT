@@ -27,7 +27,7 @@ GitHub always opens these against the default branch, `main`, whatever `target-b
 
 1. Read what changed, wait for green CI and try the preview if Vercel builds one.
 2. Merge into `main` with **Create a merge commit**. This releases to the live site, so it needs the owner's yes like any release.
-3. Bring `main` back into `dev` with a pull request from a short-lived branch.
+3. Bring `main` back into `dev` with a pull request from a short-lived branch. Its description says `Mode: Fast, because it only brings main back into dev`.
 
 If one arrives as `dependabot/...` instead, the branch flow check refuses it, and merging it anyway would not reach the live site.
 Make a branch with an allowed name from it, open a pull request into `main` from that, and close the first one:
@@ -46,6 +46,7 @@ The repository is public, so GitHub can lock `main` and `test` for free. **That 
   merge commit from `test`, `hotfix/*` or a revert. It needs "Automatically expose System Environment Variables" on in Vercel. If a build
   was skipped by mistake: [RUNBOOK.md](engineering/RUNBOOK.md#the-live-site-stays-old-after-a-merge).
 - **Branch flow check** (GitHub Actions): turns red on a pull request from the wrong branch, or a direct push.
+- **Decision form** (GitHub Actions): turns red on a pull request without its decision mode, or without the record it needs ([DECISION_ENGINE.md](engineering/DECISION_ENGINE.md), section 6).
 - **Local hook**: rejects `git push` to `main` or `test`. It is switched on by `npm install`.
 
 These can be bypassed by someone who means to (web editor, `--no-verify`, editing the guard files).

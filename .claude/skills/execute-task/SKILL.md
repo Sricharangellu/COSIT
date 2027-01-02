@@ -16,4 +16,4 @@ Work on: $ARGUMENTS
 6. **Review.** Read your own diff. Every change to code also gets a separate `code-reviewer`. If access, policies or server actions changed, apply the checklist in `.claude/agents/security-engineer.md`.
 7. **Document.** Add a line to `CHANGELOG.md`, and update only the other documents that are no longer true.
 8. **Report** what is done against each criterion, what was not tested, and what is left. Ask before committing or pushing, unless
-   the user already said to.
+   the user already said to. The pull request names the mode, and the record if there is one.
