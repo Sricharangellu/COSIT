@@ -128,7 +128,8 @@ export function describeEvent(e: JobEvent, changes: JobEvent[] = []): Part[] {
     case "override":
       return [`Added although a submission existed. Reason: ${e.new_value}`];
     case "deleted":
-      return [`Submission deleted: ${e.old_value}, last status ${statusLabel(e.new_value)}`];
+      // Its other events are gone with it, so which of the stages before sending it had is not known.
+      return [`Submission deleted: ${e.old_value}, ${e.new_value === "prospect" ? "not sent" : `last status ${statusLabel(e.new_value)}`}`];
     case "interview":
       return interview(e.old_value, e.new_value);
     default:

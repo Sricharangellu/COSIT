@@ -73,7 +73,7 @@ const SENTENCES: Record<JobEvent["kind"], [string | null, string | null, Part[]]
   ],
   notes: [[null, null, ["Notes updated"]]],
   override: [[null, "The first one expired", ["Added although a submission existed. Reason: The first one expired"]]],
-  deleted: [["Acme", "prospect", ["Submission deleted: Acme, last status New opportunity"]]],
+  deleted: [["Acme", "prospect", ["Submission deleted: Acme, not sent"]]],
   interview: [
     [null, "scheduled 2026-12-30T15:00:00Z", ["Interview scheduled for ", { at: "2026-12-30T15:00:00Z" }]],
     ["scheduled 2026-12-30T15:00:00Z", "scheduled 2026-12-31T15:00:00Z", ["Interview moved from ", { at: "2026-12-30T15:00:00Z" }, " to ", { at: "2026-12-31T15:00:00Z" }]],
@@ -162,7 +162,7 @@ describe("jobHistory", () => {
   });
   it("holds the changes of the job and of its submissions, newest first, each with a link to its submission, and the person", () => {
     expect(lines(event("stage", null, "discovered", own), event("status", null, "prospect", { submission_id: "a" }), event("status", null, "submitted", { submission_id: "b", actor_id: null }), event("deleted", "Apex", "prospect", own))).toEqual([
-      ["Submission deleted: Apex, last status New opportunity", null, "you"],
+      ["Submission deleted: Apex, not sent", null, "you"],
       ["Submission added as Submitted", about("b", "without a vendor"), "unknown"],
       ["Submission added as New opportunity", about("a", "Acme"), "you"],
       ["Job added", null, "you"],

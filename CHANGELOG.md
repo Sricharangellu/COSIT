@@ -11,11 +11,11 @@ rename the heading to the date.
 - Browser tabs show the name of the job, the contact or the company
 
 **Fixed**
-- "Suggested from Gmail" opens with what earlier checks found and reads Gmail only when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
+- "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
 - A contact without a company whose title says recruiter is listed under Recruiters
-- The history of a job names the stage a submission had, such as "RTR pending", instead of "New opportunity", from the changes it recorded
-- Settings says "No complete sync yet" instead of "never", because emails of saved suggestions can be logged already
-- A suggested contact gets the company that a colleague at the same address signs with. Colleagues who sign with different names leave it empty
+- The history of a job names the stage a submission had, such as "RTR pending", instead of "New opportunity", from the changes it recorded. A deleted one that was not sent says "not sent"
+- Settings says "No complete sync since you connected Gmail" instead of "never", because emails of saved suggestions can be logged already
+- A suggested contact gets the company that a colleague at the same address signs with. Names that do not resemble the address are ignored, and different names leave it empty
 
 ## Dec 31, 2026: submissions table, vendors and search
 

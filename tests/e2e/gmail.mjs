@@ -24,7 +24,7 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await api.pool.query("insert into public.gmail_connections (user_id, google_email, refresh_token_enc) select id, 'ann@gmail.com', $1 from auth.users", [seal("token")]);
 
   await ann.goto(`${base}/app/settings`);
-  await ann.getByText("No complete sync yet.").waitFor();
+  await ann.getByText("No complete sync since you connected Gmail.").waitFor();
   await ann.goto(`${base}/app/contacts/suggestions`);
   const card = (email) => ann.getByRole("listitem").filter({ hasText: email });
   const values = (email) => Promise.all(["Name", "Title", "Company", "Phone"].map((l) => card(email).getByLabel(l).inputValue()));
@@ -115,8 +115,8 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
 
   // Back brings what the check found, and nothing found is no reason to read Gmail again.
   const last = await query("select last_scanned_at from public.gmail_connections");
-  await ann.getByRole("link", { name: "Contacts", exact: true }).first().click();
-  await ann.waitForURL(/\/app\/contacts(\?|$)/);
+  await ann.getByRole("link", { name: "Recruiters", exact: true }).first().click();
+  await ann.waitForURL(/\/app\/contacts\?/);
   await ann.goBack();
   await ann.getByText(/^Found by your checks so far/).waitFor();
   await card("omar@genesis10.com").waitFor();

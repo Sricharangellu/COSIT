@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  collectSenders, contactDeduplicator, contactExtractor, findRecruiters, formatPhone, mayOpen, nameNormalizer, senderClassifier, siteOfWebsite,
-  type MailMessage, type SavedCompany, type SavedContact,
+  collectSenders, contactDeduplicator, contactExtractor, findRecruiters, formatPhone, mayOpen, mergeChecks, nameNormalizer, senderClassifier, siteOfWebsite,
+  type MailMessage, type SavedCompany, type SavedContact, type Suggestion,
 } from "./recruiters";
 
 // All people, addresses and numbers are invented, except the addresses the owner asked to leave out.
@@ -374,10 +374,57 @@ describe("the company of a colleague", () => {
     expect(of(find([signed("Rita Verma", "Northpeak Staffing"), omar]), "omar@northpeak.com")).toEqual(["Northpeak Staffing", "known_domain"]);
     expect(of(find([signed("Rita Verma", "Northpeak Staffing"), omar], [], [{ name: "NP", website: "https://northpeak.com" }]), "omar@northpeak.com")).toEqual(["NP", "saved_company"]);
   });
+  it("does not count when the name has nothing to do with the address, or the address is at another part of a shared domain", () => {
+    expect(of(find([signed("Rita Verma", "Evil Staffing LLC"), omar]), "omar@northpeak.com")).toEqual([null, null]);
+    const at = (m: { from: string }, domain: string) => ({ ...m, from: m.from.replace("northpeak.com", domain) });
+    expect(of(find([at(signed("Rita Verma", "Northpeak Staffing"), "northpeak.firm.in"), at(omar, "other.firm.in")]), "omar@other.firm.in")).toEqual([null, null]);
+  });
+  it("fits an address that adds to the name", () => {
+    const at = (m: { from: string }) => ({ ...m, from: m.from.replace("northpeak.com", "quantumpeakit.com") });
+    expect(of(find([at(signed("Rita Verma", "Quantum Peak Technologies")), at(omar)]), "omar@quantumpeakit.com")).toEqual(["Quantum Peak Technologies", "known_domain"]);
+  });
   it("does not count when colleagues sign with different names, nor for private addresses", () => {
     expect(of(find([signed("Rita Verma", "Northpeak Staffing"), signed("Lena Koch", "Northpeak Solutions"), omar]), "omar@northpeak.com")).toEqual([null, null]);
     const mail = (m: { from: string }) => ({ ...m, from: m.from.replace("northpeak.com", "gmail.com") });
     expect(of(find([mail(signed("Rita Verma", "Northpeak Staffing")), mail(omar)]), "omar@gmail.com")).toEqual([null, null]);
+  });
+});
+
+describe("what a check changes in the stored result", () => {
+  const person = (email: string, more: Partial<Suggestion> = {}): Suggestion => ({ email, senderName: "", kind: "recruiter", exclusion: null, confidence: 50, name: null, title: null, titleSource: null, company: null, companySource: null, phone: null, count: 1, lastAt: "2026-06-01T00:00:00Z", lastSubject: "", youReplied: false, unread: false, ...more });
+  const omar = "omar@northpeak.com";
+  const signer = (company: string, name = "rita") => person(`${name}@northpeak.com`, { title: "Recruiter", company, companySource: "signature" });
+  const known = person(omar, { title: "Recruiter", phone: "(555) 010-7150", company: "Old Guess", companySource: "known_domain" });
+  const merged = (old: Suggestion[], ...found: Suggestion[]) => mergeChecks(old, found).find((s) => s.email === omar)!;
+  it("keeps title and phone when only a company is known now, and takes that company instead of the older guess", () => {
+    expect(merged([known], person(omar), signer("Northpeak Staffing"))).toMatchObject({ title: "Recruiter", phone: "(555) 010-7150", company: "Northpeak Staffing", companySource: "known_domain" });
+    expect(merged([{ ...known, companySource: "saved_company" }], person(omar, { company: "New Name", companySource: "saved_company" }))).toMatchObject({ title: "Recruiter", company: "New Name" });
+  });
+  it("asks the colleagues of earlier checks too, and takes a guess back when nobody or not everyone signs so", () => {
+    expect(merged([known, signer("Northpeak Staffing")], person(omar))).toMatchObject({ company: "Northpeak Staffing" });
+    expect(merged([known], person(omar))).toMatchObject({ title: "Recruiter", company: null, companySource: null });
+    expect(merged([known, signer("Northpeak Staffing")], person(omar), signer("Northpeak Solutions", "lena"))).toMatchObject({ company: null });
+  });
+  it("keeps what someone's own emails said, and who was left out while nothing was opened", () => {
+    expect(merged([{ ...known, company: "Own Words LLC", companySource: "signature" }], person(omar), signer("Northpeak Staffing"))).toMatchObject({ company: "Own Words LLC", companySource: "signature" });
+    expect(merged([person(omar, { exclusion: "bulk" })], person(omar, { unread: true }))).toMatchObject({ exclusion: "bulk" });
+    expect(merged([person(omar, { exclusion: "auto_submitted" })], person(omar, { unread: true }))).toMatchObject({ exclusion: null });
+    expect(merged([person(omar, { exclusion: "bulk" })], person(omar))).toMatchObject({ exclusion: null });
+  });
+  it("lets nothing found now replace what is known, field by field", () => {
+    const signedBefore = person(omar, { name: "Omar Diaz", title: "Senior Recruiter", titleSource: "signature", company: "Northpeak Staffing", companySource: "signature", phone: "(555) 010-7150" });
+    const all = { name: "Omar Diaz", title: "Senior Recruiter", company: "Northpeak Staffing", companySource: "signature", phone: "(555) 010-7150", exclusion: null };
+    expect(merged([signedBefore], person(omar, { name: "Omar", title: "Recruiter", titleSource: "sender_name", count: 3 }))).toMatchObject({ ...all, count: 3 });
+    expect(merged([signedBefore], person(omar, { title: "Team Lead", titleSource: "signature" }))).toMatchObject({ ...all, title: "Team Lead" });
+    for (const exclusion of ["auto_submitted", "bulk"] as const) expect(merged([signedBefore], person(omar, { exclusion }))).toMatchObject(all);
+    expect(merged([signedBefore], person(omar, { exclusion: "known_sender" }))).toMatchObject({ exclusion: "known_sender" });
+  });
+  it("gives a new person no company when an earlier colleague signs differently", () => {
+    const lee = person("lee@northpeak.com", { company: "Northpeak Staffing", companySource: "known_domain" });
+    expect(mergeChecks([signer("Northpeak Solutions")], [signer("Northpeak Staffing", "omar"), lee])[1]).toMatchObject({ company: null });
+  });
+  it("returns only the people of this check", () => {
+    expect(mergeChecks([signer("Northpeak Staffing")], [person(omar)]).map((s) => s.email)).toEqual([omar]);
   });
 });
 

@@ -626,10 +626,10 @@ describe("loadSuggestions", () => {
     expect(result.ok && result.suggestions.filter((s) => s.unread)).toHaveLength(20);
   });
 
-  it("keeps the details of an earlier check when this one finds none", async () => {
+  it("keeps the details of an earlier check when this one finds none, and shows them", async () => {
     db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", processed_at: daysAgo(3) }];
     mailbox = [{ id: "s1", from: ME, to: "omar@acme.invalid", subject: "Hello", at: NOW - DAY }];
-    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: null }] });
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150", count: 1 }] });
     expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
   });
 
@@ -643,6 +643,23 @@ describe("loadSuggestions", () => {
     expect((await loadSuggestions("last:30")).ok).toBe(true);
     expect(db.gmail_suggestions.map((r) => r.email).sort()).toEqual(["omar@acme.invalid", "rita.verma@acme.invalid"]);
     expect(db.gmail_suggestions.find((r) => r.email === "omar@acme.invalid")).toMatchObject({ title: "Recruiter", company: "Acme Staffing", company_source: "known_domain", processed_at: new Date(NOW).toISOString() });
+  });
+
+  it("shows again who was left out before and is now read and found to be a person", async () => {
+    db.gmail_suggestions = [{ user_id: "u1", email: "omar@acme.invalid", exclusion_reason: "bulk", title: null, company: null, company_source: null, phone: null, processed_at: daysAgo(3) }];
+    mailbox = [{ id: "o1", from: "Omar <omar@acme.invalid>", to: ME, subject: "BI role", at: NOW - DAY, text: "Can we talk?" }];
+    expect(await loadSuggestions("last:30")).toMatchObject({ ok: true, suggestions: [{ email: "omar@acme.invalid" }] });
+    expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", exclusion_reason: null }]);
+  });
+
+  it("does not call a mailbox checked that is connected right after the result is stored", async () => {
+    mailbox = mails(1, "Omar <omar@acme.invalid>");
+    refuses = (call) => {
+      if (call === "gmail_connections update") connection().google_email = "other@test.invalid";
+      return false;
+    };
+    expect((await loadSuggestions("last:30")).ok).toBe(true);
+    expect(connection().last_scanned_at).toBeUndefined();
   });
 
   it("stores nothing when another mailbox is connected during the check", async () => {

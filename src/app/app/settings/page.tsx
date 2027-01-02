@@ -131,7 +131,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 Connected as <strong>{gmail.google_email}</strong>.{" "}
                 {gmail.last_synced_at
                   ? `Email last synced ${formatDate(gmail.last_synced_at, true, timeZone)}.`
-                  : "No complete sync yet. Press Sync now to log emails with all your contacts. Saving a suggested person logs their emails too."}
+                  : "No complete sync since you connected Gmail. Press Sync now to log emails with all your contacts. Saving a suggested person logs their emails too."}
                 {gmail.last_scanned_at ? ` Last scanned for suggestions ${formatDate(gmail.last_scanned_at, true, timeZone)}.` : ""}
               </p>
               {gmail.last_error ? <p className="text-red-700">{gmail.last_error}</p> : null}

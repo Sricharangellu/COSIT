@@ -120,7 +120,7 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
         {more}
         <EmptyState title="No one to suggest">
           {result.checkedAt
-            ? "Everyone your checks found so far is a contact already, or was a newsletter or an automated sender. Press Apply to read Gmail again."
+            ? "Nobody is left from your checks of the last 90 days. Contacts, newsletters and automated senders are left out. Press Apply to read Gmail again."
             : "No real people found in this period of your Gmail who aren't already contacts. Newsletters and automated senders are skipped. Try a longer or another period."}
         </EmptyState>
       </div>

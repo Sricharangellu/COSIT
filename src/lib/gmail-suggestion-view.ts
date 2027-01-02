@@ -33,14 +33,21 @@ export type StoredSuggestion = {
 };
 export const STORED_SUGGESTION = "email, sender_name, kind, exclusion_reason, confidence, full_name, title, title_source, company, company_source, phone, processed_at";
 
+export const toSuggestion = (r: StoredSuggestion): Suggestion => ({
+  email: r.email, senderName: r.sender_name ?? "", kind: r.kind, exclusion: r.exclusion_reason, confidence: r.confidence, name: r.full_name, title: r.title, titleSource: r.title_source,
+  company: r.company, companySource: r.company_source, phone: r.phone, count: 0, lastAt: r.processed_at, lastSubject: "", youReplied: false, unread: false,
+});
+
+export const toStored = (s: Suggestion, processed_at: string): StoredSuggestion => ({
+  email: s.email, sender_name: s.senderName || null, kind: s.kind, exclusion_reason: s.exclusion, confidence: s.confidence, full_name: s.name,
+  title: s.title, title_source: s.titleSource, company: s.company, company_source: s.companySource, phone: s.phone, processed_at,
+});
+
 /** The people that earlier checks found and who are no contacts yet. */
 export function fromStored(rows: StoredSuggestion[], contacts: SavedContact[]): Suggestion[] {
   const saved = new Set(contacts.map((c) => c.email?.trim().toLowerCase()));
-  const known = (r: StoredSuggestion) => contacts.some((c) => samePerson({ name: r.full_name, email: r.email, phone: r.phone }, { name: c.full_name, email: c.email, phone: c.phone }));
   return rows
-    .filter((r) => !r.exclusion_reason && !saved.has(r.email.toLowerCase()) && !known(r))
-    .map((r) => ({
-      email: r.email, senderName: r.sender_name ?? "", kind: r.kind, exclusion: null, confidence: r.confidence, name: r.full_name, title: r.title, titleSource: r.title_source,
-      company: r.company, companySource: r.company_source, phone: r.phone, count: 0, lastAt: r.processed_at, lastSubject: "", youReplied: false, unread: false,
-    }));
+    .filter((r) => !r.exclusion_reason && !saved.has(r.email.toLowerCase()))
+    .map(toSuggestion)
+    .filter((s) => !contacts.some((c) => samePerson(s, { name: c.full_name, email: c.email, phone: c.phone })));
 }

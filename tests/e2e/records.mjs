@@ -228,7 +228,7 @@ await runInBrowser(
       await line("Status changed from Submitted to Interview").waitFor();
       assert.match(await line("Status changed").innerText(), /[AP]M · Past Vendor · you$/);
       await line("Job added").waitFor();
-      await line("Submission deleted: Direct application, last status New opportunity").waitFor();
+      await line("Submission deleted: Direct application, not sent").waitFor();
       await ann.getByText(/^· Added Jan 5\b/).waitFor();
       // Each line of a submission leads to it. Its details stay there, and more of them than one page holds push nothing out here.
       const added = line("Submission added as Submitted").getByRole("link", { name: "Past Vendor", exact: true });
@@ -245,7 +245,9 @@ await runInBrowser(
       await line("Added although a submission existed. Reason: The client asked again").waitFor();
       await line("Submission added as RTR pending").locator(`a[href*="${asked}"]`).waitFor();
       await line("Job added").waitFor();
-      assert.equal(await line(/Notes|Rate|RTR|Follow-up/).count(), 0);
+      // The RTR shows only as the stage in the line above, not as a change of its own.
+      assert.equal(await line(/Notes|Rate|Follow-up/).count(), 0);
+      assert.equal(await line(/RTR/).count(), 1);
       assert.equal(await history.getByRole("button", { name: /^Show older/ }).count(), 0);
       await sql("delete from public.submissions where id = $1", [twice]);
       await line("Something changed").waitFor();
