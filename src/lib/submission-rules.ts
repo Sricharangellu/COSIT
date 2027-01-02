@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CLOSED_STATUSES, SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/domain";
+import { CLOSED_STATUSES, SENT_TO_CLIENT, SUBMISSION_STATUSES, type RtrStatus, type SubmissionStatus } from "@/lib/domain";
 
 // One active submission per job and vendor, and exceptions with a reason. No I/O here. The database enforces the same rule with
 // guard_active_submission() in supabase/migrations/20261230000000_submission_integrity.sql; keep them in sync.
@@ -22,6 +22,50 @@ export function onRoute<T extends RouteRow>(rows: T[], next: { id?: string; vend
 export function sameRoute<T extends RouteRow>(rows: T[], next: { id?: string; vendor_id: string | null }): { kind: "active" | "closed"; row: T } | null {
   const row = onRoute(rows, next)[0];
   return row ? { kind: isActive(row) ? "active" : "closed", row } : null;
+}
+
+export type RtrRow = Pick<RouteRow, "status" | "vendor_id"> & { rtr: RtrStatus; rtr_expires_on: string | null };
+type Holder = RtrRow & { id: string; vendor: { name: string } | null };
+
+/** A signed right to represent that still counts. `today`: YYYY-MM-DD in the person's time zone. The last day counts too. */
+const inForce = (s: RtrRow, today: string) => isActive(s) && s.vendor_id !== null && s.rtr === "signed" && (!s.rtr_expires_on || s.rtr_expires_on >= today);
+/** How far the vendor got to represent the person: not at all, asked, signed. */
+const rtrLevel = (s: RtrRow, today: string) => (inForce(s, today) ? 2 : isActive(s) && s.vendor_id !== null && s.rtr === "pending" ? 1 : 0);
+
+/** The others that took another way to the same job and hold a signed RTR, or sent the person already. */
+export const rtrHolders = <T extends Holder>(rows: T[], next: { id?: string; vendor_id: string | null }, today: string): T[] =>
+  rows.filter((r) => r.id !== next.id && r.vendor_id !== next.vendor_id && (SENT_TO_CLIENT.has(r.status) || inForce(r, today)));
+
+/** Whether this save takes the vendor a step further: RTR pending, RTR signed, or sent. Also with another vendor, and when it opens again. */
+export function rtrStep(next: RtrRow, before: RtrRow | undefined, today: string): "pending" | "signed" | "sent" | null {
+  if (SENT_TO_CLIENT.has(next.status) && !(before && SENT_TO_CLIENT.has(before.status))) return "sent";
+  const [to, from] = [rtrLevel(next, today), before && before.vendor_id === next.vendor_id ? rtrLevel(before, today) : 0];
+  return to > from ? (to === 2 ? "signed" : "pending") : null;
+}
+
+const WHY = {
+  pending: "If this vendor sends you too, you arrive twice, and many clients reject that. Decide before you sign.",
+  signed: "If this vendor sends you too, you arrive twice, and many clients reject that.",
+  sent: "Many clients reject candidates who arrive twice.",
+};
+/** One way of writing it: the answer is compared line by line. */
+const oneLine = (name: string) => name.replace(/\s+/g, " ").trim();
+/** What one of rtrHolders() has, in words. */
+export const holds = (r: Holder, day: (value: string) => string): string => {
+  const who = r.vendor ? oneLine(r.vendor.name) : "Another vendor";
+  if (SENT_TO_CLIENT.has(r.status)) return r.vendor_id ? `${who} already sent you to this job.` : "You already applied directly to this job.";
+  return `${who} has your signed right to represent (RTR) for this job${r.rtr_expires_on ? ` until ${day(r.rtr_expires_on)}` : ", without an end date"}.`;
+};
+
+/**
+ * What to ask when a second vendor gets the RTR for a job, one line for each vendor and one with the reason, which differs for each step: a yes
+ * to one step is no yes to the next. null: nothing to ask. Ask, never block.
+ */
+export function rtrQuestion(rows: Holder[], next: RtrRow & { id?: string }, before: RtrRow | undefined, today: string, day: (value: string) => string): string[] | null {
+  const step = rtrStep(next, before, today);
+  // Who sent the person already is a question of its own when this one is being sent.
+  const found = step ? rtrHolders(rows, next, today).filter((r) => step !== "sent" || !SENT_TO_CLIENT.has(r.status)) : [];
+  return step && found.length ? [...new Set(found.map((r) => holds(r, day))), WHY[step]] : null;
 }
 
 export const duplicateReasonSchema = z

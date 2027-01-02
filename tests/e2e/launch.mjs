@@ -45,7 +45,7 @@ await runInBrowser(
     await ann.getByRole("button", { name: "Save job" }).click();
     await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
     const form = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Add submission" }) });
-    await form.getByLabel("Vendor").selectOption({ label: "Vendor A" });
+    await form.getByLabel("Vendor", { exact: true }).selectOption({ label: "Vendor A" });
     await form.getByRole("button", { name: "Add submission" }).click();
     await ann.getByText("Submissions (1)").waitFor();
     assert.equal(await ann.getByText(/· Reference|^Skills:/).count(), 0);

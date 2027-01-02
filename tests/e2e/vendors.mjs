@@ -311,7 +311,7 @@ await runInBrowser(
     if (!(await adding.isVisible())) await ann.getByText("Add a vendor submission").click();
     const warned = adding.getByText("You marked this vendor as do not use.");
     assert.equal(await warned.count(), 0);
-    await adding.getByLabel("Vendor").selectOption({ label: "NewStaff" });
+    await adding.getByLabel("Vendor", { exact: true }).selectOption({ label: "NewStaff" });
     await warned.waitFor();
     await adding.getByRole("button", { name: "Add submission" }).click();
     await adding.getByText("Submission added.").waitFor();

@@ -2,47 +2,21 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { COMPANY_KIND_LABEL, type CompanyKind, type SubmissionStatus } from "@/lib/domain";
+import type { SubmissionStatus } from "@/lib/domain";
 import { chunk } from "@/lib/gmail-parse";
-import { logError } from "@/lib/log";
 import { ACTIVE_STATUSES, isActive } from "@/lib/submission-rules";
 import { COMPANY_FORM } from "@/lib/seen";
-import type { Company, CompanyListRow } from "@/lib/types";
+import type { Company } from "@/lib/types";
 import { companySchema, parseForm, type FormState } from "@/lib/validation";
-import { count } from "@/lib/vendors";
+import { lookAlikes, type Described } from "./_lib/look-alikes";
 import { dbFailure, edited, finish, getId, keepSharedActivities, openEdit, refresh } from "./_lib/action-helpers";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
 
 type Supabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
-type Described = { name: string; kind: CompanyKind; website: string | null };
 type Similar = NonNullable<FormState["similar"]>;
 const TWICE = "You already have a company with that name and type.";
-
-/** The companies that look like this one, and the one that is exactly the same, which the database refuses. */
-async function lookAlikes(supabase: Supabase, company: Described, except?: string): Promise<{ refused: FormState } | { refused?: undefined; similar: Similar; exact: Similar }> {
-  const fail = (error: { message: string }) => ({
-    refused: { error: `We couldn't check for a similar company. Nothing was saved. Try again. Reference: ${logError("personal records", error)}` },
-  });
-  const found = await supabase.rpc("similar_companies", { p_name: company.name, p_website: company.website, p_except: except ?? null });
-  if (found.error) return fail(found.error);
-  const rows = found.data as { id: string; name: string; kind: CompanyKind; archived: boolean; reason: string }[];
-  if (!rows.length) return { similar: [], exact: [] };
-  const more = await supabase.from("company_list").select("id, location, submission_count").in("id", rows.map((r) => r.id));
-  if (more.error) return fail(more.error);
-  const about = new Map((more.data as Pick<CompanyListRow, "id" | "location" | "submission_count">[]).map((r) => [r.id, r]));
-  const same = (r: (typeof rows)[number]) => r.kind === company.kind && r.name.toLowerCase() === company.name.toLowerCase();
-  const record = (r: (typeof rows)[number]): Similar[number] => ({
-    href: `/app/companies/${r.id}`,
-    label: r.name,
-    reasons: [r.reason.toLowerCase()],
-    lines: [r.kind === company.kind ? null : COMPANY_KIND_LABEL[r.kind], about.get(r.id)?.location, count(about.get(r.id)?.submission_count ?? 0, "submission")].filter((l) => l != null),
-    strong: same(r),
-    ...(r.archived ? { archivedId: r.id } : {}),
-  });
-  return { similar: rows.map(record), exact: rows.filter(same).map(record) };
-}
 
 const refusedTwice = (exact: Similar): FormState => ({ error: TWICE, fieldErrors: { name: TWICE }, similar: exact });
 const ask = (similar: Similar): FormState => {

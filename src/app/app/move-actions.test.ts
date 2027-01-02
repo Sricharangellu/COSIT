@@ -126,7 +126,6 @@ describe("a job that was already sent through another vendor", () => {
   it("does not ask when it stays unsent, was sent already, or the other one is closed", async () => {
     other();
     expect((await move("new:prospect", "withdrawn")).twice).toBeUndefined();
-    expect(await move("new:prospect", "rtr_signed")).toMatchObject({ ok: true });
     start(SENT);
     expect(await move("submitted:submitted", "interview")).toMatchObject({ ok: true });
     start({ status: "prospect", submitted_at: null });
@@ -211,5 +210,35 @@ describe("sending an exception", () => {
     const asked = await move("new:prospect", "submitted");
     expect(asked).toMatchObject({ twice: true, confirm: expect.stringMatching(/Already sent by Apex\./) });
     expect(submission().status).toBe("prospect");
+  });
+});
+
+describe("a second vendor gets the RTR for a job", () => {
+  const unsent = { status: "prospect", submitted_at: null };
+  const yes = (asked: { confirm?: string; rtrAlso?: string; twice?: boolean }) => ({ $confirmed: asked.confirm!, ...(asked.rtrAlso ? { $rtrAlso: asked.rtrAlso.replaceAll("\n", "\r\n") } : {}), ...(asked.twice ? { $allowDuplicate: "1" } : {}) });
+  it("asks at RTR pending and again at RTR signed, and never blocks", async () => {
+    other(unsent);
+    const pending = await move("new:prospect", "rtr_pending");
+    expect(pending.confirm).toMatch(/^Apex has your signed right to represent \(RTR\) for this job, without an end date\. .*Decide before you sign\. Nothing was saved yet\.$/);
+    expect(pending.twice).toBeUndefined();
+    expect(submission().rtr).toBe("not_requested");
+    expect(await move("new:prospect", "rtr_pending", { $allowDuplicate: "1", $confirmed: pending.confirm! })).toHaveProperty("rtrAlso"); // the yes to another question
+    expect(await move("new:prospect", "rtr_pending", yes(pending))).toMatchObject({ ok: true });
+    const signed = await move("rtr_pending:prospect", "rtr_signed", yes(pending));
+    expect(signed).toHaveProperty("rtrAlso"); // a yes to asking is none to signing
+    expect(await move("rtr_pending:prospect", "rtr_signed", yes(signed))).toMatchObject({ ok: true, now: "rtr_signed" });
+  });
+  it("names it before sending too, with the other questions, in one step", async () => {
+    other({ ...unsent, rtr_expires_on: "2999-03-03" });
+    db.tables.submissions!.push({ ...db.tables.submissions![1]!, id: "third", vendor_id: "third", vendor: { name: "Best" }, status: "submitted", rtr: "not_requested" });
+    const asked = await move("new:prospect", "submitted");
+    expect(asked).toMatchObject({ twice: true, confirm: expect.stringMatching(/\nAlready sent by Best\. Apex has your signed right to represent \(RTR\) for this job until Mar 3, 2999\. Many clients/) });
+    expect(await move("new:prospect", "submitted", { ...yes(asked), $allowDuplicate: "" })).toMatchObject({ twice: true, rtrAlso: asked.rtrAlso });
+    expect(await move("new:prospect", "submitted", yes(asked))).toMatchObject({ ok: true });
+  });
+  it("does not ask for a step back, or when nothing is checked", async () => {
+    other(unsent);
+    start({ rtr: "signed" });
+    expect(await confirm("rtr_signed:prospect", "rtr_pending")).toMatchObject({ ok: true });
   });
 });

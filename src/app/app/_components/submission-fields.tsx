@@ -2,8 +2,10 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { RTR_LABEL, RTR_STATUSES, SUBMISSION_STATUSES } from "@/lib/domain";
 import { statusLabel } from "@/lib/stages";
 import { dayKey } from "@/lib/timezone";
+import { NEW_VENDOR } from "@/lib/validation";
 import type { Submission } from "@/lib/types";
 import { DoNotUseNote } from "./choice-note";
+import { NewVendorQuestion } from "./new-vendor-question";
 import { CompanyOptions } from "./options";
 import { RecruiterSelect } from "./recruiter-select";
 import type { CompanyChoice, ContactChoice } from "./submission-choices";
@@ -40,10 +42,20 @@ export function SubmissionFields({
       <Field label="Vendor" htmlFor={`${p}-vendor_id`} hint="Leave empty if you applied directly.">
         <Select key={value?.vendor_id} id={`${p}-vendor_id`} name="vendor_id" defaultValue={value?.vendor_id ?? ""}>
           <option value="">Direct application{known(null)}</option>
+          {value ? null : <option value={NEW_VENDOR}>New vendor (not in this list)</option>}
           <CompanyOptions companies={companies.map((c) => ({ ...c, name: c.name + known(c.id) }))} kinds={["vendor"]} current={value?.vendor_id} />
         </Select>
       </Field>
       <DoNotUseNote key={value?.vendor_id} field="vendor_id" saved={value?.vendor_id} companies={companies} />
+      {/* Shown while "New vendor" is chosen, also before the page's scripts have loaded. The server reads it only then. */}
+      {value ? null : (
+        <div className="mt-3 hidden group-has-[option[value=new]:checked]/submission:block">
+          <Field label="Name of the new vendor" htmlFor={`${p}-new_vendor`} hint="It is added to your vendors. You can fill in the rest later.">
+            <Input id={`${p}-new_vendor`} name="new_vendor" maxLength={160} autoComplete="off" />
+          </Field>
+          <NewVendorQuestion />
+        </div>
+      )}
       </div>
       <Field label="Recruiter" htmlFor={`${p}-recruiter_id`}>
         <RecruiterSelect key={value?.recruiter_id} id={`${p}-recruiter_id`} saved={value?.recruiter_id ?? ""} vendor={value?.vendor_id ?? ""} vendors={companies} contacts={contacts} />

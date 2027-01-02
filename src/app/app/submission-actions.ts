@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import type { SubmissionStatus } from "@/lib/domain";
+import type { RtrStatus, SubmissionStatus } from "@/lib/domain";
 import type { Stage } from "@/lib/stages";
 import { addDays, sentDates } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
@@ -12,6 +12,7 @@ import { submissionHref } from "@/lib/submission-rules";
 import { dayKey, localToIso } from "@/lib/timezone";
 import { nextStepSchema, parseForm, submissionEditSchema, submissionNotesSchema, submissionSchema, submissionStatusSchema, type FormState } from "@/lib/validation";
 import { askBeforeSaving, dbFailure, edited, explainConflict, finish, getId, keepSharedActivities, refresh, saveIfUnchanged, statusChanged, submissionChanged, submittedAt } from "./_lib/action-helpers";
+import { newVendor, saveVendor } from "./_lib/new-vendor";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
@@ -22,6 +23,8 @@ type Current = {
   submitted_at: string | null;
   confirmed_on: string | null;
   vendor_id: string | null;
+  rtr: RtrStatus;
+  rtr_expires_on: string | null;
   job_id: string;
   resume_version_id: string | null;
   contacted_at: string | null;
@@ -68,16 +71,32 @@ async function resumeUsed(chosen: string | null | undefined, before: string | nu
 
 export async function createSubmission(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
+  const { vendor, refused: unclear } = await newVendor(supabase, formData);
+  if (unclear) return unclear;
+  // A vendor that is not saved yet has its id already, so that no question takes it for a direct application.
+  if (vendor) formData.set("vendor_id", vendor.id);
   const parsed = parseForm(submissionSchema, formData);
-  if (parsed.error) return parsed.error;
+  // With an answer about the vendor, the next question must not make the form forget it.
+  const answered = vendor?.answer ? { vendorAnswer: vendor.answer } : {};
+  if (parsed.error) return { ...parsed.error, ...answered };
   const { row, error: refused } = await submissionRow(parsed.data, null);
-  if (refused) return refused;
-  const { ask, exception } = await askBeforeSaving(supabase, formData, parsed.data);
-  if (ask) return ask;
+  if (refused) return { ...refused, ...answered };
+  const next = { ...parsed.data, rtr_expires_on: row.rtr_expires_on ?? null };
+  const { ask, exception } = await askBeforeSaving(supabase, formData, next);
+  if (ask) return { ...ask, ...answered };
+  // Only now, so that a question never leaves a vendor that nobody uses.
+  const added = vendor?.save ? await saveVendor(supabase, user.id, vendor) : null;
+  if (added?.error) return { ...added, ...answered };
   const { data, error } = await supabase.from("submissions").insert({ ...row, ...exception, user_id: user.id }).select("id").single<{ id: string }>();
-  if (error) return error.code === "23505" ? explainConflict(supabase, parsed.data) : dbFailure(error);
+  if (error) {
+    const failed = error.code === "23505" ? await explainConflict(supabase, next) : dbFailure(error);
+    if (!added) return { ...failed, ...answered };
+    refresh();
+    // The vendor stays: the next try finds it by its name.
+    return { error: `${vendor!.name} is now in your vendors, but the submission was not saved. Try again. ${failed.error ?? ""}`.trim(), ...answered };
+  }
   refresh();
-  return { ok: true, open: submissionHref(data, `/app/jobs/${parsed.data.job_id}`) };
+  return { ok: true, open: submissionHref(data, `/app/jobs/${parsed.data.job_id}`), ...(added ? { message: `Submission added. ${vendor!.name} is now in your vendors.` } : {}) };
 }
 
 export async function updateSubmission(_: FormState, formData: FormData): Promise<FormState> {
@@ -87,7 +106,7 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (parsed.error) return parsed.error;
   const { data: current, error: missing } = await supabase
     .from("submissions")
-    .select("submitted_at, status, pipeline_stage, confirmed_on, vendor_id, job_id, resume_version_id, contacted_at, updated_at")
+    .select("submitted_at, status, pipeline_stage, confirmed_on, vendor_id, rtr, rtr_expires_on, job_id, resume_version_id, contacted_at, updated_at")
     .eq("id", id)
     .single<Current>();
   // Without the date it was sent, saving could replace it with today.
@@ -97,7 +116,7 @@ export async function updateSubmission(_: FormState, formData: FormData): Promis
   if (current.updated_at !== formData.get("$version")) return submissionChanged();
   const { row, error: refused } = await submissionRow(parsed.data, current);
   if (refused) return refused;
-  const next = { id, job_id: current.job_id, vendor_id: parsed.data.vendor_id, status: parsed.data.status };
+  const next = { id, job_id: current.job_id, vendor_id: parsed.data.vendor_id, status: parsed.data.status, rtr: parsed.data.rtr, rtr_expires_on: row.rtr_expires_on === undefined ? current.rtr_expires_on : row.rtr_expires_on };
   const { ask } = await askBeforeSaving(supabase, formData, next, current);
   if (ask) return ask;
   const { saved, refused: changed } = await saveIfUnchanged(supabase, id, current, row);

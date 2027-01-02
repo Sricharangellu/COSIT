@@ -375,10 +375,10 @@ await runInBrowser(
       await form.getByRole("button", { name: "Save submission" }).click();
       await form.getByText("Saved.", { exact: true }).waitFor();
       assert.deepEqual(await sql("select vendor_id, next_step from public.submissions where id = $1", [submission]), [{ vendor_id: turned, next_step: "Call on Monday" }]);
-      assert.equal(await form.getByLabel("Vendor").locator("optgroup", { hasText: "Turned Client" }).getAttribute("label"), "End client");
+      assert.equal(await form.getByLabel("Vendor", { exact: true }).locator("optgroup", { hasText: "Turned Client" }).getAttribute("label"), "End client");
       await open(`/app/jobs/${job}`);
       await ann.getByText("Add a vendor submission").click();
-      assert.equal(await formWith("Add submission").getByLabel("Vendor").locator("option", { hasText: "Turned Client" }).count(), 0, "not offered for a new submission");
+      assert.equal(await formWith("Add submission").getByLabel("Vendor", { exact: true }).locator("option", { hasText: "Turned Client" }).count(), 0, "not offered for a new submission");
       await ann.getByText("Edit job details").click();
       const details = formWith("Save changes");
       await details.getByLabel("Duration").fill("6 months");
@@ -393,7 +393,7 @@ await runInBrowser(
       const add = async (vendor) => {
         const form = formWith("Add submission");
         if (!(await form.isVisible())) await ann.getByText("Add a vendor submission").click();
-        await form.getByLabel("Vendor").selectOption(vendor);
+        await form.getByLabel("Vendor", { exact: true }).selectOption(vendor);
         await form.getByLabel("Status").selectOption("submitted");
         await form.getByRole("button", { name: "Add submission" }).click();
       };

@@ -59,6 +59,8 @@ export function from(table: string) {
     select: () => query,
     limit: () => query,
     order: () => query,
+    range: () => query,
+    ilike: (k: string, v: string) => (filters.push((r) => String(r[k]).toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()), query),
     insert: (v: Row) => ((change = "insert"), (values = v), query),
     update: (v: Row) => ((change = "update"), (values = v), query),
     delete: () => ((change = "delete"), query),

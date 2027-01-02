@@ -43,6 +43,21 @@ describe("changing the status of several", () => {
     expect(rows[0]!.submitted_at).toBe("2026-01-02");
     expect(rows[1]!.submitted_at).toBeNull();
   });
+  it("leaves one for its own question when another vendor has the signed RTR or sent it, and moves the rest", async () => {
+    const more = (n: number) => ({ job_id: `j${n}`, vendor: { name: "TechStaff" } });
+    const rows = [1, 2, 3, 4].map((n) => add(n, "new", "prospect", more(n)));
+    const apex = { vendor_id: "a", vendor: { name: "Apex" } };
+    add(5, "rtr_signed", "prospect", { ...apex, job_id: "j1", rtr: "signed", rtr_expires_on: "2999-03-03" });
+    add(6, "submitted", "submitted", { ...apex, job_id: "j2" });
+    add(7, "rtr_signed", "prospect", { ...apex, job_id: "j3", rtr: "signed", rtr_expires_on: "2020-03-03" });
+    expect(await bulkMove({}, send("rtr_pending", ...[1, 2, 3, 4].map((n) => `${id(n)}:new`)))).toMatchObject({
+      message: "2 submissions moved to RTR pending. 2 were not changed:", failed: [id(1), id(2)],
+      skipped: ["Job 1 via TechStaff: Apex has your signed right to represent (RTR) for this job until Mar 3, 2999. Move this one on its own", "Job 2 via TechStaff: Apex already sent you to this job. Move this one on its own"],
+    });
+    expect(rows.map((r) => r.rtr)).toEqual(["not_requested", "not_requested", "pending", "pending"]);
+    db.refuse = (table, change) => (table === "submissions" && change === "read" ? "57014" : null);
+    expect(await bulkMove({}, send("rtr_pending", `${id(2)}:new`))).toEqual({ error: "Nothing was saved. Please try again. Reference: abcd1234", failed: [id(2)] });
+  });
   it("notices a change between reading and saving", async () => {
     const row = add(1, "new", "prospect");
     db.meanwhile = () => Object.assign(row, { status: "offer", pipeline_stage: "offer" });

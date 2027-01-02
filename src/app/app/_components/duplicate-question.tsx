@@ -8,7 +8,7 @@ import type { SubmissionConflict } from "@/lib/validation";
 
 /**
  * Put this directly above the button of a submission form. It shows what askBeforeSaving() in _lib/action-helpers.ts asks: this job already has
- * a submission through the same vendor, or another vendor already sent the person.
+ * a submission through the same vendor, or another vendor already sent the person or has the signed RTR.
  */
 export function DuplicateQuestion() {
   const { conflict: asked, pending, fieldErrors } = useContext(FormContext);
@@ -27,14 +27,16 @@ export function DuplicateQuestion() {
   }
   if (last && shown) return <ConflictQuestion conflict={last} current={Boolean(asked)} close={() => setShown(false)} />;
 
-  const { duplicate, duplicateStatus } = fieldErrors;
+  const { duplicate, duplicateStatus, rtrAlso } = fieldErrors;
   if (!duplicate || asked) return null;
   return (
     <div role="alert" className="relative mt-3 text-sm text-red-700">
       <EnterAsksAgain />
       <p data-field-error>{duplicate}</p>
+      {/* With both questions the button answers the one about the RTR. Enter in a field does not press it, and then both are asked again. */}
+      {rtrAlso && duplicateStatus ? <input type="hidden" name="$allowDuplicate" value={duplicateStatus} /> : null}
       {/* Carries the chosen status: a list that saves at once already shows the old one again. */}
-      <button type="submit" name="$allowDuplicate" value={duplicateStatus} className={`mt-2 ${buttonClass.secondary}`}>
+      <button type="submit" name={rtrAlso ? "$rtrAlso" : "$allowDuplicate"} value={rtrAlso ?? duplicateStatus} className={`mt-2 ${buttonClass.secondary}`}>
         Save anyway
       </button>
     </div>
@@ -83,10 +85,15 @@ function ConflictQuestion({ conflict, current, close }: { conflict: SubmissionCo
     const reset = () => {
       if (mode === "create") leaveNow.current();
     };
+    const input = (e: Event) => {
+      if (e.target instanceof HTMLInputElement && e.target.name === "new_vendor") close();
+    };
     form.addEventListener("change", change);
+    form.addEventListener("input", input);
     form.addEventListener("reset", reset);
     return () => {
       form.removeEventListener("change", change);
+      form.removeEventListener("input", input);
       form.removeEventListener("reset", reset);
     };
   }, [mode, close]);
@@ -115,6 +122,12 @@ function ConflictQuestion({ conflict, current, close }: { conflict: SubmissionCo
         <>
           <p className="mt-3">{conflict.alsoSent}</p>
           <input type="hidden" name="$allowDuplicate" value={conflict.submitAs} />
+        </>
+      ) : null}
+      {conflict.rtrAlso ? (
+        <>
+          <p className="mt-3">{conflict.rtrAlso.replaceAll("\n", " ")}</p>
+          <input type="hidden" name="$rtrAlso" value={conflict.rtrAlso} />
         </>
       ) : null}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">

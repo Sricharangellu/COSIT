@@ -10,7 +10,7 @@ import { showInterviewTime } from "@/lib/interviews";
 import { INTERVIEW_KIND_LABEL } from "@/lib/recruiting";
 import { STAGE_LABEL } from "@/lib/stages";
 import { routeNames, submissionHref } from "@/lib/submission-rules";
-import type { Contact, Submission } from "@/lib/types";
+import type { Contact, Job, Submission } from "@/lib/types";
 import { TASK_ROW, TaskForm, TaskList, type TaskRow } from "./_components/task-list";
 import { all, loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
@@ -66,7 +66,10 @@ export default async function Dashboard() {
 
   const search = jobSearchEnabled() ? await loadSearch(supabase) : null;
 
-  if (submissions.length === 0 && contacts.length === 0 && !search?.jobs.length) {
+  // Only for someone without a submission: nobody else waits for it.
+  const firstJob = submissions.length === 0 ? maybe(await supabase.from("jobs").select("id, title").eq("status", "open").order("created_at", { ascending: false }).limit(1).maybeSingle<Pick<Job, "id" | "title">>()) : null;
+
+  if (submissions.length === 0 && contacts.length === 0 && !search?.jobs.length && !firstJob) {
     return <Onboarding name={firstName} />;
   }
 
@@ -77,10 +80,17 @@ export default async function Dashboard() {
           <h1 className="text-2xl font-semibold tracking-tight">{firstName ? `Hi ${firstName}` : "Dashboard"}</h1>
           <p className="text-sm text-slate-600">Here&apos;s where your search stands.</p>
         </div>
-        <Link href="/app/jobs/new" className={buttonClass.primary}>
+        <Link href="/app/jobs/new" className={submissions.length ? buttonClass.primary : buttonClass.secondary}>
           Add a job
         </Link>
       </div>
+
+      {submissions.length === 0 ? (
+        <Card>
+          <CardTitle>Get started</CardTitle>
+          <FirstSteps job={firstJob} card />
+        </Card>
+      ) : null}
 
       {duplicates.length > 0 ? (
         <div role="alert" className="rounded-lg bg-amber-50 p-4 ring-1 ring-amber-200">
@@ -226,27 +236,47 @@ function Stat({ figure: { label, value, href } }: { figure: Figure }) {
   );
 }
 
+/**
+ * The way to the first submission. It goes away with that one. `job`: the newest open job, which then is the first step. `card`: above the
+ * dashboard of someone who has other records already.
+ */
+function FirstSteps({ job, card = false }: { job: Pick<Job, "id" | "title"> | null; card?: boolean }) {
+  const Title = card ? "h3" : "h2";
+  const box = card ? "rounded-md bg-slate-50 p-4" : "rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-200";
+  return (
+    <ol className={`grid gap-4 md:grid-cols-2 ${card ? "" : "mt-6"}`}>
+      <li className={box}>
+        <span className="text-sm font-semibold text-indigo-600">Step 1{job ? ": done" : ""}</span>
+        <Title className="mt-1 font-semibold">Add a job</Title>
+        {job ? (
+          <p className="mt-1 text-sm wrap-anywhere text-slate-600">
+            {job.title}. <Link href="/app/jobs/new" className="text-indigo-600 hover:underline">Add another job</Link>
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-slate-600">Paste the link or the text of the posting, or fill in the form.</p>
+            <Link href="/app/jobs/new" className={`mt-4 inline-block ${buttonClass.primary}`}>Add a job</Link>
+          </>
+        )}
+      </li>
+      <li className={box}>
+        <span className="text-sm font-semibold text-indigo-600">Step 2</span>
+        <Title className="mt-1 font-semibold">Add who submitted you</Title>
+        <p className="mt-1 text-sm text-slate-600">
+          Choose the vendor or type a new one. You applied yourself? Choose Direct application.{job ? "" : " You do this on the page of the job."}
+        </p>
+        {job ? <Link href={`/app/jobs/${job.id}#add-submission`} className={`mt-4 inline-block ${buttonClass.primary}`}>Add who submitted you</Link> : null}
+      </li>
+    </ol>
+  );
+}
+
 function Onboarding({ name }: { name?: string }) {
-  const steps = [
-    { href: "/app/companies", title: "Add your staffing vendors", body: "The agencies you work with, plus end clients you know about." },
-    { href: "/app/contacts", title: "Add the recruiters", body: "Who you talk to at each vendor, with phone and email." },
-    { href: "/app/jobs/new", title: "Add a job and its submissions", body: "One job, every vendor that submitted you, with rate and RTR." },
-  ];
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome{name ? `, ${name}` : ""}</h1>
-      <p className="mt-1 text-sm text-slate-600">Three steps to get your search organized.</p>
-      <ol className="mt-6 grid gap-4 md:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.href}>
-            <Link href={s.href} className="block h-full rounded-lg bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-indigo-300">
-              <span className="text-sm font-semibold text-indigo-600">Step {i + 1}</span>
-              <p className="mt-1 font-semibold">{s.title}</p>
-              <p className="mt-1 text-sm text-slate-600">{s.body}</p>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      <p className="mt-1 text-sm text-slate-600">Two steps to your first submission.</p>
+      <FirstSteps job={null} />
       <div className="mt-8">
         <EmptyState title="Your dashboard fills in as you go">
           Pipeline stats, duplicate-submission warnings and follow-ups appear here.

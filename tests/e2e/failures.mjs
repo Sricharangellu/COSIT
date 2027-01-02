@@ -2,13 +2,19 @@
 import assert from "node:assert/strict";
 import { moveTo, runInBrowser } from "./harness.mjs";
 
-/** Opens each page once per database call it makes, with that one call refused. Each time the error page must appear. */
+// These reads fill one part of a page. When one fails, the rest of the page stays and that part says so, in exactly these words.
+const PARTS = [[/\/submission_list\?.*end_client_id=in\./, "We couldn't load what was sent to this client before."]];
+
+/** Opens each page once per database call it makes, with that one call refused. Each time the error page, or the message of that part, must appear. */
 async function refuseEveryRead({ api, base, page, paths }) {
   let refused = 0;
   // Some reads contain the current time, so compare them without their values.
   const shape = (call) => decodeURIComponent(call).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "");
   for (const path of paths) {
     api.refuse(null);
+    // A page that stays open loads its links ahead. Those reads do not belong to the next page.
+    await page.waitForLoadState("networkidle");
+    await page.goto("about:blank");
     api.calls.length = 0;
     await (await page.request.get(base + path)).body();
     const reads = new Set(api.calls.map(shape));
@@ -16,7 +22,9 @@ async function refuseEveryRead({ api, base, page, paths }) {
     for (const read of reads) {
       api.refuse((call) => shape(call) === read);
       await page.goto(base + path);
-      await page.getByRole("heading", { name: "Something went wrong" }).waitFor().catch(() => assert.fail(`${path} hides that this failed: ${read}`));
+      const part = PARTS.find(([call]) => call.test(read));
+      const message = part ? page.getByRole("alert").filter({ hasText: part[1] }) : page.getByRole("heading", { name: "Something went wrong" });
+      await message.waitFor().catch(() => assert.fail(`${path} hides that this failed: ${read}`));
       refused++;
     }
   }
@@ -51,7 +59,7 @@ await runInBrowser(
     const paths = ["/app", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, "/app/submissions", "/app/submissions?stage=in:submitted", "/app/pipeline", "/app/tasks", "/app/contacts", `/app/contacts/${contact}`, "/app/companies", `/app/companies/${company}`, "/app/settings"];
     const refused = await refuseEveryRead({ api, base, page: ann, paths });
     await shot(ann, "failures-1-page");
-    step(`${refused} reads on ${paths.length} pages: each one that fails shows the error page`);
+    step(`${refused} reads on ${paths.length} pages: each one that fails is shown`);
 
     for (const path of ["/app/contacts/not-an-id", "/app/jobs/00000000-0000-4000-8000-000000000000"]) {
       await ann.goto(base + path);
@@ -233,7 +241,7 @@ await runInBrowser(
     const paths = ["/app", "/app/today", "/app/jobs", "/app/jobs/new", `/app/jobs/${job}`, `/app/jobs/${applied}`, "/app/resumes", `/app/resumes/${resume}`, `/app/resumes/${resume}?from=${versions[0].id}&to=${versions[1].id}`, "/app/profile-facts", "/app/settings"];
     const refused = await refuseEveryRead({ api, base, page: ann, paths });
     await shot(ann, "failures-6-search");
-    step(`job search: ${refused} reads on ${paths.length} pages, each one that fails shows the error page`);
+    step(`job search: ${refused} reads on ${paths.length} pages, each one that fails is shown`);
 
     const alert = (text) => ann.getByRole("alert").filter({ hasText: text }).waitFor();
     const REFERENCE = /Please try again\. Reference: [0-9a-f]{8}/;

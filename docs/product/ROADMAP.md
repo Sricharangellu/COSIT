@@ -25,7 +25,7 @@ Each step still needs its own plan, and each merge and release its own yes.
 | AC-02 | Live | A company page lists the submissions through it. Draft: also after its type changed, with the number of jobs | | `vendors` | 1 |
 | AC-03 | Draft | Own rate, RTR with expiry, status, notes, interviews, tasks and a timeline for each submission | | `submission-page`, `submission_integrity_test.sql` | 1 |
 | AC-04 | Draft | A check before saving, and the database refuses a second active one, also for two saves at once | | `submissions`, `scripts/test-db.sh` | 1 |
-| AC-05 | Draft | The warning shows status, rate, date, RTR and recruiter, with "Open" and "Cancel" | | `submissions` | 1 |
+| AC-05 | Draft | The warning shows status, rate, date, RTR and recruiter, with "Open" and "Cancel". Across all jobs of a client: "Was I already submitted?" (PRD 22.5, [record 0005](../engineering/decisions/0005-was-i-already-submitted.md)) | | `submissions`, `submitted` | 1 |
 | AC-06 | Live | Editing. Draft: on the submission's own page, and the job can never be changed | | `submission-page`, `submissions` | 1 |
 | AC-07 | Draft | A reason of 3 to 500 characters, kept in the history. After a closed one: only a warning | | `submissions`, `submission_integrity_test.sql` | 1 |
 | AC-08 | Draft | A public page or pasted text fills the form. Nothing is saved before "Save job" | Six sites are not read (decision 11). Off: reading the description of a saved job again fills the form in the same way | `capture`, unit tests in `src/lib/link-reader/` | 2 |

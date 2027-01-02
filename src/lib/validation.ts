@@ -250,6 +250,10 @@ export const submissionSchema = z.object({
   notes: optText(5000),
 });
 
+/** The choice in the list of vendors that asks for a name. */
+export const NEW_VENDOR = "new";
+export const newVendorSchema = z.object({ new_vendor: reqText(160, "The name of the vendor") });
+
 /** A submission stays with its job, whatever the form says. */
 export const submissionEditSchema = submissionSchema.omit({ job_id: true });
 
@@ -376,6 +380,8 @@ export type SubmissionConflict = {
   others?: { id: string; label: string }[];
   /** The second warning: another vendor already sent it. */
   alsoSent?: string;
+  /** Other vendors with a signed RTR, one a line. Also the value for $rtrAlso. */
+  rtrAlso?: string;
   /** Value for $allowDuplicate. */
   submitAs: SubmissionStatus;
 };
@@ -404,6 +410,10 @@ export type FormState = {
   open?: string;
   link?: string;
   conflict?: SubmissionConflict;
+  /** A question about the name of a new vendor in the form of a submission. Each answer is the value for $vendorAnswer. */
+  vendorQuestion?: { text: string; found: { href: string; label: string; about: string; use?: { label: string; value: string } }[]; add?: string };
+  /** The answer that was given to it. The form sends it again with the answers to later questions. */
+  vendorAnswer?: string;
   /** A question to answer before saving. */
   confirm?: string;
   similar?: (SimilarRecord & {

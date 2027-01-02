@@ -10,6 +10,8 @@ rename the heading to the date.
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company
+- "Was I already submitted?" on Submissions and on the search page: type a client or a reference ID and see who sent you there, when and at what rate, across all
+  your jobs. It also finds names written differently, names similar ones apart, and says what it cannot know. The page of a job shows what was already sent to its client for other jobs
 
 **Fixed**
 - "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed

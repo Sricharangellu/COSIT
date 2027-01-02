@@ -18,6 +18,8 @@ export type MoveState = FormState & {
   now?: Move;
   /** Another vendor already sent it. The answer also sends $allowDuplicate. */
   twice?: boolean;
+  /** Another vendor has a signed RTR, one a line. The answer sends it back as $rtrAlso. */
+  rtrAlso?: string;
   /** It becomes sent with this move: the day to offer for `sent_on`. */
   sentOn?: string;
   /** What is worth recording next, and the field for it on the page of the submission. */
@@ -61,12 +63,12 @@ export async function moveSubmission(_: FormState, formData: FormData): Promise<
   if (!change) return { error: `${FAILED} The status is ${moveLabel(to)} already.` };
   if ("error" in change) return { error: `${FAILED} ${change.error}` };
   const { values } = change;
-  const next = { id, job_id: current.job_id, vendor_id: current.vendor_id, status: values.status ?? current.status };
+  const next = { id, job_id: current.job_id, vendor_id: current.vendor_id, status: values.status ?? current.status, rtr: values.rtr ?? current.rtr, rtr_expires_on: values.rtr_expires_on === undefined ? current.rtr_expires_on : values.rtr_expires_on };
 
   // First what cannot be answered with a yes: another active submission through the same vendor.
   const { ask } = await askBeforeSaving(supabase, formData, next, current);
-  const twice = ask && !ask.conflict ? ask.fieldErrors?.duplicate : undefined;
-  if (ask && !twice) return ask;
+  const other = ask && !ask.conflict ? ask.fieldErrors : undefined;
+  if (ask && !other?.duplicate) return ask;
 
   const timeZone = await getTimeZone();
   // A day such as 2027-01-15 has no time zone.
@@ -75,8 +77,8 @@ export async function moveSubmission(_: FormState, formData: FormData): Promise<
   const becomesSent = SENT_TO_CLIENT.has(next.status) && !current.submitted_at;
   // The whole question, so that a yes to other dates than these does not count.
   const answered = String(formData.get("$confirmed") ?? "").split(/\r?\n/);
-  if (twice || question?.split("\n").some((line) => !answered.includes(line))) {
-    return { confirm: [question, twice].filter(Boolean).join("\n"), ...(twice ? { twice: true } : {}), ...(becomesSent ? { sentOn: dayKey(now, timeZone) } : {}) };
+  if (other || question?.split("\n").some((line) => !answered.includes(line))) {
+    return { confirm: [question, other?.duplicate].filter(Boolean).join("\n"), ...(other?.duplicateStatus ? { twice: true } : {}), ...(other?.rtrAlso ? { rtrAlso: other.rtrAlso } : {}), ...(becomesSent ? { sentOn: dayKey(now, timeZone) } : {}) };
   }
 
   if (becomesSent) {
