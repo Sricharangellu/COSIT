@@ -3,12 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyFilters, applySort, type QueryContext } from "@/lib/filter-query";
 import { choiceKey } from "@/lib/filter-form";
 import { idsIn, readChoices, type Filter, type ListDef, type ListPage, type ListState } from "@/lib/filters";
-import { must } from "@/lib/query";
+import { all, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import type { Stage } from "@/lib/stages";
 import { openPage, openView, type OwnView, type View } from "@/lib/views";
 import { withOnly } from "./list-parts";
-import { all } from "./search-data";
 
 // How the pages with filters read: the table, the board, the jobs, vendors and contacts, and their files. Everything is filtered, sorted,
 // counted and paged in the database, with the access rules of the person.

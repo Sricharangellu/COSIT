@@ -1,4 +1,4 @@
-import { must } from "@/lib/query";
+import { all, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import type { Metadata } from "next";
 import { Card, CardTitle, PageHeader } from "@/components/ui";
@@ -6,7 +6,6 @@ import { requireUser } from "@/lib/auth";
 import { taskState } from "@/lib/domain";
 import type { Contact } from "@/lib/types";
 import { loadCompanyChoices } from "../_components/company-data";
-import { all } from "../_components/search-data";
 import { TASK_ROW, TaskForm, TaskList, type TaskRow } from "../_components/task-list";
 
 export const metadata: Metadata = { title: "Tasks" };

@@ -1,3 +1,4 @@
+import { all } from "@/lib/query";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,7 +9,6 @@ import { jobSearchEnabled } from "@/lib/env";
 import { RESUME_KIND_LABEL, type Resume } from "@/lib/job-search";
 import { getTimeZone } from "@/lib/request-timezone";
 import { createResume } from "../resume-actions";
-import { all } from "../_components/search-data";
 
 export const metadata: Metadata = { title: "Resumes" };
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkMap, compare, findCrossings, moduleOf, prune, size, tablesIn } from "./check-boundaries.mjs";
+import { checkMap, compare, findCrossings, grown, moduleOf, prune, size, tablesIn } from "./check-boundaries.mjs";
 
 const MODULES = {
   shared: { files: ["lib/"], open: [""], tables: [], joins: [] },
@@ -30,12 +30,14 @@ test("other ways to write a query do not hide it", () => {
   assert.deepEqual(inFile("crm/a.ts", `db["from"]("jobs")`), read);
   assert.deepEqual(inFile("crm/a.ts", `db?.from("jobs")`), read);
   assert.deepEqual(inFile("crm/a.ts", `/* eslint-disable */ db.from("jobs") // eslint-disable-line`), read);
+  assert.deepEqual(inFile("crm/a.ts", `db.from!("jobs")`), read);
+  assert.deepEqual(inFile("crm/a.ts", `(db.from("jobs") as any).delete()`), { "write jobs: belongs to jobs": 1 });
   assert.deepEqual(inFile("crm/a.ts", "db.from(name)"), { "table in a variable: write its name in the query": 1 });
   assert.deepEqual(inFile("crm/a.ts", `db.from("secrets")`), { "table secrets: no module owns it": 1 });
 });
 
 test("Array.from and comments are no queries", () => {
-  assert.deepEqual(inFile("crm/a.ts", `Array.from(list); Buffer.from(text); // db.from("jobs")`), {});
+  assert.deepEqual(inFile("crm/a.ts", `Array.from(list); Buffer.from(text); Temporal.PlainDate.from(x); db.storage.from("jobs"); // db.from("jobs")`), {});
 });
 
 test("only open files of another module can be imported, in every form", () => {
@@ -45,6 +47,8 @@ test("only open files of another module can be imported, in every form", () => {
   assert.deepEqual(inFile("crm/a.ts", `import type { X } from "../jobs/inside"`), closed);
   assert.deepEqual(inFile("crm/a.ts", `export * from "../jobs/inside"`), closed);
   assert.deepEqual(inFile("crm/a.ts", `const x = await import("../jobs/inside")`), closed);
+  assert.deepEqual(inFile("crm/a.ts", `const x = require("../jobs/inside")`), closed);
+  assert.deepEqual(inFile("crm/a.ts", `import { x } from "../jobs/inside.js"`), closed);
   assert.deepEqual(inFile("crm/a.ts", `type X = import("../jobs/inside").X`), closed);
   assert.deepEqual(inFile("jobs/deep/page.tsx", `import { x } from "../inside"`), {});
 });
@@ -52,6 +56,18 @@ test("only open files of another module can be imported, in every form", () => {
 test("a join inside a query is allowed only along the pairs in the map", () => {
   assert.deepEqual(inFile("jobs/a.ts", `db.from("jobs").select("id, client:companies!jobs_client_fk(name)")`), {});
   assert.deepEqual(inFile("crm/a.ts", "db.from('companies').select(`id, ${more}, jobs(title)`)"), { "join jobs: belongs to jobs": 1 });
+  for (const join of ["...jobs(title)", "jobs (title)", "x:jobs!jobs_fk_2(title)"]) assert.deepEqual(inFile("crm/a.ts", `db.from("companies").select("id, ${join}")`), { "join jobs: belongs to jobs": 1 });
+  assert.deepEqual(inFile("crm/a.ts", `const COLUMNS = "id, ...jobs(title)"; const text = "Your jobs (3)"`), { "join jobs: belongs to jobs": 1 });
+  assert.deepEqual(inFile("crm/a.ts", `db.from("companies").select("job:job_id(title)")`), { "join through job_id: write the name of the table": 1 });
+});
+
+test("the list takes nothing new, not even in exchange, but a renamed file keeps its lines", () => {
+  const before = { "a.ts": { "read jobs": 2 }, "b.ts": { "read jobs": 1 } };
+  const files = new Map([["a.ts", ""], ["c.ts", ""]]);
+  assert.deepEqual(grown({ "a.ts": { "read jobs": 1 } }, before, files), []);
+  assert.deepEqual(grown({ "a.ts": { "read jobs": 1, "write jobs": 1 } }, before, files), ["a.ts  write jobs"]);
+  assert.deepEqual(grown({ "a.ts": { "read jobs": 2 }, "c.ts": { "read jobs": 1 } }, before, files), []);
+  assert.deepEqual(grown({ "c.ts": { "read jobs": 2 } }, before, files), ["c.ts  read jobs"]);
 });
 
 test("parts of src that never meet, and files without a module", () => {
@@ -71,7 +87,7 @@ test("every table has one owner", () => {
     create table public.companies (id int); CREATE TABLE IF NOT EXISTS contacts (id int);
     create or replace view public.jobs with (security_invoker = true) as select 1; create table public.old (id int); drop table if exists public.old;
     -- create table public.comment (id int);
-    create table public.orphan (id int);`);
+    create table "public"."orphan" (id int);`);
   assert.deepEqual([...tables].sort(), ["companies", "contacts", "jobs", "orphan"]);
   assert.deepEqual(checkMap(tables, MODULES), ["The table orphan has no owner."]);
   assert.deepEqual(checkMap(new Set(["companies", "jobs", "orphan"]), { ...MODULES, x: { files: [], tables: ["jobs", "orphan"] } }), [

@@ -10,8 +10,7 @@ import { MAX_IMPORT_BYTES, readJobsCsv } from "@/lib/job-import";
 import { skillKey } from "@/lib/job-score";
 import { REQUIREMENTS_FORM } from "@/lib/seen";
 import { factSchema, lookingForSchema, parseForm, requirementsSchema, skillsSchema, type FormState } from "@/lib/validation";
-import { ReadError } from "@/lib/query";
-import { all } from "./_components/search-data";
+import { ReadError, all } from "@/lib/query";
 import { openEdit } from "./_lib/action-helpers";
 import { companyIds } from "./_lib/company-ids";
 

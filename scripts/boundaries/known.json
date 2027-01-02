@@ -1,7 +1,4 @@
 {
-  "app/app/_components/company-data.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1
-  },
   "app/app/_components/dashboard-data.ts": {
     "read interviews: belongs to recruiting": 1,
     "read tasks: belongs to crm": 1
@@ -10,7 +7,6 @@
     "import app/app/_components/search-data.ts: private to matching": 1
   },
   "app/app/_components/list-data.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read jobs: belongs to recruiting": 1,
     "table in a variable: write its name in the query": 3
   },
@@ -25,54 +21,41 @@
     "import app/app/_components/search-data.ts: private to matching": 1
   },
   "app/app/_components/submission-choices.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read companies: belongs to crm": 1,
     "read contacts: belongs to crm": 1
   },
   "app/app/_components/timeline-data.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read activities: belongs to crm": 1
   },
   "app/app/_lib/action-helpers.ts": {
     "table in a variable: write its name in the query": 2,
     "write activities: belongs to crm": 1
   },
-  "app/app/_lib/company-ids.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1
-  },
   "app/app/companies/[id]/page.tsx": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "import lib/gmail-parse.ts: private to gmail": 1,
     "read jobs: belongs to recruiting": 1,
     "read submission_list: belongs to recruiting": 2
   },
   "app/app/company-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1,
     "import lib/gmail-parse.ts: private to gmail": 1,
     "read submission_list: belongs to recruiting": 1,
     "read submissions: belongs to recruiting": 3
   },
   "app/app/contact-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1,
     "read submissions: belongs to recruiting": 2
   },
   "app/app/contacts/[id]/page.tsx": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read submission_list: belongs to recruiting": 1
   },
   "app/app/contacts/suggestions/page.tsx": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read contacts: belongs to crm": 1
   },
   "app/app/export/route.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read profiles: belongs to identity": 1,
     "read resume_files: belongs to matching": 1,
     "table in a variable: write its name in the query": 1
   },
   "app/app/gmail-actions.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read companies: belongs to crm": 2,
     "read contacts: belongs to crm": 3,
     "write companies: belongs to crm": 1,
@@ -103,18 +86,13 @@
     "read submissions: belongs to recruiting": 3,
     "read tasks: belongs to crm": 1
   },
-  "app/app/pipeline/data.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1
-  },
   "app/app/profile-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1,
     "write search_preferences: belongs to matching": 1
   },
   "app/app/resumes/page.tsx": {
     "read jobs: belongs to recruiting": 1
   },
   "app/app/search-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1,
     "write jobs: belongs to recruiting": 1
   },
   "app/app/settings/page.tsx": {
@@ -127,21 +105,13 @@
     "read search_preferences: belongs to matching": 1
   },
   "app/app/submissions/[id]/data.ts": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read tasks: belongs to crm": 1
   },
-  "app/app/task-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1
-  },
   "app/app/tasks/page.tsx": {
-    "import app/app/_components/search-data.ts: private to matching": 1,
     "read jobs: belongs to recruiting": 1
   },
   "app/app/today/page.tsx": {
     "import app/app/_components/search-data.ts: private to matching": 1
-  },
-  "app/app/view-actions.ts": {
-    "import app/app/_lib/action-helpers.ts: private to recruiting": 1
   },
   "app/w/[id]/_crm/action-helpers.ts": {
     "read companies: belongs to crm": 1,

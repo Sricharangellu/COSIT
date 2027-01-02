@@ -60,8 +60,9 @@ export const MODULES = {
       "app/app/_components/similar-jobs", "app/app/_components/stage-menu", "app/app/_components/status", "app/app/_components/submission-", "app/app/_components/timeline",
       "app/w/[id]/_recruiting/", "app/w/[id]/candidates/", "app/w/[id]/interviews/", "app/w/[id]/jobs/", "app/w/[id]/placements/", "app/w/[id]/submissions/",
     ],
+    // _lib/action-helpers holds what every action in /app needs, next to the questions about submissions. Next step: move the first part to shared.
     open: [
-      "lib/bulk", "lib/interviews", "lib/recruiting", "lib/stages", "lib/submission-rules", "app/app/job-actions", "app/app/submission-actions", "app/app/move-actions",
+      "app/app/_lib/action-helpers", "lib/bulk", "lib/interviews", "lib/recruiting", "lib/stages", "lib/submission-rules", "app/app/job-actions", "app/app/submission-actions", "app/app/move-actions",
       "app/app/interview-actions", "app/app/_components/status", "app/app/_components/submission-rows", "app/w/[id]/_recruiting/actions",
     ],
     tables: [

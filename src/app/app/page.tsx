@@ -1,4 +1,4 @@
-import { maybe, must } from "@/lib/query";
+import { all, maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -12,7 +12,7 @@ import { STAGE_LABEL } from "@/lib/stages";
 import { routeNames, submissionHref } from "@/lib/submission-rules";
 import type { Contact, Submission } from "@/lib/types";
 import { TASK_ROW, TaskForm, TaskList, type TaskRow } from "./_components/task-list";
-import { all, loadSearch } from "./_components/search-data";
+import { loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
 import { ExceptionBadge, PipelineBadge } from "./_components/status";
 import { byStage, loadFigures, loadInterviews, stageHref, type Figure } from "./_components/dashboard-data";

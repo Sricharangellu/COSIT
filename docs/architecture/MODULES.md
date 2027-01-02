@@ -36,7 +36,7 @@ The module decides, not the folder: `/app` and `/w/<id>` show the same tables to
 | `no module` or `no module owns it` | Add the file or the table to the map |
 | `No longer true` | Well done. `node scripts/check-boundaries.mjs --prune` |
 
-`known.json` lists the crossings from before the check, with how often each occurs in a file. It may only get shorter: CI compares its length with the branch the pull request goes into.
+`known.json` lists the crossings from before the check, with how often each occurs in a file. Nothing may be added, not even in exchange for another line: CI compares it with the branch the pull request goes into. A renamed file keeps its lines.
 Take out the ones in the files you change anyway.
 
 ## Shared helpers
@@ -44,7 +44,7 @@ Take out the ones in the files you change anyway.
 | Need | Use |
 | --- | --- |
 | Read one or several records, or show the error page | `must()`, `maybe()` in `src/lib/query.ts` |
-| Read more than 1,000 records | `all()` in `src/lib/query.ts`. Older files still import it through `search-data.ts` |
+| Read more than 1,000 records | `all()` in `src/lib/query.ts` |
 | A list with filters, order and pages | `loadList()` in `src/app/app/_components/list-data.ts` |
 | Companies by name, adding the missing ones | `companyIds()` in `src/app/app/_lib/company-ids.ts`, and for a workspace `companyId()` in `_crm/action-helpers.ts` |
 | Save only if nobody changed the record meanwhile | `openEdit()` in `src/app/app/_lib/action-helpers.ts` |
@@ -54,6 +54,9 @@ Take out the ones in the files you change anyway.
 
 - SQL: functions, views and triggers read several modules. That is their purpose, and it is reviewed by hand.
 - A client or a query that is hidden inside a helper, such as a function that takes the name of a table.
+- A query written in an unusual way: `const { from } = supabase`, a direct call to the REST address, or a write on a query that was stored first (it counts as a read).
+- More names from a private file that is in `known.json` for this file already.
+- A wider map. Adding to `open` or `joins` passes, so the pull request gives the reason and the reviewer checks it.
 - A helper that exists already under another name.
 
 It is a rule of design, not of security. [Row-level security](EDD.md#security) decides who sees what.

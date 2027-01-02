@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { STORED_SUGGESTION, fromStored, keptSince, type StoredSuggestion } from "@/lib/gmail-suggestion-view";
-import { maybe } from "@/lib/query";
+import { all, maybe } from "@/lib/query";
 import type { SavedContact } from "@/lib/recruiters";
 import { dayKey } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/request-timezone";
 import { defaultFilter, loadPageFilter } from "../../_components/page-filter";
-import { all } from "../../_components/search-data";
 import type { SuggestionsResult } from "../../gmail-actions";
 import { SuggestionList } from "./suggestion-list";
 

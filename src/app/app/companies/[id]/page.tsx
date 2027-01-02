@@ -7,7 +7,7 @@ import { Badge, Card, CardTitle, Details, PageHeader, formatDate } from "@/compo
 import { requireUser } from "@/lib/auth";
 import { CLOSED_STATUSES, COMPANY_KIND_LABEL } from "@/lib/domain";
 import { chunk } from "@/lib/gmail-parse";
-import { maybe, must } from "@/lib/query";
+import { all, maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import { COMPANY_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, ContactListRow, Job, Task } from "@/lib/types";
@@ -19,7 +19,6 @@ import { ArchiveControl } from "../../_components/archive-control";
 import { loadCompanyChoices } from "../../_components/company-data";
 import { CompanyFields } from "../../_components/company-fields";
 import { ContactFields } from "../../_components/contact-fields";
-import { all } from "../../_components/search-data";
 import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
 import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";

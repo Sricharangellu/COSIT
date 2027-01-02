@@ -247,7 +247,7 @@ tools must read them. What matters most:
   in the database is the real boundary between people and workspaces. Never use a service-role key.
 - **Input and errors:** validate all input with Zod. Never hide a failure.
 - **Database:** add first and remove in a later release, so that the running version keeps working.
-- **Modules:** never query another module's table or import its private files. CI refuses it. See `docs/architecture/MODULES.md`.
+- **Modules:** never query another module's table or import its private files. CI refuses new cases in the usual forms; the review looks for the rest. See `docs/architecture/MODULES.md`.
 - **Reviewed by hand:** changes to sign-in and access, money, migrations and transactions. The pull request names those files, and the owner reads them before the merge.
 - **Reuse first:** search `src/components/`, `src/lib/` and the installed packages. Ask before adding a dependency.
 - **Interface:** reuse the existing look. Check phone width, keyboard, contrast, and the empty and error states. No decorative gradients,
