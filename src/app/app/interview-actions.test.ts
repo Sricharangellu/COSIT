@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { requireUser } from "@/lib/auth";
 import { ID, SEEN_AT, db, form, startEachTest, submission } from "./_lib/test-support";
 
@@ -36,6 +36,9 @@ describe("addInterview", () => {
     expect(interviews()[0]).not.toHaveProperty("status"); // the database starts it as scheduled
   });
   it("says that the status moved, but only when it did", async () => {
+    // The message leaves out the year when the date falls in the current year, so "today" is fixed in 2026 to keep "2027" in it.
+    vi.useFakeTimers({ now: new Date("2026-12-20T18:00:00Z"), toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
     advance();
     expect((await add()).message).toMatch(/^Interview added for Jan 5, 2027, 2:30\sPM CST\. The status is now Interview\.$/);
     expect((await add()).message).toMatch(/2:30\sPM CST\.$/);

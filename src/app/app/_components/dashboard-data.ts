@@ -3,7 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { listHref, parseList } from "@/lib/filters";
 import type { InterviewKind } from "@/lib/interviews";
 import { JOB_LIST_PLAIN, OVER, SUBMISSION_LIST } from "@/lib/list-defs";
+import { startOfDay } from "@/lib/filter-query";
 import { must } from "@/lib/query";
+import { dayKey } from "@/lib/timezone";
 import { STAGES, type Stage } from "@/lib/stages";
 import type { SubmissionListRow } from "@/lib/types";
 import { READY_VIEWS } from "@/lib/views";
@@ -19,21 +21,29 @@ export const stageHref = (stage: Stage) => listHref(SUBMISSIONS, SUBMISSION_LIST
  * The numbers of the dashboard, each with the list that shows the same records. The list counts them with the same filters, so that the two
  * cannot differ. `stages`: the stage of every submission.
  */
-export async function loadFigures(supabase: SupabaseClient, stages: Stage[]): Promise<Record<"jobs" | "active" | "pending" | "expiring" | "overdue", Figure>> {
+export async function loadFigures(supabase: SupabaseClient, stages: Stage[], now: Date, timeZone: string): Promise<Record<"jobs" | "active" | "pending" | "expiring" | "overdue" | "tasks", Figure>> {
   const view = (id: string) => {
     const found = READY_VIEWS.submissions.find((v) => v.id === id)!;
     return { href: `${SUBMISSIONS}?view=${id}`, state: parseList(SUBMISSION_LIST, new URLSearchParams(found.query)) };
   };
   const late = parseList(SUBMISSION_LIST, new URLSearchParams("follow_up=overdue"));
   const expiring = view("rtr-expiring");
-  const [jobs, soon, overdue] = await Promise.all([countList(supabase, JOB_LIST_PLAIN), countList(supabase, SUBMISSION_LIST, expiring.state), countList(supabase, SUBMISSION_LIST, late)]);
+  const [jobs, soon, overdue, tasks] = await Promise.all([countList(supabase, JOB_LIST_PLAIN), countList(supabase, SUBMISSION_LIST, expiring.state), countList(supabase, SUBMISSION_LIST, late), countOverdueTasks(supabase, now, timeZone)]);
   return {
     jobs: { label: "Total jobs", value: jobs, href: "/app/jobs?view=all" },
     active: { label: "Active submissions", value: stages.filter((s) => !OVER.includes(s)).length, href: view("active").href },
     pending: { label: "RTR pending", value: stages.filter((s) => s === "rtr_pending").length, href: view("rtr-pending").href },
     expiring: { label: "RTR expiring in 30 days", value: soon, href: expiring.href },
-    overdue: { label: "Follow-ups overdue", value: overdue, href: listHref(SUBMISSIONS, SUBMISSION_LIST, late) },
+    overdue: { label: "Submission follow-ups overdue", value: overdue, href: listHref(SUBMISSIONS, SUBMISSION_LIST, late) },
+    tasks: { label: "Tasks overdue", value: tasks, href: "/app/tasks#overdue" },
   };
+}
+
+/** The same tasks as under "Overdue" on the page Tasks: taskState() calls one overdue from the day after. */
+async function countOverdueTasks(supabase: SupabaseClient, now: Date, timeZone: string): Promise<number> {
+  const result = await supabase.from("tasks").select("id", { count: "exact", head: true }).is("completed_at", null).lt("due_at", startOfDay(dayKey(now, timeZone), timeZone));
+  must({ ...result, data: true });
+  return result.count ?? 0;
 }
 
 export const byStage = (stages: Stage[]) => STAGES.map((stage) => ({ stage, value: stages.filter((s) => s === stage).length }));

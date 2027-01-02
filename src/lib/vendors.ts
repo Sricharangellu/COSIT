@@ -76,3 +76,7 @@ export function earlierCompanies(now: string | null, notes: (Pick<Activity, "kin
   }
   return [...found.values()].filter((c) => c.id !== now);
 }
+
+/** What the title of a recruiter contains. Decides only for a contact without a company: at an end client the title says nothing about a vendor. */
+export const RECRUITER_TITLES = ["recruit", "sourcer", "talent acquisition"] as const;
+export const isRecruiterTitle = (title: string | null) => RECRUITER_TITLES.some((t) => title?.toLowerCase().includes(t));
