@@ -96,8 +96,8 @@ export default async function PrivacyPage() {
         </p>
         <p>
           <strong>Deleting records.</strong> You can delete companies, contacts, jobs, submissions, tasks and activities. Submissions that were sent
-          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor and the
-          recruiter of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
+          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor, the
+          recruiter and the client of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
           an internal log until your account is deleted.
         </p>
         <p>

@@ -14,12 +14,32 @@ const { archiveCompany, createCompany, deleteCompany, updateCompany } = await im
 startEachTest();
 
 describe("deleteCompany", () => {
+  beforeEach(() => void (db.tables.submission_list = []));
   const remove = () => deleteCompany({}, form({ id: VENDOR }));
 
   it("refuses while a submission was sent through it, and says what to do", async () => {
     submission().submitted_at = SENT_AT;
-    expect((await remove()).error).toMatch(/^Nothing was deleted\. You were sent to a job through this company.*Archive it instead.*change the vendor of that submission first/);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. This company is the vendor of a submission that was sent.*Archive it instead\..*choose another vendor for that submission\.$/);
     expect(db.tables.companies).toHaveLength(1);
+  });
+  it("refuses while it is the client of a sent submission, and takes nothing off the history", async () => {
+    submission().vendor_id = null;
+    db.tables.submission_list = [{ id: ID, end_client_id: VENDOR, submitted_at: SENT_AT }];
+    db.tables.activities = [{ id: "call", company_id: VENDOR, contact_id: "c1", job_id: null, submission_id: null }];
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. This company is the client of a submission that was sent.*Archive it instead\..*choose another end client for that job\.$/);
+    expect(db.tables.companies).toHaveLength(1);
+    expect(db.tables.activities[0]).toMatchObject({ company_id: VENDOR });
+  });
+  it("deletes nothing when that cannot be read", async () => {
+    db.refuse = (table) => (table === "submission_list" ? "57014" : null);
+    expect((await remove()).error).toBe("Nothing was deleted. Please try again. Reference: abcd1234");
+    expect(db.tables.companies).toHaveLength(1);
+  });
+  it("passes on the refusal of the database, and asks to try again after a deadlock", async () => {
+    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "P0001" : null);
+    expect((await remove()).error).toBe("refused by the test");
+    db.refuse = (table, change) => (table === "companies" && change === "delete" ? "40P01" : null);
+    expect((await remove()).error).toMatch(/^Nothing was deleted\. .*changed at the same moment\. Try again\.$/);
   });
   it("explains the clash with a direct application that was added at the same moment", async () => {
     db.refuse = (table, change) => {

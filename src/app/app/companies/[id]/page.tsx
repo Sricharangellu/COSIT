@@ -32,11 +32,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const company = maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
   if (!company) notFound();
 
-  const [timeZone, contacts, submissions, jobs, activities, tasks, choices] = await Promise.all([
+  const [timeZone, contacts, submissions, jobs, sentHere, activities, tasks, choices] = await Promise.all([
     getTimeZone(),
     all<Contact>((from, to) => supabase.from("contacts").select("*").eq("company_id", id).order("archived_at", { nullsFirst: true }).order("full_name").order("id").range(from, to)),
     all<SubmissionRow>((from, to) => supabase.from("submission_list").select(SUBMISSION_ROW).eq("vendor_id", id).order("updated_at", { ascending: false }).order("id").range(from, to)),
     all<Pick<Job, "id" | "title" | "location">>((from, to) => supabase.from("jobs").select("id, title, location").eq("end_client_id", id).order("created_at", { ascending: false }).order("id").range(from, to)),
+    supabase.from("submission_list").select("id").eq("end_client_id", id).not("submitted_at", "is", null).limit(1).then(must<{ id: string }[]>),
     all<Entry>((from, to) => supabase.from("activities").select("*, contact:contacts(id, full_name)").eq("company_id", id).order("occurred_at", { ascending: false }).order("id").range(from, to)),
     all<Task>((from, to) => supabase.from("tasks").select("*").eq("company_id", id).order("completed_at", { nullsFirst: true }).order("due_at").order("id").range(from, to)),
     loadCompanyChoices(supabase),
@@ -51,7 +52,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const vendor = company.kind === "vendor";
   const inUse = contacts.filter((c) => !c.archived_at);
   const open = submissions.filter((s) => !CLOSED_STATUSES.includes(s.status) && s.status !== "accepted").length;
-  const sent = submissions.filter((s) => s.submitted_at).length;
+  // deleteCompany() refuses these too: the vendor and the client of a submission that was sent stay on record.
+  const keptAs = submissions.some((s) => s.submitted_at) ? "vendor" : sentHere.length ? "client" : null;
   const at = new Set(submissions.map((s) => s.job_id)).size;
 
   return (
@@ -170,8 +172,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
         <div className="mt-6 border-t border-slate-100 pt-4">
-          {sent ? (
-            <p className="text-sm text-slate-600">Used in {count(submissions.length, "submission")}, so it cannot be deleted. Archive it instead.</p>
+          {keptAs ? (
+            <p className="text-sm text-slate-600">This is the {keptAs} of a submission that was sent, so it cannot be deleted. Archive it instead.</p>
           ) : (
             <ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Calls, emails, meetings and notes logged only on this company are deleted. Its contacts, jobs and follow-ups stay, with everything logged on them, but no longer name the company.${submissions.length ? " Unsent submissions through it become direct applications." : ""}`} />
           )}
