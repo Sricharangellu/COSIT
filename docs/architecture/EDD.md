@@ -131,9 +131,10 @@ There is no setting for it. Browser tests use invented pages (`tests/e2e/fake-po
 | Static | `npm run lint`, `npm run typecheck` | Style and types |
 | Unit | `npm test` | Pure rules in `src/lib` |
 | Database | `npm run test:db` | Migrations apply, old records survive, access rules and money rules hold |
+| Backup | `npm run test:backup` | A copy is complete, encrypted and can be brought back. [What it needs](../engineering/RUNBOOK.md#test-the-backup-scripts) |
 | Browser | `npm run build:test && npm run test:e2e` | The journeys of a job seeker and of a workspace, failures, a phone, and what another person can reach |
 
-CI runs all four on every pull request. Add a test at the lowest layer that can catch the problem. A bug fix starts with a test
+CI runs all five on every pull request. Add a test at the lowest layer that can catch the problem. A bug fix starts with a test
 that fails.
 
 **Run `build` and `typecheck` one after the other**, as CI does. The build rewrites `.next/types` while the type check reads it, so
@@ -220,5 +221,5 @@ the same command with `--status reverted`.
 
 - Errors in the browser are not recorded, and there are no product analytics. What the hourly check does notice: [RUNBOOK.md](../engineering/RUNBOOK.md).
 - Limits of our own exist only for reading job links and for reported errors. Sign-in has those of Supabase Auth.
-- Backups are made by hand ([RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore)). None run on a schedule.
+- Daily backups are [built and not installed](../engineering/RUNBOOK.md#back-up-and-restore). Until then they are made by hand.
 - No load test, and no accessibility audit.

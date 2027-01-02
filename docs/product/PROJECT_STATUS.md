@@ -53,8 +53,8 @@ The owner made the eight product decisions that this release needs on Dec 31, 20
 - It has the versions `20261221000000` to `20261226400000`, and its history lists them.
 - Not on live yet: `20261227000000` to `20261229000000` (job search) and `20261230000000` to `20261230200000` (submissions, vendors, search). Their release is
   [prepared, not done](../releases/draft-submissions-table.md).
-- **Two backups exist,** both from Dec 29, 2026. The first was restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
-  There are no regular backups yet, and no second place that keeps them.
+- **Four backups exist,** made by hand on Dec 29 and 31, 2026. The first was restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
+  Daily encrypted ones are built and [not installed yet](../engineering/RUNBOOK.md#set-it-up-once). No second place keeps them so far.
 
 ## Next
 

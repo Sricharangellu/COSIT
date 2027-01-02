@@ -67,3 +67,19 @@ jobs:
           echo "086e1ce85b597cd69d8e0ed0969abdecb4bc63572eaa63b162c6cfda993c0487  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP"
           POSTGREST="$RUNNER_TEMP/postgrest" npm run test:e2e
+
+  # Invented records only, in a container without network. Real backups never come near GitHub: they stay on the owner's computer.
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Backup, restore and recovery
+        run: |
+          # For a new version, change the address and the checksum together, also in scripts/backup/install.sh.
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz
+          echo "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          # Postgres 17, as on live: 17.12.
+          docker run --rm --init --network none -u postgres -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/age:/age:ro" -e PG_BIN=/usr/lib/postgresql/17/bin -e AGE_BIN=/age \
+            postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57 bash /repo/scripts/backup/test.sh

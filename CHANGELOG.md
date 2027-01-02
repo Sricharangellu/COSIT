@@ -10,6 +10,8 @@ rename the heading to the date.
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company
+- For whoever runs COSIT: a daily encrypted backup of the live database on the owner's Mac. Each copy is restored and compared before it counts. Not installed yet:
+  [RUNBOOK.md](docs/engineering/RUNBOOK.md#back-up-and-restore)
 
 **Fixed**
 - "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed

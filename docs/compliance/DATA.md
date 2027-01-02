@@ -125,6 +125,7 @@ What a user records is never deleted because of its age. An unused account stays
 | `app_errors` | 30 days, removed when the next error is stored |
 | Vercel's log | About an hour on the free plan, by the [runbook](../engineering/RUNBOOK.md). For errors that COSIT handles, it holds only place, code and reference ([log.ts](../../src/lib/log.ts)). Next.js can still log the message of an unhandled one, which can quote what someone typed |
 | Gmail sign-in cookie | 10 minutes, or until Google sends the user back |
+| Backups (built, not installed) | 30 days, on the owner's Mac and in the folder for the second copy, encrypted. Longer: the newest three, the one last opened with the private key, and all of them while [an alert is open](../engineering/RUNBOOK.md#what-happens-every-day). Those made by hand stay until the owner deletes them |
 | Time zone cookie | One year after the last visit, in the browser |
 | Sign-in cookies, and technical data at Supabase and Vercel | Owner must confirm |
 
@@ -165,7 +166,7 @@ can reset them.
 
 | Supplier | Receives | Known | Owner must confirm |
 | --- | --- | --- | --- |
-| Supabase | All stored data, sign-in. Its built-in service sends the account emails | Checked by the project lead on Dec 28, 2026: both projects are in us-east-1. [Two backups made by hand](../product/PROJECT_STATUS.md#live-database), kept on the owner's Mac, with all stored data in them | Plan of the live project (believed to be free), data processing agreement, security report |
+| Supabase | All stored data, sign-in. Its built-in service sends the account emails | Checked by the project lead on Dec 28, 2026: both projects are in us-east-1. [Backups made by hand](../product/PROJECT_STATUS.md#live-database), kept on the owner's Mac, with all stored data in them | Plan of the live project (believed to be free), data processing agreement, security report |
 | Vercel | All traffic, server logs, settings with keys. It also handles the text of the opened emails for a moment, because the app runs there | Hosts the app | Region, plan terms, data processing agreement |
 | GitHub | Code, issues, test runs with invented data | No customer data belongs there ([rule](../../.claude/rules/security.md)) | That none is there |
 | Google | Gmail searches and tokens, for users who connect | The app is in "Testing". Public use of `gmail.readonly` needs Google's review ([README](../../README.md#gmail-setup)) | State of that review, and that it covers reading the text of emails |
