@@ -84,7 +84,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 
 ## Known problems and debt
 
-- GitHub cannot protect `main` on the current plan for a private repository. Pull requests and green CI are a habit, not a lock.
+- `main` and `test` are not locked on GitHub yet, although a public repository can have that for free. Pull requests and green CI are a habit, not a lock.
 - Dates on the workspace settings and team pages use the server's time zone, not the user's.
 - See also the known gaps in [EDD.md](../architecture/EDD.md#known-gaps).
 

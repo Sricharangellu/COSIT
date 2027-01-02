@@ -4,6 +4,8 @@ argument-hint: <issue number or description>
 ---
 Investigate: $ARGUMENTS
 
+Fast mode, unless the files it touches ask for more: `docs/engineering/DECISION_PROCESS.md`.
+
 1. **Reproduce** it, or show from code and logs exactly how it happens. If you cannot, say what is missing and stop.
 2. **Check for an existing fix** in open pull requests and branches.
 3. **Find the cause.** Follow the data from the form to the database. Say which part is responsible, and what else uses it. If it

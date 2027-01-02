@@ -8,7 +8,7 @@ Work on: $ARGUMENTS
 1. **Requirement.** Read the issue if there is one (`gh issue view`), the matching part of `docs/product/PRD.md` and `docs/product/ROADMAP.md`, and the milestone in
    `docs/product/PROJECT_STATUS.md`. If the requirement is unclear or large, use `/discover-feature` first.
 2. **Existing work.** Check open pull requests and branches for the same change before writing any. Read the code it touches.
-3. **Plan.** Name the files, the database and access effects, and the tests. For a schema change, a new dependency, or work across
+3. **Plan.** Name the mode (`docs/engineering/DECISION_PROCESS.md`), the files, the database and access effects, and the tests. For a schema change, a new dependency, or work across
    several areas, stop and get approval of the plan. For a small change, state it and go on.
 4. **Build** on a branch from the right base, following `CLAUDE.md`. Stay within the scope.
 5. **Test.** Add tests at the lowest layer that catches the problem. Run lint, types, unit tests and build, and `npm run test:db` if

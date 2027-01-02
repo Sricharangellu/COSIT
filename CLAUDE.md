@@ -65,6 +65,7 @@ holds the order of work and the open decisions.
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |
 | Why is it like this | `docs/decisions/DECISIONS.md` |
 | The path of a task, step by step | `docs/engineering/WORKFLOW.md` |
+| Who decides, with which agents, and how it is recorded | `docs/engineering/DECISION_PROCESS.md` |
 | Cross-disciplinary enterprise engineering standards | `docs/engineering/ENTERPRISE_ENGINEERING_FRAMEWORK.md` |
 | Interface parts and wording | `docs/engineering/DESIGN_SYSTEM.md` |
 | What each release contained | `docs/releases/` and `CHANGELOG.md` |
@@ -209,6 +210,12 @@ Use the phases a task needs. A small fix needs C, D and F. The whole path, with 
 - If the live site breaks, use `/incident-response`.
 - After a failure, find the cause before trying again. After three failed tries, stop and report.
 
+### Every meaningful decision has a mode
+
+Before the work starts, name its mode: **Fast**, **Standard** or **Critical**. The files it touches set the lowest one. Standard and Critical need independent
+votes, a debate, an evaluator who proposed nothing, and a record in `docs/engineering/decisions/`. Critical adds a red team and the owner's yes.
+The table, the smallest set of agents and the limits are in `docs/engineering/DECISION_PROCESS.md`. No vote or score replaces the four controls. Record only what really happened.
+
 ## 6. Ways to work together
 
 Use the simplest that fits, and combine them only when needed.
@@ -289,4 +296,6 @@ Say what was not tested. Never claim a test, review, deployment or board update 
 - **Ask the user** when a choice affects product direction, data loss, security, cost or anything on live that cannot be undone. Give a
   recommendation with the question.
 - **Decide yourself** when a choice is reasonable and easy to undo, and say what you chose.
-- Record lasting choices in `docs/decisions/DECISIONS.md`, so that the next task can build on them.
+- Record lasting choices in `docs/decisions/DECISIONS.md`, so that the next task can build on them. How a Standard or Critical one was made goes into
+  `docs/engineering/decisions/`.
+- The repository is public: add no new details of weaknesses that are still open to commits, pull requests or documents.

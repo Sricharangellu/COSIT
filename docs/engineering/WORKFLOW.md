@@ -5,9 +5,10 @@ The path every task follows. The four controls, phases and rules are in [CLAUDE.
 ```mermaid
 flowchart TD
     A["Task received"] --> B["CTO: inspect task board and repository"]
-    B --> C{"New idea or feature?"}
+    B --> M0["Choose the mode: Fast, Standard, Critical"]
+    M0 --> C{"New idea or feature?"}
     C -->|Yes| D["Product Manager"]
-    C -->|No| E["Classify task and assess scope"]
+    C -->|No| E["Assess scope"]
     E --> X{"Small, clear fix?"}
     X -->|Yes| I["Create implementation plan"]
     X -->|No| F["Solution Architect"]
@@ -52,6 +53,7 @@ Start Claude Code in a folder whose branch has `.claude/agents/`, because agents
 
 ## Notes
 
+- **The mode says how a decision is made:** who votes, who checks, and what is written down. See [DECISION_PROCESS.md](DECISION_PROCESS.md).
 - **Small tasks take the short way.** One agent can do the steps itself, but is never the only reviewer: the owner looks at the
   pull request before it is merged. Every change to code gets a separate `code-reviewer`.
 - **After a failure, find the cause first.** A fix goes through security, QA and review again. After three failed tries, stop and tell the

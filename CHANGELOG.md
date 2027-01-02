@@ -6,6 +6,7 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- One decision process for all work with three modes, independent agents and written records, and an assessment of the whole app
 - A technology-independent enterprise engineering framework covering 15 disciplines, linked from the Claude and Codex instructions
 - Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
 - Add a job from its link or its text. COSIT shows what it found and what not, and saves only what you leave in the form. A title is enough,
