@@ -36,13 +36,14 @@ export function JobFields({
     const v = value[name];
     return Array.isArray(v) ? v.join(", ") : (v ?? "");
   };
+  // The keys of the fields: see company-fields.tsx.
   const more = (
     <>
       <Field label="Duration" htmlFor={`${p}-duration`}>
-        <Input id={`${p}-duration`} name="duration" placeholder="12 months" defaultValue={of("duration")} />
+        <Input key={of("duration")} id={`${p}-duration`} name="duration" placeholder="12 months" defaultValue={of("duration")} />
       </Field>
       <Field label="Status" htmlFor={`${p}-status`}>
-        <Select id={`${p}-status`} name="status" defaultValue={of("status") || "open"}>
+        <Select key={of("status")} id={`${p}-status`} name="status" defaultValue={of("status") || "open"}>
           {JOB_STATUSES.map((s) => (
             <option key={s} value={s}>
               {JOB_STATUS_LABEL[s]}
@@ -51,21 +52,21 @@ export function JobFields({
         </Select>
       </Field>
       <Field label="Where you found it" htmlFor={`${p}-source`} hint={hint("source")}>
-        <Input id={`${p}-source`} name="source" placeholder="LinkedIn" defaultValue={of("source")} />
+        <Input key={of("source")} id={`${p}-source`} name="source" placeholder="LinkedIn" defaultValue={of("source")} />
       </Field>
       <Field label="Date posted" htmlFor={`${p}-posted_on`} hint={hint("posted_on")}>
-        <Input id={`${p}-posted_on`} name="posted_on" type="date" defaultValue={of("posted_on")} />
+        <Input key={of("posted_on")} id={`${p}-posted_on`} name="posted_on" type="date" defaultValue={of("posted_on")} />
       </Field>
     </>
   );
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Job title" htmlFor={`${p}-title`} hint={hint("title")}>
-        <Input id={`${p}-title`} name="title" placeholder="Power BI Developer" defaultValue={of("title")} required />
+        <Input key={of("title")} id={`${p}-title`} name="title" placeholder="Power BI Developer" defaultValue={of("title")} required />
       </Field>
       {editing ? (
         <Field label="End client" htmlFor={`${p}-end_client_id`} hint="The company you'd actually work for.">
-          <Select id={`${p}-end_client_id`} name="end_client_id" defaultValue={of("end_client_id")}>
+          <Select key={of("end_client_id")} id={`${p}-end_client_id`} name="end_client_id" defaultValue={of("end_client_id")}>
             <option value="">Unknown / not disclosed</option>
             <CompanyOptions companies={companies} kinds={["client", "employer"]} current={value.end_client_id as string | null} />
           </Select>
@@ -76,16 +77,16 @@ export function JobFields({
         </Field>
       )}
       <Field label="Job posting link" htmlFor={`${p}-source_url`} hint={hint("source_url")}>
-        <Input id={`${p}-source_url`} name="source_url" type="url" placeholder="https://" defaultValue={of("source_url")} />
+        <Input key={of("source_url")} id={`${p}-source_url`} name="source_url" type="url" placeholder="https://" defaultValue={of("source_url")} />
       </Field>
       <Field label="Reference ID" htmlFor={`${p}-reference_id`} hint={hint("reference_id") ?? "The number the company gives this job."}>
-        <Input id={`${p}-reference_id`} name="reference_id" autoComplete="off" placeholder="JR-1042" defaultValue={of("reference_id")} />
+        <Input key={of("reference_id")} id={`${p}-reference_id`} name="reference_id" autoComplete="off" placeholder="JR-1042" defaultValue={of("reference_id")} />
       </Field>
       <Field label="Location" htmlFor={`${p}-location`} hint={hint("location")}>
-        <Input id={`${p}-location`} name="location" placeholder="Dallas, TX" defaultValue={of("location")} />
+        <Input key={of("location")} id={`${p}-location`} name="location" placeholder="Dallas, TX" defaultValue={of("location")} />
       </Field>
       <Field label="Work mode" htmlFor={`${p}-work_mode`} hint={hint("work_mode")}>
-        <Select id={`${p}-work_mode`} name="work_mode" defaultValue={of("work_mode")}>
+        <Select key={of("work_mode")} id={`${p}-work_mode`} name="work_mode" defaultValue={of("work_mode")}>
           <option value="">Not specified</option>
           {WORK_MODES.map((m) => (
             <option key={m} value={m}>
@@ -95,7 +96,7 @@ export function JobFields({
         </Select>
       </Field>
       <Field label="Employment type" htmlFor={`${p}-employment_type`} hint={hint("employment_type")}>
-        <Select id={`${p}-employment_type`} name="employment_type" defaultValue={of("employment_type")}>
+        <Select key={of("employment_type")} id={`${p}-employment_type`} name="employment_type" defaultValue={of("employment_type")}>
           <option value="">Not stated</option>
           {EMPLOYMENT_TYPES.map((t) => (
             <option key={t} value={t}>
@@ -106,36 +107,36 @@ export function JobFields({
       </Field>
       <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
         <Field label="Pay from (USD)" htmlFor={`${p}-salary_min`} hint={hint("salary_min")}>
-          <Input id={`${p}-salary_min`} name="salary_min" inputMode="decimal" defaultValue={of("salary_min")} />
+          <Input key={of("salary_min")} id={`${p}-salary_min`} name="salary_min" inputMode="decimal" defaultValue={of("salary_min")} />
         </Field>
         <Field label="Pay to (USD)" htmlFor={`${p}-salary_max`} hint={hint("salary_max")}>
-          <Input id={`${p}-salary_max`} name="salary_max" inputMode="decimal" defaultValue={of("salary_max")} />
+          <Input key={of("salary_max")} id={`${p}-salary_max`} name="salary_max" inputMode="decimal" defaultValue={of("salary_max")} />
         </Field>
         <Field label="Per" htmlFor={`${p}-salary_unit`}>
-          <Select id={`${p}-salary_unit`} name="salary_unit" defaultValue={of("salary_unit") || "annual"}>
+          <Select key={of("salary_unit")} id={`${p}-salary_unit`} name="salary_unit" defaultValue={of("salary_unit") || "annual"}>
             <option value="annual">Year</option>
             <option value="hourly">Hour</option>
           </Select>
         </Field>
       </div>
       <Field label="Pay in words" htmlFor={`${p}-pay_note`} hint={hint("pay_note") ?? "For pay in another currency, or with conditions."} className="sm:col-span-2">
-        <Input id={`${p}-pay_note`} name="pay_note" defaultValue={of("pay_note")} />
+        <Input key={of("pay_note")} id={`${p}-pay_note`} name="pay_note" defaultValue={of("pay_note")} />
       </Field>
       {editing && search ? null : (
         <>
           <Field label="Required skills" htmlFor={`${p}-skills`} hint={hint("skills") ?? "Separate them with commas."}>
-            <Textarea id={`${p}-skills`} name="skills" defaultValue={of("skills")} />
+            <Textarea key={of("skills")} id={`${p}-skills`} name="skills" defaultValue={of("skills")} />
           </Field>
           <Field label="Preferred skills" htmlFor={`${p}-preferred_skills`} hint={hint("preferred_skills") ?? "Separate them with commas."}>
-            <Textarea id={`${p}-preferred_skills`} name="preferred_skills" defaultValue={of("preferred_skills")} />
+            <Textarea key={of("preferred_skills")} id={`${p}-preferred_skills`} name="preferred_skills" defaultValue={of("preferred_skills")} />
           </Field>
           <Field label="Years of experience" htmlFor={`${p}-min_years`} hint={hint("min_years")}>
-            <Input id={`${p}-min_years`} name="min_years" inputMode="decimal" defaultValue={of("min_years")} />
+            <Input key={of("min_years")} id={`${p}-min_years`} name="min_years" inputMode="decimal" defaultValue={of("min_years")} />
           </Field>
         </>
       )}
       <Field label="Description" htmlFor={`${p}-description`} hint={hint("description")} className="sm:col-span-2">
-        <Textarea id={`${p}-description`} name="description" rows={10} defaultValue={of("description")} />
+        <Textarea key={of("description")} id={`${p}-description`} name="description" rows={10} defaultValue={of("description")} />
       </Field>
       {editing ? (
         more

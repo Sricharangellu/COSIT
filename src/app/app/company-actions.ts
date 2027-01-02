@@ -6,10 +6,11 @@ import { COMPANY_KIND_LABEL, type CompanyKind, type SubmissionStatus } from "@/l
 import { chunk } from "@/lib/gmail-parse";
 import { logError } from "@/lib/log";
 import { ACTIVE_STATUSES, isActive } from "@/lib/submission-rules";
+import { COMPANY_FORM } from "@/lib/seen";
 import type { Company, CompanyListRow } from "@/lib/types";
 import { companySchema, parseForm, type FormState } from "@/lib/validation";
 import { count } from "@/lib/vendors";
-import { dbFailure, edited, finish, getId, keepSharedActivities, refresh } from "./_lib/action-helpers";
+import { dbFailure, edited, finish, getId, keepSharedActivities, openEdit, refresh } from "./_lib/action-helpers";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
@@ -86,6 +87,8 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
   const parsed = parseForm(companySchema, formData);
   if (parsed.error) return parsed.error;
   const { name, website } = parsed.data;
+  const edit = await openEdit(supabase, "companies", id, formData, parsed.data, COMPANY_FORM);
+  if (edit.refused) return edit.refused;
   if (!formData.get("$allowDuplicate")) {
     const before = await supabase.from("companies").select("name, website").eq("id", id).maybeSingle<Pick<Company, "name" | "website">>();
     if (before.error || !before.data) return finish({ data: null, error: before.error }, "Nothing was saved.");
@@ -99,7 +102,8 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
       if (found.similar.length) return ask(found.similar);
     }
   }
-  const saved = await supabase.from("companies").update(parsed.data).eq("id", id).select("id");
+  const saved = await edit.save();
+  if (saved.refused) return saved.refused;
   return saved.error?.code === "23505" ? explainTwice(supabase, parsed.data, id) : edited(saved);
 }
 

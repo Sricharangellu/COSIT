@@ -19,6 +19,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
+import { JOB_FORM, seenOf } from "@/lib/seen";
 import { JOB_HISTORY, jobHistory } from "@/lib/timeline";
 import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
@@ -281,6 +282,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <Details summary="Edit job details">
         <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="$seen" value={seenOf(job, JOB_FORM)} />
           <JobFields value={job} companies={companies} search={search !== null} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

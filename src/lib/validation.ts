@@ -411,6 +411,8 @@ export type FormState = {
     archivedId?: string;
   })[];
   skipped?: string[];
+  /** What was typed in fields that now show a newer value from elsewhere, so that it can be copied back. */
+  unsaved?: { label: string; value: string }[];
 };
 
 /**

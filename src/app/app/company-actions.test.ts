@@ -9,6 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { requireUser } = await import("@/lib/auth");
+const { COMPANY_FORM, seenOf } = await import("@/lib/seen");
 const { archiveCompany, createCompany, deleteCompany, updateCompany } = await import("./company-actions");
 
 startEachTest();
@@ -121,6 +122,8 @@ describe("saving a company", () => {
   const rpc = vi.fn<(name: string, values: Row) => Promise<Answer>>(async () => (found ? { data: found, error: null } : { data: null, error: { code: "57014", message: "x" } }));
   const match = (more: Row = {}) => ({ id: VENDOR, name: "TechStaff", kind: "vendor", archived: false, reason: "Same name", ...more });
   const vendor = { name: "Tech Staff, Inc.", kind: "vendor", website: "" };
+  /** An edit form that was opened a moment ago. */
+  const opened = (values: Record<string, string>) => form({ $seen: seenOf(db.tables.companies![0]!, COMPANY_FORM), ...values });
   beforeEach(() => {
     found = [];
     rpc.mockClear();
@@ -154,19 +157,50 @@ describe("saving a company", () => {
   it("saves nothing when it cannot be checked", async () => {
     found = null;
     expect((await createCompany({}, form(vendor))).error).toMatch(/^We couldn't check for a similar company\. Nothing was saved\..*Reference: abcd1234/);
-    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).error).toMatch(/Nothing was saved/);
+    expect((await updateCompany({}, opened({ ...vendor, id: VENDOR }))).error).toMatch(/Nothing was saved/);
     expect(db.tables.companies).toMatchObject([{ name: "TechStaff" }]);
   });
   it("asks when renaming, only about what changed", async () => {
     found = [match({ id: ID, name: "Tech Staff" })];
-    await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
+    await updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
     expect(rpc).not.toHaveBeenCalled();
-    expect((await updateCompany({}, form({ id: VENDOR, name: "TechStaff", kind: "vendor", website: "https://x.invalid" }))).similar).toHaveLength(1);
+    expect((await updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", website: "https://x.invalid" }))).similar).toHaveLength(1);
     expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "", p_website: "https://x.invalid", p_except: VENDOR });
-    expect((await updateCompany({}, form({ ...vendor, id: VENDOR }))).similar).toHaveLength(1);
+    expect((await updateCompany({}, opened({ ...vendor, id: VENDOR }))).similar).toHaveLength(1);
     expect(rpc).toHaveBeenLastCalledWith("similar_companies", { p_name: "Tech Staff, Inc.", p_website: null, p_except: VENDOR });
     expect(db.tables.companies).toMatchObject([{ name: "TechStaff", location: "Plano" }]);
-    expect(await updateCompany({}, form({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
+    expect(await updateCompany({}, opened({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
+  });
+  it("does not overwrite what was saved elsewhere, and gives back what was typed there", async () => {
+    Object.assign(db.tables.companies![0]!, { notes: "Old", phone: "1", updated_at: "a" });
+    const page = opened({ id: VENDOR, name: "TechStaff", kind: "vendor", notes: "Mine", phone: "1", location: "Plano" });
+    Object.assign(db.tables.companies![0]!, { notes: "Newer", phone: "2", updated_at: "b" });
+    expect(await updateCompany({}, page)).toEqual({
+      error: "Nothing was saved. Changed elsewhere after you opened this form: Notes and Phone. The form now shows the newer values. Check it, then save again.",
+      unsaved: [{ label: "Notes", value: "Mine" }],
+    });
+    expect(db.tables.companies![0]).toMatchObject({ notes: "Newer", phone: "2" });
+    expect(db.tables.companies![0]).not.toHaveProperty("location");
+  });
+  it("asks about a change elsewhere before it asks about a similar company", async () => {
+    found = [match({ id: ID })];
+    const page = opened({ ...vendor, id: VENDOR });
+    db.tables.companies![0]!.name = "Renamed elsewhere";
+    expect((await updateCompany({}, page)).error).toMatch(/^Nothing was saved\. Changed elsewhere .*: Name\./);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("sees a save at the same moment, and lets one pass that is about something else", async () => {
+    const row = db.tables.companies![0]!;
+    const edit = () => updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
+    db.meanwhile = () => Object.assign(row, { location: "Austin", updated_at: "b" });
+    expect((await edit()).error).toMatch(/: Location\. The form now shows the newer value\./);
+    db.meanwhile = () => Object.assign(row, { archived_at: SENT_AT, updated_at: "c" });
+    expect(await edit()).toEqual({ ok: true });
+    expect(row).toMatchObject({ location: "Plano", archived_at: SENT_AT });
+  });
+  it("saves nothing from a page that does not say what it showed", async () => {
+    for (const $seen of ["", "x", "[]", "{}"]) expect((await updateCompany({}, form({ ...vendor, id: VENDOR, $seen }))).error).toMatch(/^Nothing was saved\..*reload the page/);
+    expect(db.tables.companies).toMatchObject([{ name: "TechStaff" }]);
   });
   it("is archived, and brought back from the question", async () => {
     await archiveCompany({}, form({ id: VENDOR, $archive: "1" }));

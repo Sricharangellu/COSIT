@@ -9,6 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { requireUser } = await import("@/lib/auth");
+const { CONTACT_FORM, seenOf } = await import("@/lib/seen");
 const { archiveContact, createContact, deleteContact, updateContact } = await import("./contact-actions");
 
 startEachTest();
@@ -44,6 +45,7 @@ describe("saving a contact", () => {
   const RITA = "8f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
   const NEW_VENDOR = "9f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
   const rita = () => db.tables.contacts!.find((c) => c.id === RITA)!;
+  const opened = (values: Record<string, string>) => form({ $seen: seenOf(rita(), CONTACT_FORM), ...values });
   beforeEach(() => {
     db.tables.contacts = [{ id: RITA, full_name: "Rita Verma", email: "rita@old.invalid", phone: "(555) 010-7150", company_id: VENDOR, archived_at: null }];
     // The view: the same rows with the name of the company. The filter itself is tested in src/lib/vendors.test.ts and in the browser.
@@ -79,15 +81,23 @@ describe("saving a contact", () => {
   it("does not ask about the person being edited, nor again about someone accepted before", async () => {
     db.tables.contacts!.push({ ...rita(), id: OWNER });
     const same = { id: RITA, full_name: "Rita Verma", phone: "(555) 010-7150", company_id: VENDOR };
-    expect(await updateContact({}, form({ ...same, email: "rita@old.invalid", title: "Lead" }))).toMatchObject({ ok: true });
-    expect((await updateContact({}, form({ ...same, email: "RITA@old.invalid" }))).similar).toMatchObject([{ reasons: ["same email"] }]);
+    expect(await updateContact({}, opened({ ...same, email: "rita@old.invalid", title: "Lead" }))).toMatchObject({ ok: true });
+    expect((await updateContact({}, opened({ ...same, email: "RITA@old.invalid" }))).similar).toMatchObject([{ reasons: ["same email"] }]);
   });
   it("says how many open submissions stay with the old vendor", async () => {
     Object.assign(submission(), { recruiter_id: RITA, vendor_id: VENDOR });
     db.tables.submissions!.push({ ...submission(), id: "closed", status: "rejected" }, { ...submission(), id: "elsewhere", vendor_id: NEW_VENDOR });
-    const saved = await updateContact({}, form({ id: RITA, full_name: "Rita Verma", email: "rita@old.invalid", phone: "(555) 010-7150", company_id: NEW_VENDOR }));
+    const saved = await updateContact({}, opened({ id: RITA, full_name: "Rita Verma", email: "rita@old.invalid", phone: "(555) 010-7150", company_id: NEW_VENDOR }));
     expect(saved).toEqual({ ok: true, message: "Saved. 1 open submission stays with TechStaff, and Rita Verma is still the recruiter." });
     expect(db.tables.submissions!.map((s) => s.vendor_id)).toEqual([VENDOR, VENDOR, NEW_VENDOR]);
+  });
+  it("does not overwrite what was saved elsewhere", async () => {
+    const page = opened({ id: RITA, full_name: "Rita Verma", email: "rita@old.invalid", phone: "(555) 010-7150", company_id: VENDOR, title: "Lead" });
+    rita().company_id = NEW_VENDOR;
+    const result = await updateContact({}, page);
+    expect(result).toEqual({ error: expect.stringMatching(/^Nothing was saved\. Changed elsewhere .*: Company\./) });
+    expect(rita()).toMatchObject({ company_id: NEW_VENDOR });
+    expect(rita()).not.toHaveProperty("title");
   });
   it("is archived and brought back, and says so when it is gone", async () => {
     await archiveContact({}, form({ id: RITA, $archive: "1" }));

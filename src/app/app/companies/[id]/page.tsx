@@ -8,6 +8,7 @@ import { CLOSED_STATUSES, COMPANY_KIND_LABEL } from "@/lib/domain";
 import { chunk } from "@/lib/gmail-parse";
 import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
+import { COMPANY_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, ContactListRow, Job, Task } from "@/lib/types";
 import { RELATIONSHIP_LABEL, RELATIONSHIP_TONE, archiveCompanyQuestion, count } from "@/lib/vendors";
 import { archiveCompany, deleteCompany, updateCompany } from "../../company-actions";
@@ -168,6 +169,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       <Details summary="Edit company details">
         <ActionForm requireChanges action={updateCompany} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="$seen" value={seenOf(company, COMPANY_FORM)} />
           <CompanyFields value={company} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

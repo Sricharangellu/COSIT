@@ -9,6 +9,7 @@ import type { Submission } from "@/lib/types";
 import { logError } from "@/lib/log";
 import { getTimeZone } from "@/lib/request-timezone";
 import { duplicateReasonSchema, isActive, onRoute, sameRoute, type RouteRow } from "@/lib/submission-rules";
+import { changedSince } from "@/lib/seen";
 import { localToIso } from "@/lib/timezone";
 import type { FormState } from "@/lib/validation";
 
@@ -229,4 +230,49 @@ export async function saveIfUnchanged(supabase: Supabase, id: string, seen: { st
   if (now.error) return { saved, refused: dbFailure(now.error) };
   if (!now.data) return { saved };
   return { saved, refused: now.data.status === seen.status ? submissionChanged() : statusChanged(now.data) };
+}
+
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+
+/**
+ * Checks that an edit form is not older than the record, in the columns that it writes (src/lib/seen.ts). Call it before any other question,
+ * so that nobody answers one for a save that cannot happen. `save` writes only while the record is still as it was checked.
+ * `refill: false`: the page does not show the newer values, because that would also replace what was typed in the other fields.
+ */
+export async function openEdit(
+  supabase: Supabase,
+  table: "companies" | "contacts" | "jobs",
+  id: string,
+  formData: FormData,
+  values: object,
+  labels: Readonly<Record<string, string>>,
+  { refill = true } = {},
+): Promise<{ refused: FormState; save?: undefined } | { refused?: undefined; save: () => Promise<{ data: unknown[] | null; error: DbError; refused?: FormState }> }> {
+  const check = async (): Promise<{ refused: FormState } | { refused?: undefined; at: string }> => {
+    const now = await supabase.from(table).select([...Object.keys(labels), "updated_at"].join(", ")).eq("id", id).maybeSingle<{ updated_at: string }>();
+    if (now.error || !now.data) return { refused: finish({ data: null, error: now.error }, "Nothing was saved.") };
+    const changed = changedSince(formData, now.data, values, labels);
+    if (!changed) return { at: now.data.updated_at };
+    if (changed === "no proof") return { refused: { error: "Nothing was saved. This page is from before an update of COSIT. Copy what you typed, reload the page and try again." } };
+    const what = `Nothing was saved. Changed elsewhere after you opened this form: ${list(changed.fields)}.`;
+    if (!refill) return { refused: { error: `${what} Copy what you typed, reload the page and try again.` } };
+    refresh();
+    return { refused: { error: `${what} The form now shows the newer ${changed.fields.length > 1 ? "values" : "value"}. Check it, then save again.`, ...(changed.unsaved.length ? { unsaved: changed.unsaved } : {}) } };
+  };
+  const first = await check();
+  if (first.refused) return first;
+  return {
+    save: async () => {
+      let { at } = first;
+      // A save at the same moment can be about other fields, such as archiving. Then the second try is fine.
+      for (let tries = 0; tries < 2; tries++) {
+        const saved = await supabase.from(table).update(values).eq("id", id).eq("updated_at", at).select("id");
+        if (saved.error || saved.data.length) return saved;
+        const again = await check();
+        if (again.refused) return { data: null, error: null, refused: again.refused };
+        at = again.at;
+      }
+      return { data: null, error: null, refused: { error: "Nothing was saved: this record is being changed elsewhere right now. Try again." } };
+    },
+  };
 }

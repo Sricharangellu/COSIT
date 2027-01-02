@@ -7,11 +7,12 @@ import { chunk } from "@/lib/gmail-parse";
 import { RULES_VERSION, scoreJob } from "@/lib/job-score";
 import { logError } from "@/lib/log";
 import { ReadError } from "@/lib/query";
+import { JOB_FORM } from "@/lib/seen";
 import type { Job } from "@/lib/types";
 import { jobDetailsSchema, jobStageSchema, newJobSchema, parseForm, type FormState } from "@/lib/validation";
 import { loadMe } from "./_components/search-data";
 import { findSimilarJobs } from "./_components/similar-jobs-data";
-import { dbFailure, edited, finish, getId, keepSharedActivities, refresh } from "./_lib/action-helpers";
+import { dbFailure, edited, finish, getId, keepSharedActivities, openEdit, refresh } from "./_lib/action-helpers";
 import { companyIds } from "./_lib/company-ids";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
@@ -82,6 +83,8 @@ export async function updateJob(_: FormState, formData: FormData): Promise<FormS
   const parsed = parseForm(jobDetailsSchema, formData);
   if (parsed.error) return parsed.error;
   const job = parsed.data;
+  const edit = await openEdit(supabase, "jobs", id, formData, job, JOB_FORM);
+  if (edit.refused) return edit.refused;
   if (!formData.has("$allowDuplicate")) {
     const saved = await supabase.from("jobs").select(COMPARED.join(", ")).eq("id", id).maybeSingle<Compared>();
     if (saved.error || !saved.data) return finish({ data: null, error: saved.error }, "Nothing was saved.");
@@ -103,7 +106,8 @@ export async function updateJob(_: FormState, formData: FormData): Promise<FormS
       if (similar) return similar;
     }
   }
-  return edited(await supabase.from("jobs").update(job).eq("id", id).select("id"));
+  const saved = await edit.save();
+  return saved.refused ?? edited(saved);
 }
 
 export async function deleteJob(_: FormState, formData: FormData): Promise<FormState> {

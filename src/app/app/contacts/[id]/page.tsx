@@ -8,6 +8,7 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-for
 import { Card, CardTitle, Details, PageHeader, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { CLOSED_STATUSES } from "@/lib/domain";
+import { CONTACT_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, Task } from "@/lib/types";
 import { archiveContactQuestion, count, earlierCompanies } from "@/lib/vendors";
 import { archiveContact, deleteContact, updateContact } from "../../contact-actions";
@@ -131,6 +132,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       <Details summary="Edit contact details">
         <ActionForm requireChanges action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="$seen" value={seenOf(contact, CONTACT_FORM)} />
           <ContactFields value={contact} companies={companies} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

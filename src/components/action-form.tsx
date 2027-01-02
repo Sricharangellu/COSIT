@@ -138,6 +138,18 @@ export function ActionForm({
           ) : null}
         </div>
       ) : null}
+      {/* Stays while the person types, so that every text can be copied back. */}
+      {state.unsaved?.length ? (
+        <section aria-label="What you typed" className="mt-3 space-y-2 rounded-md border border-slate-200 p-3 text-sm">
+          <p className="text-slate-700">What you typed there, to copy:</p>
+          {state.unsaved.map(({ label, value }) => (
+            <div key={label}>
+              <p className="font-medium text-slate-900">{label}</p>
+              <p className="max-h-40 overflow-y-auto wrap-anywhere whitespace-pre-wrap text-slate-700">{value}</p>
+            </div>
+          ))}
+        </section>
+      ) : null}
       {!stale && state.ok && (state.message ?? successMessage) ? (
         <div role="status" className="mt-3 text-sm">
           <p className="text-green-700">
