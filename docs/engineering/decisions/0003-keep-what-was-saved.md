@@ -5,8 +5,8 @@
 | **Date, commit read** | Jan 2, 2027, `df11fd5` (`dev`) |
 | **Mode** | Standard: a database addition and business rules. It changes no access rule |
 | **Decision** | The database refuses to delete a company that a sent submission needs (A1). An edit form is refused only for fields that changed elsewhere since it was opened (B2) |
-| **Owner's approval** | The goal: given, Jan 2, 2027 (step 2 of record 0002). The merge and the change on live: pending, each on its own |
-| **Status** | Implemented and verified locally. Not merged, not on live |
+| **Owner's approval** | The goal: given, Jan 2, 2027 (step 2 of record 0002). The merge into `dev`: given, Jan 2, 2027. The change on live: pending |
+| **Status** | Implemented, verified, merged into `dev` (#75). Not on live |
 
 ## Problem
 
@@ -97,7 +97,7 @@ the keyboard focus. It was replaced by `seen-field.tsx`. The evaluator did not s
 - Tests: `kept_companies_test.sql`, three races in `scripts/test-db.sh`, `seen.test.ts`, two-tab parts in `records.mjs`. The race test was seen to fail without the locks.
 - `code-reviewer` ran 600,000 random sequences against the form part: nothing newer overwritten unseen, no typed text lost. QA: all 28 browser suites passed on `e0ca75d`.
 - After the merge into `dev`, measured with 1,000,000 invented jobs and as many submissions: deleting a company read every submission, about 130 ms. An index on the vendor and a
-  rewritten question bring it to about 1.5 ms. Creating both indexes blocks saving jobs and submissions for less than a second at that size.
+  rewritten question bring it to a few milliseconds. Creating both indexes blocks saving jobs and submissions for less than a second at that size.
 - **Known, Low:** a deletion refused at the very moment a submission is sent can still unlink shared notes from the company, as before. Typing the old text back while a save runs, or after a refusal, counts as
   "not touched".
 - **Not checked:** browsers other than Chromium, screen readers, real Supabase or Vercel.
