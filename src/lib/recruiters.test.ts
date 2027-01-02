@@ -366,6 +366,21 @@ describe("companies", () => {
   });
 });
 
+describe("the company of a colleague", () => {
+  const signed = (name: string, company: string) => ({ from: `${name} <${name.split(" ")[0]!.toLowerCase()}@northpeak.com>`, subject: "Java role", text: `Hi,\nThanks,\n${name}\nTechnical Recruiter\n${company}` });
+  const omar = { from: "Omar Diaz <omar@northpeak.com>", subject: "BI role", text: "Can we talk tomorrow?" };
+  const of = (list: ReturnType<typeof find>, email: string) => { const s = list.find((x) => x.email === email)!; return [s.company, s.companySource]; };
+  it("counts for someone at the same company address whose emails say nothing", () => {
+    expect(of(find([signed("Rita Verma", "Northpeak Staffing"), omar]), "omar@northpeak.com")).toEqual(["Northpeak Staffing", "known_domain"]);
+    expect(of(find([signed("Rita Verma", "Northpeak Staffing"), omar], [], [{ name: "NP", website: "https://northpeak.com" }]), "omar@northpeak.com")).toEqual(["NP", "saved_company"]);
+  });
+  it("does not count when colleagues sign with different names, nor for private addresses", () => {
+    expect(of(find([signed("Rita Verma", "Northpeak Staffing"), signed("Lena Koch", "Northpeak Solutions"), omar]), "omar@northpeak.com")).toEqual([null, null]);
+    const mail = (m: { from: string }) => ({ ...m, from: m.from.replace("northpeak.com", "gmail.com") });
+    expect(of(find([mail(signed("Rita Verma", "Northpeak Staffing")), mail(omar)]), "omar@gmail.com")).toEqual([null, null]);
+  });
+});
+
 describe("duplicates", () => {
   it("joins two addresses of one person and keeps what each says", () => {
     const list = find([

@@ -10,6 +10,7 @@ import { GmailAuthError, GmailLimitError, decryptToken, revokeToken } from "@/li
 import { all } from "./_components/search-data";
 import { SaveError, accessTokenFor, loadConnection, logEmailsFor, type SyncContact } from "@/lib/gmail-sync";
 import { siteOfWebsite, type SavedCompany, type SavedContact, type Suggestion } from "@/lib/recruiters";
+import { keptSince } from "@/lib/gmail-suggestion-view";
 import type { FormState } from "@/lib/validation";
 import { parsePeriod, periodInstants } from "@/lib/activity-period";
 import { getTimeZone } from "@/lib/request-timezone";
@@ -54,7 +55,7 @@ export async function syncGmail(): Promise<FormState> {
     const { error } = await supabase.from("gmail_connections").update({ ...time, last_error: null }).eq("user_id", user.id).eq("google_email", conn.google_email);
     // The emails are saved. Only the time shown on the Settings page is old.
     if (error) logError("gmail sync time", error);
-    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", new Date(startedAt - 90 * 86_400_000).toISOString());
+    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", keptSince(startedAt));
     if (old.error) logError("gmail sync result", old.error);
   } catch (e) {
     const { error } = await supabase
@@ -187,7 +188,8 @@ export async function disconnectGmail(): Promise<FormState> {
 }
 
 export type SuggestionsResult =
-  | { ok: true; suggestions: Suggestion[]; more: boolean }
+  /** `checkedAt`: not from a new check, but what is stored, last checked then. */
+  | { ok: true; suggestions: Suggestion[]; more: boolean; checkedAt?: string }
   | { ok: false; error: string; notConnected?: boolean };
 
 /** Checks a period of Gmail (see activity-period.ts), which it remembers, for people who aren't contacts yet, and stores the result without any text or subject. */
@@ -215,6 +217,9 @@ export async function loadSuggestions(value: string): Promise<SuggestionsResult>
       .update({ last_scanned_at: new Date().toISOString() })
       .eq("user_id", user.id);
     if (error) logError("gmail scan time", error);
+    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", keptSince());
+    if (old.error) logError("gmail sync result", old.error);
+    revalidatePath("/app/contacts/suggestions"); // so that Back shows this result
     return { ok: true, suggestions, more };
   } catch (e) {
     const f = failure(e);

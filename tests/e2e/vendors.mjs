@@ -332,6 +332,13 @@ await runInBrowser(
 
     // ---- tabs, and more than 1,000 records
     await insert("contacts", { full_name: "Hana Manager" });
+    const [{ id: alone }] = await sql("insert into public.contacts (workspace_id, user_id, full_name, title) select $1, $2, 'Nia Alone', 'Sr Technical Recruiter' returning id", [workspace, annId]);
+    await open("/app/contacts?who=recruiters");
+    await ann.getByRole("link", { name: "Nia Alone" }).waitFor();
+    assert.match(await ann.title(), /^Recruiters /);
+    await open(`/app/contacts/${alone}`);
+    assert.match(await ann.title(), /^Nia Alone /);
+    await sql("delete from public.contacts where id = $1", [alone]);
     await open("/app/contacts?who=recruiters");
     await ann.getByText("1 contact is not at a vendor. Show all contacts").waitFor();
     await ann.getByRole("link", { name: "Show all contacts" }).click();

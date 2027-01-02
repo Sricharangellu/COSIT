@@ -1,4 +1,5 @@
-import type { Suggestion } from "@/lib/recruiters";
+import { samePerson, type SavedContact } from "@/lib/recruiters";
+import type { CompanySource, ExclusionReason, SenderKind, Suggestion, TitleSource } from "@/lib/recruiters";
 
 export type SuggestionKind = "all" | "recruiter" | "potential" | "unknown";
 export type SuggestionOrder = "recent" | "recruiters";
@@ -19,5 +20,27 @@ export function matchesSuggestion(s: Searchable, view: Pick<SuggestionView, "que
 export function orderSuggestions<T extends Searchable>(rows: readonly T[], order: SuggestionOrder): T[] {
   return [...rows].sort((a, b) =>
     (order === "recruiters" ? ORDER[a.kind] - ORDER[b.kind] : 0) ||
-    b.lastAt.localeCompare(a.lastAt) || a.email.localeCompare(b.email));
+    b.lastAt.localeCompare(a.lastAt) || ORDER[a.kind] - ORDER[b.kind] || a.email.localeCompare(b.email));
+}
+
+/** Rows that no check updated since then are neither shown nor kept. */
+export const keptSince = (now = Date.now()) => new Date(now - 90 * 86_400_000).toISOString();
+
+/** A row of gmail_suggestions. */
+export type StoredSuggestion = {
+  email: string; sender_name: string | null; kind: SenderKind; exclusion_reason: ExclusionReason | null; confidence: number; full_name: string | null;
+  title: string | null; title_source: TitleSource | null; company: string | null; company_source: CompanySource | null; phone: string | null; processed_at: string;
+};
+export const STORED_SUGGESTION = "email, sender_name, kind, exclusion_reason, confidence, full_name, title, title_source, company, company_source, phone, processed_at";
+
+/** The people that earlier checks found and who are no contacts yet. */
+export function fromStored(rows: StoredSuggestion[], contacts: SavedContact[]): Suggestion[] {
+  const saved = new Set(contacts.map((c) => c.email?.trim().toLowerCase()));
+  const known = (r: StoredSuggestion) => contacts.some((c) => samePerson({ name: r.full_name, email: r.email, phone: r.phone }, { name: c.full_name, email: c.email, phone: c.phone }));
+  return rows
+    .filter((r) => !r.exclusion_reason && !saved.has(r.email.toLowerCase()) && !known(r))
+    .map((r) => ({
+      email: r.email, senderName: r.sender_name ?? "", kind: r.kind, exclusion: null, confidence: r.confidence, name: r.full_name, title: r.title, titleSource: r.title_source,
+      company: r.company, companySource: r.company_source, phone: r.phone, count: 0, lastAt: r.processed_at, lastSubject: "", youReplied: false, unread: false,
+    }));
 }

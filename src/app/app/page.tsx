@@ -10,8 +10,8 @@ import { showInterviewTime } from "@/lib/interviews";
 import { INTERVIEW_KIND_LABEL } from "@/lib/recruiting";
 import { STAGE_LABEL } from "@/lib/stages";
 import { routeNames, submissionHref } from "@/lib/submission-rules";
-import type { Contact, Submission, Task } from "@/lib/types";
-import { TaskForm, TaskList } from "./_components/task-list";
+import type { Contact, Submission } from "@/lib/types";
+import { TASK_ROW, TaskForm, TaskList, type TaskRow } from "./_components/task-list";
 import { all, loadSearch } from "./_components/search-data";
 import { SearchOverview } from "./_components/search-overview";
 import { ExceptionBadge, PipelineBadge } from "./_components/status";
@@ -40,7 +40,7 @@ export default async function Dashboard() {
     supabase.from("submissions").select(NAMED).order("updated_at", { ascending: false }).limit(6),
     supabase
       .from("tasks")
-      .select("*")
+      .select(TASK_ROW)
       .is("completed_at", null)
       .or(`due_at.lte.${endOfWeek},due_at.is.null`)
       .order("due_at", { ascending: true, nullsFirst: false })
@@ -51,11 +51,11 @@ export default async function Dashboard() {
   ]);
 
   const recent = must<Named[]>(recentRes);
-  const tasks = must(tasksRes) as Task[];
+  const tasks = must<TaskRow[]>(tasksRes);
   const contacts = must(contactsRes) as Pick<Contact, "id" | "full_name" | "title" | "last_contacted_at" | "archived_at">[];
   const stale = contacts.filter((c) => !c.archived_at && needsFollowUp(c.last_contacted_at, now)).slice(0, 6);
   const stages = submissions.map((s) => s.pipeline_stage);
-  const figures = await loadFigures(supabase, stages);
+  const figures = await loadFigures(supabase, stages, now, timeZone);
 
   const twiceSent = sentTwice(submissions).map((subs) => subs[0].job_id);
   const duplicates = twiceSent.length
@@ -107,7 +107,7 @@ export default async function Dashboard() {
       {search ? <SearchOverview supabase={supabase} search={search} now={now} timeZone={timeZone} /> : null}
       {/* "Jobs discovered" above is the same number. */}
       <ul aria-label="Your numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {[...(search ? [] : [figures.jobs]), figures.active, figures.pending, figures.expiring, figures.overdue].map((f) => <Stat key={f.label} figure={f} />)}
+        {[...(search ? [] : [figures.jobs]), figures.active, figures.pending, figures.expiring, figures.overdue, figures.tasks].map((f) => <Stat key={f.label} figure={f} />)}
       </ul>
 
       <div className="grid gap-6 *:min-w-0 lg:grid-cols-3">
@@ -174,7 +174,7 @@ export default async function Dashboard() {
             <CardTitle action={<Link href="/app/tasks" className="text-sm text-indigo-600">All tasks</Link>}>
               Due this week
             </CardTitle>
-            <TaskList tasks={tasks} now={now} empty="Nothing due. Nice." />
+            <TaskList tasks={tasks} now={now} from="/app" empty="Nothing due. Nice." />
             <div className="mt-4 border-t border-slate-100 pt-4">
               <TaskForm compact />
             </div>

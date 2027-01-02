@@ -55,6 +55,7 @@ export type Suggestion = {
   company: string | null;
   companySource: CompanySource | null;
   phone: string | null;
+  /** 0: kept from an earlier check (fromStored()). COSIT stores neither the number nor the subject; `lastAt` is then the time of that check. */
   count: number;
   lastAt: string;
   lastSubject: string;
@@ -66,8 +67,8 @@ export type Suggestion = {
 const letters = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const words = (v: string) => v.split(/\s+/).filter(Boolean);
 const siteOfEmail = (email: string) => siteOf(email.split("@")[1] ?? "");
-/** Pages of many companies, so such a website does not say which company it is. */
-const SHARED_SITE = new Set(["linkedin.com", "facebook.com"]);
+/** Of many companies, so such a website or address does not say which company it is. */
+const SHARED_SITE = new Set(["linkedin.com", "facebook.com", "onmicrosoft.com"]);
 
 // ---------------------------------------------------------------------------
 // Senders
@@ -429,10 +430,25 @@ export function companyResolver(email: string, texts: Found[], saved: Map<string
   return own ? { company: own, companySource: "saved_company" } : { company: null, companySource: null };
 }
 
+/** Someone without a company gets the one that colleagues at the same address sign with, if they all sign with the same. */
+function withColleagues(list: Suggestion[]): Suggestion[] {
+  const signed = new Map<string, string | null>(); // null: different names
+  for (const s of list) {
+    const site = siteOfEmail(s.email);
+    if (s.exclusion || !s.company || s.companySource !== "signature" || isFreeMail(site) || SHARED_SITE.has(site)) continue;
+    const other = signed.get(site);
+    signed.set(site, other === undefined || (other && letters(other) === letters(s.company)) ? (other ?? s.company) : null);
+  }
+  return list.map((s) => {
+    const company = s.exclusion || s.company ? null : signed.get(siteOfEmail(s.email));
+    return company ? { ...s, company, companySource: "known_domain" } : s;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Duplicates and order
 // ---------------------------------------------------------------------------
-const samePerson = (a: { name: string | null; email: string | null; company?: string | null; phone: string | null }, b: typeof a) => {
+export const samePerson = (a: { name: string | null; email: string | null; company?: string | null; phone: string | null }, b: typeof a) => {
   if (!a.name || !b.name || letters(a.name) !== letters(b.name) || words(a.name).length < 2) return false;
   const [x, y] = [siteOfEmail(a.email ?? ""), siteOfEmail(b.email ?? "")];
   const phones = [a.phone, b.phone].map((p) => p?.replace(/\D/g, "").slice(-10));
@@ -510,5 +526,5 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
         { recruiter: 65, potential: 35, unknown: 10 }[kind as "recruiter" | "potential" | "unknown"] + (signed ? 10 : 0) + (found.company ? 10 : 0) + (found.phone ? 5 : 0) + (s.written ? 10 : 0);
       return { ...base, unread, kind, exclusion, confidence, name: found.name!.slice(0, 120).toWellFormed(), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
     });
-  return suggestionRanker(contactDeduplicator(suggestionRanker(list), contacts));
+  return suggestionRanker(contactDeduplicator(suggestionRanker(withColleagues(list)), contacts));
 }

@@ -1,6 +1,6 @@
 import type { INTERVIEW_STATUSES } from "@/lib/recruiting";
 import { RTR_LABEL, formatRate, type ActivityKind, type RateUnit, type RtrStatus } from "@/lib/domain";
-import { statusLabel } from "@/lib/stages";
+import { statusLabel, unsentStage } from "@/lib/stages";
 import { JOB_STAGE_LABEL, type JobEvent } from "@/lib/job-search";
 import { submissionHref } from "@/lib/submission-rules";
 import type { Activity } from "@/lib/types";
@@ -75,17 +75,33 @@ export function wasDeleted(timeline: LoadedTimeline, who: keyof typeof REMOVED):
   return last?.text.length === 1 && last.text[0] === REMOVED[who];
 }
 
-/** One line of a history. */
-export function describeEvent(e: JobEvent): Part[] {
+type StatusEvent = Extract<JobEvent, { kind: "status" }>;
+/**
+ * The status before and after this event in words. "prospect" is several stages, and the RTR and the first contact say which one it was then.
+ * `changes`: the other events of its submission, in the order they were recorded. What was saved together has the same time.
+ */
+function stagesOf(e: StatusEvent, changes: JobEvent[]): { from: string | null; to: string } {
+  const at = (saved: boolean) => {
+    const known = (x: JobEvent) => (x.created_at === e.created_at ? saved : x.id < e.id);
+    // Older than the history: the first change says what it was before.
+    const value = (kind: "rtr" | "contacted") => {
+      const all = changes.filter((x) => x.kind === kind);
+      return all.findLast(known)?.new_value ?? (all.some(known) ? null : (all[0]?.old_value ?? null));
+    };
+    return { status: "prospect" as const, pipeline_stage: unsentStage((value("rtr") as RtrStatus | null) ?? "not_requested", value("contacted") === "yes") };
+  };
+  return { from: e.old_value && statusLabel(e.old_value, at(false)), to: statusLabel(e.new_value, at(true)) };
+}
+
+/** One line of a history. `changes`: see stagesOf(). */
+export function describeEvent(e: JobEvent, changes: JobEvent[] = []): Part[] {
   switch (e.kind) {
     case "stage":
       return [e.old_value === null ? "Job added" : `Stage changed from ${JOB_STAGE_LABEL[e.old_value]} to ${JOB_STAGE_LABEL[e.new_value]}`];
-    case "status":
-      return [
-        e.old_value === null
-          ? `Submission added as ${statusLabel(e.new_value)}`
-          : `Status changed from ${statusLabel(e.old_value)} to ${statusLabel(e.new_value)}`,
-      ];
+    case "status": {
+      const { from, to } = stagesOf(e, changes);
+      return [from === null ? `Submission added as ${to}` : `Status changed from ${from} to ${to}`];
+    }
     case "resume":
       if (e.old_value && e.new_value) return ["Resume changed from ", { version: e.old_value }, " to ", { version: e.new_value }];
       if (e.new_value) return ["Resume chosen: ", { version: e.new_value }];
@@ -129,8 +145,10 @@ const actor = (id: string | null | undefined, userId: string): Actor => (!id ? "
 
 /** What a submission adds to the history of its job. Everything else, such as rate or RTR, stands only in its own timeline (PRD 9). */
 const MAIN_STEPS = ["status", "sent_on", "override"] as const satisfies readonly JobEvent["kind"][];
+/** Read with them, but not shown: they say which stage a submission had. */
+const FOR_STAGES = ["rtr", "contacted"] as const satisfies readonly JobEvent["kind"][];
 /** The events of a job that jobHistory() takes, for `or` in the query. What belongs to no submission is the job's own, also a deleted submission. */
-export const JOB_HISTORY = `submission_id.is.null,kind.in.(${MAIN_STEPS.join()})`;
+export const JOB_HISTORY = `submission_id.is.null,kind.in.(${[...MAIN_STEPS, ...FOR_STAGES].join()})`;
 
 /**
  * What was recorded about a job, with the main steps of its submissions, newest first. `events`: those of JOB_HISTORY. Logged activities have
@@ -143,14 +161,20 @@ export function jobHistory(events: JobEvent[], vendors: ReadonlyMap<string, stri
     return { text: vendor === null ? "without a vendor" : (vendor ?? "a submission"), href: submissionHref({ id: e.submission_id }, `/app/jobs/${e.job_id}`) };
   };
   const of = new Map(events.map((e) => [`event-${e.id}`, about(e)]));
-  return { entries: mergeTimeline(events, [], userId).map((e) => ({ ...e, about: of.get(e.key) })), complete: historyComplete(events, "stage") };
+  const hidden = new Set(events.filter((e) => e.submission_id && (FOR_STAGES as readonly string[]).includes(e.kind)).map((e) => `event-${e.id}`));
+  return { entries: mergeTimeline(events, [], userId).filter((e) => !hidden.has(e.key)).map((e) => ({ ...e, about: of.get(e.key) })), complete: historyComplete(events, "stage") };
 }
 
 /** Recorded changes and logged activities together, newest first. Changes of one save have the same time: the later one comes first. */
 export function mergeTimeline(events: JobEvent[], activities: TimelineActivity[], userId: string): TimelineEntry[] {
+  // Only what stagesOf() needs, for each submission.
+  const forStages = new Map<string | null, JobEvent[]>();
+  for (const e of events.toSorted((a, b) => a.id - b.id)) {
+    if ((FOR_STAGES as readonly string[]).includes(e.kind)) forStages.set(e.submission_id, [...(forStages.get(e.submission_id) ?? []), e]);
+  }
   const changes = events
     .toSorted((a, b) => b.id - a.id)
-    .map((e): TimelineEntry => ({ key: `event-${e.id}`, at: e.created_at, by: actor(e.actor_id, userId), source: "event", kind: e.kind, text: describeEvent(e) }));
+    .map((e): TimelineEntry => ({ key: `event-${e.id}`, at: e.created_at, by: actor(e.actor_id, userId), source: "event", kind: e.kind, text: describeEvent(e, forStages.get(e.submission_id)) }));
   const logged = activities
     .toSorted((a, b) => (a.id < b.id ? 1 : -1))
     .map((a): TimelineEntry => ({

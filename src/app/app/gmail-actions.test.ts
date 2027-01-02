@@ -633,6 +633,18 @@ describe("loadSuggestions", () => {
     expect(db.gmail_suggestions).toMatchObject([{ email: "omar@acme.invalid", title: "Recruiter", phone: "(555) 010-7150" }]);
   });
 
+  it("adds a colleague's company to what an earlier check found, and forgets who no check saw for 90 days", async () => {
+    const stored = { user_id: "u1", phone: null, company: null, company_source: null, exclusion_reason: null, processed_at: daysAgo(100) };
+    db.gmail_suggestions = [{ ...stored, email: "omar@acme.invalid", title: "Recruiter" }, { ...stored, email: "gone@acme.invalid", title: "Recruiter" }];
+    mailbox = [
+      { id: "r1", from: "Rita Verma <rita.verma@acme.invalid>", to: ME, subject: "Java role", at: NOW - DAY, text: "Regards,\nRita Verma\nTechnical Recruiter\nAcme Staffing" },
+      { id: "o1", from: "Omar <omar@acme.invalid>", to: ME, subject: "BI role", at: NOW - DAY, text: "Can we talk?" },
+    ];
+    expect((await loadSuggestions("last:30")).ok).toBe(true);
+    expect(db.gmail_suggestions.map((r) => r.email).sort()).toEqual(["omar@acme.invalid", "rita.verma@acme.invalid"]);
+    expect(db.gmail_suggestions.find((r) => r.email === "omar@acme.invalid")).toMatchObject({ title: "Recruiter", company: "Acme Staffing", company_source: "known_domain", processed_at: new Date(NOW).toISOString() });
+  });
+
   it("stores nothing when another mailbox is connected during the check", async () => {
     mailbox = mails(1, "Omar <omar@acme.invalid>");
     gmailFails = (url) => {

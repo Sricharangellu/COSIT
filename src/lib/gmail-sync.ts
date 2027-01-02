@@ -256,7 +256,8 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
   // Always in the same order, so that two checks at once do not block each other.
   const sorted = [...found].sort((a, b) => (a.email < b.email ? -1 : 1));
   // What an earlier check read in someone's email is better than nothing found now.
-  const nothing = (s: Suggestion) => s.unread || (!s.exclusion && !s.title && !s.company && !s.phone);
+  const fromSite = (s: Suggestion) => s.companySource === "known_domain" || s.companySource === "saved_company";
+  const nothing = (s: Suggestion) => s.unread || (!s.exclusion && !s.title && (!s.company || fromSite(s)) && !s.phone);
   const batches = [false, true].flatMap((keepOld) => chunk(sorted.filter((s) => nothing(s) === keepOld), IDS_PER_LOOKUP).map((people) => ({ people, keepOld })));
   for (const { people, keepOld } of batches) {
     const rows = people.map((s) => ({
@@ -276,6 +277,16 @@ export async function storeSuggestions(supabase: SupabaseClient, userId: string,
     }));
     const { error } = await supabase.from("gmail_suggestions").upsert(rows, { onConflict: "user_id,email", ignoreDuplicates: keepOld });
     if (error) throw new SaveError(error);
+    if (!keepOld) continue;
+    // The older result stays, as one that this check saw, and gets the company that is known now.
+    const seen = await supabase.from("gmail_suggestions").update({ processed_at }).eq("user_id", userId).in("email", people.map((s) => s.email));
+    if (seen.error) throw new SaveError(seen.error);
+    const known = people.filter((s) => s.company && fromSite(s));
+    for (const s of new Map(known.map((s) => [`${s.companySource} ${s.company}`, s])).values()) {
+      const emails = known.filter((k) => k.company === s.company && k.companySource === s.companySource).map((k) => k.email);
+      const { error } = await supabase.from("gmail_suggestions").update({ company: s.company, company_source: s.companySource }).eq("user_id", userId).in("email", emails).is("company", null).is("exclusion_reason", null);
+      if (error) throw new SaveError(error);
+    }
   }
   return true;
 }
