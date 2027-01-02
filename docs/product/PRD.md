@@ -1056,6 +1056,8 @@ Counted every week once consultants are invited:
   - a check-in rhythm per vendor, in place of one 14-day rule for everyone;
   - a suggestion to stay in touch after each rejected or withdrawn submission. The person writes and sends the message.
 - The job search (`COSIT_JOB_SEARCH`) is switched on before the invitations, once the privacy page describes it.
+- An account without a sign-in for 18 months is deleted with its records. Two warning emails with an export link come first, and one
+  sign-in keeps the account. The privacy page says so.
 
 ### 22.6 After the first invitations
 
