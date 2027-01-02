@@ -11,6 +11,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 vi.mock("./_components/search-data", async (original) => ({ ...(await original<object>()), loadMe: vi.fn() }));
+const { JOB_FORM, seenOf } = await import("@/lib/seen");
 const { createJob, deleteJob, updateJob } = await import("./job-actions");
 
 startEachTest();
@@ -35,6 +36,7 @@ describe("saving a job", () => {
   let asked: Record<string, unknown>[];
   let matches: { data: unknown; error: { code: string; message: string } | null };
   const match = (over = {}) => ({ id: OWNER, title: "Data Engineer", company: "Acme", status: "open", score: 90, reasons: ["Same reference ID", "Same company"], ...over });
+  const opened = (values: Record<string, string>) => form({ $seen: seenOf(db.tables.jobs![0]!, JOB_FORM), ...values });
   const found = (...list: object[]) => (matches = { data: list, error: null });
 
   beforeEach(() => {
@@ -111,14 +113,14 @@ describe("saving a job", () => {
     matches = { data: null, error: { code: "57014", message: "timeout" } };
     const failed = "We couldn't check for similar jobs. Nothing was saved. Try again. Reference: abcd1234";
     expect(await save({ title: "Data Engineer", company_name: "New Co" })).toEqual({ error: failed });
-    expect(await updateJob({}, form({ id: JOB, title: "Data Engineer", employment_type: "" }))).toEqual({ error: failed });
+    expect(await updateJob({}, opened({ id: JOB, title: "Data Engineer", employment_type: "" }))).toEqual({ error: failed });
     expect(inserts).toEqual([]);
     expect(db.tables.jobs![0]!.title).toBe("Developer");
   });
 
   it("asks when an edit makes the job like another one, and not when nothing that is compared changed", async () => {
     found(match());
-    const edit = (values: Record<string, string>) => updateJob({}, form({ id: JOB, title: "Developer", employment_type: "", description: "One\r\nTwo", ...values }));
+    const edit = (values: Record<string, string>) => updateJob({}, opened({ id: JOB, title: "Developer", employment_type: "", description: "One\r\nTwo", ...values }));
     expect(await edit({ location: "Dallas" })).toEqual({ ok: true });
     expect(asked).toEqual([]);
     const state = await edit({ title: "Data Engineer", end_client_id: ID });
@@ -129,9 +131,18 @@ describe("saving a job", () => {
     expect(db.tables.jobs![0]!.title).toBe("Data Engineer");
   });
 
+  it("does not overwrite what was saved elsewhere, and ignores what this form does not write", async () => {
+    Object.assign(db.tables.jobs![0]!, { skills: ["SQL"] });
+    const values = { id: JOB, title: "Developer", employment_type: "", description: "Mine" };
+    const page = opened(values);
+    Object.assign(db.tables.jobs![0]!, { skills: ["SQL", "Rust"], description: "Newer" });
+    expect(await updateJob({}, page)).toMatchObject({ error: expect.stringMatching(/opened this form: Description\. /), newer: [{ label: "Description", value: "Newer" }] });
+    expect(db.tables.jobs![0]!.description).toBe("Newer");
+  });
+
   it("does not clear what the edit form does not show", async () => {
     Object.assign(db.tables.jobs![0]!, { skills: ["SQL"], reference_id: "R-1", employment_type: "contract" });
-    expect(await updateJob({}, form({ id: JOB, title: "Developer 2", employment_type: "contract" }))).toEqual({ ok: true });
+    expect(await updateJob({}, opened({ id: JOB, title: "Developer 2", employment_type: "contract" }))).toEqual({ ok: true });
     expect(db.tables.jobs![0]).toMatchObject({ title: "Developer 2", skills: ["SQL"], reference_id: "R-1" });
   });
 });

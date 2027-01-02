@@ -24,7 +24,7 @@ export function ContactFields({
       </Field>
       <div className="min-w-0">
         <Field label="Company" htmlFor={`${p}-company_id`}>
-          <Select id={`${p}-company_id`} name="company_id" defaultValue={value?.company_id ?? defaultCompanyId ?? ""}>
+          <Select id={`${p}-company_id`} name="company_id" data-saved={value?.company_id ?? ""} defaultValue={value?.company_id ?? defaultCompanyId ?? ""}>
             <option value="">No company</option>
             <CompanyOptions companies={companies} current={value?.company_id ?? defaultCompanyId} />
           </Select>

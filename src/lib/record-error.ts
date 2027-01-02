@@ -9,7 +9,7 @@ export const PLACES = [
 export type Place = (typeof PLACES)[number];
 
 /** Calls a database function as a visitor: with the public key, and never with someone's session. */
-export function callAsVisitor(name: "record_error" | "health", body: Record<string, string>, patience: number): Promise<Response> {
+export function callAsVisitor(name: "record_error" | "health" | "take_auth_try", body: Record<string, string | null>, patience: number): Promise<Response> {
   return fetch(`${env.supabaseUrl()}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: env.supabaseAnonKey(), "content-type": "application/json" },

@@ -248,7 +248,7 @@ do $$ declare found text; begin
   -- Add a function here only when signed-out visitors need it. Trigger functions are left out: Postgres refuses to run them directly.
   select string_agg(oid::regprocedure::text, ', ' order by proname) into found from pg_proc
     where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('anon', oid, 'execute')
-      and oid not in ('public.record_error(text, text, text)'::regprocedure, 'public.health()'::regprocedure);
+      and oid not in ('public.record_error(text, text, text)'::regprocedure, 'public.health()'::regprocedure, 'public.take_auth_try(text, text, text, text)'::regprocedure);
   assert found is null, 'signed-out visitors may run: ' || found;
   assert has_function_privilege('anon', 'public.record_error(text, text, text)', 'execute')
     and has_function_privilege('anon', 'public.health()', 'execute'), 'signed-out visitors can report errors and ask for health';

@@ -14,7 +14,7 @@ export function CompanyFields({ value, defaultKind }: { value?: Partial<Company>
         <Input id={`${p}-name`} name="name" defaultValue={value?.name ?? ""} required maxLength={160} />
       </Field>
       <Field label="Type" htmlFor={`${p}-kind`}>
-        <Select id={`${p}-kind`} name="kind" defaultValue={value?.kind ?? defaultKind ?? "vendor"}>
+        <Select id={`${p}-kind`} name="kind" data-saved={value?.kind} defaultValue={value?.kind ?? defaultKind ?? "vendor"}>
           {COMPANY_KINDS.map((k) => (
             <option key={k} value={k}>
               {COMPANY_KIND_LABEL[k]}
@@ -24,7 +24,7 @@ export function CompanyFields({ value, defaultKind }: { value?: Partial<Company>
       </Field>
       <div data-vendor>
         <Field label="Relationship" htmlFor={`${p}-relationship`}>
-          <Select id={`${p}-relationship`} name="relationship" defaultValue={value?.relationship ?? ""}>
+          <Select id={`${p}-relationship`} name="relationship" data-saved={value?.relationship ?? ""} defaultValue={value?.relationship ?? ""}>
             <option value="">Not set</option>
             {RELATIONSHIPS.map((r) => (
               <option key={r} value={r}>

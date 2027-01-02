@@ -219,6 +219,7 @@ the same command with `--status reverted`.
 ## Known gaps
 
 - Errors in the browser are not recorded, and there are no product analytics. What the hourly check does notice: [RUNBOOK.md](../engineering/RUNBOOK.md).
-- Limits of our own exist only for reading job links and for reported errors. Sign-in has those of Supabase Auth.
+- Limits of our own exist for reading job links, for reported errors, and, once the owner [switches them on](../engineering/RUNBOOK.md#limit-sign-in-tries), for
+  sign-in. Sign-in also has those of Supabase Auth.
 - Backups are made by hand ([RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore)). None run on a schedule.
 - No load test, and no accessibility audit.

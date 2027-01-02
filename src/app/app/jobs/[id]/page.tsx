@@ -20,6 +20,7 @@ import {
   findDuplicateSubmissions,
   formatRate,
 } from "@/lib/domain";
+import { JOB_FORM, seenOf } from "@/lib/seen";
 import { JOB_HISTORY, jobHistory } from "@/lib/timeline";
 import { routeNames, submissionHref, submissionMarks } from "@/lib/submission-rules";
 import type { Activity, Company, Contact, Job, Submission, Task } from "@/lib/types";
@@ -33,6 +34,7 @@ import { loadVersionOptions, suggestResume, type Suggestion } from "../../_compo
 import { Timeline } from "../../_components/timeline";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
+import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StageMenu } from "../../_components/stage-menu";
 import { PipelineBadge } from "../../_components/status";
@@ -291,6 +293,7 @@ export default async function JobPage({ params }: Props) {
       <Details summary="Edit job details">
         <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <SeenField seen={seenOf(job, JOB_FORM)} />
           <JobFields value={job} companies={companies} search={search !== null} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

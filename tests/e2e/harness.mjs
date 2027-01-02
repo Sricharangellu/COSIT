@@ -60,9 +60,10 @@ export async function moveTo(within, status, { asks = false } = {}) {
 
 /**
  * `companies: false` runs the app as job seekers get it at launch, without workspaces. `jobSearch` adds stages and the Today page.
+ * `settings`: more environment variables for the app.
  * The database always has every migration: a release changes it first, and this version of the app needs it.
  */
-export async function runInBrowser(name, test, { companies = true, jobSearch = false } = {}) {
+export async function runInBrowser(name, test, { companies = true, jobSearch = false, settings = {} } = {}) {
   checkBuild();
   let app, api, browser, cleaning, starting, stopped;
   // Each step runs even if the one before fails, so that nothing is left for the next suite to meet.
@@ -99,7 +100,7 @@ export async function runInBrowser(name, test, { companies = true, jobSearch = f
     app = spawn("node_modules/.bin/next", ["start", "-p", String(port(base))], {
       cwd: root,
       stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, TZ: "UTC", COSIT_COMPANIES: companies ? "on" : "", COSIT_JOB_SEARCH: jobSearch ? "on" : "" },
+      env: { ...process.env, TZ: "UTC", COSIT_COMPANIES: companies ? "on" : "", COSIT_JOB_SEARCH: jobSearch ? "on" : "", ...settings },
     });
     await ready(app);
     // By default Playwright ends the whole program at Ctrl-C, before cleanUp() is done.
