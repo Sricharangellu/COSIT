@@ -117,18 +117,71 @@ people can still sign in, and the error is recorded.
 
 ## Back up and restore
 
-Before every database change on live. The two scripts and Postgres 17 are in `~/Backups/cosit` on the owner's Mac, outside iCloud. They are not in
-this repository.
+Live is on Supabase's free plan, which makes no backups. COSIT's own run on the owner's Mac, in `~/Backups/cosit`, from
+[scripts/backup](../../scripts/backup/). Why so: [the decision record](decisions/2027-01-02-regular-backups.md).
 
-1. **Back up:** the owner runs `~/Backups/cosit/take-backup.sh` and types the database password. It only reads from live.
-2. **Test it:** `~/Backups/cosit/test-restore.sh` restores the newest backup into a throwaway database on the Mac, counts the records and deletes the
-   copy. It must end with `RESTORE OK`.
-3. **Try the database change** on that copy: `COSIT_TRY="/full/path/a_apply.sql" ~/Backups/cosit/test-restore.sh`.
+**State: built and tested with invented records, not installed.** Until then, the two older scripts there do it by hand: `take-backup.sh`, then `test-restore.sh`,
+which must end with `RESTORE OK`.
 
-**Not in the backup:** settings and keys in Supabase and Vercel, files in Supabase Storage (COSIT stores none), and anything saved after it. The
-backup holds personal data and the encrypted Gmail tokens: never copy it into this repository, a chat or a shared folder.
+### Set it up, once
 
-**Bringing data back to live was never tried.** Restore into a new Supabase project first, compare, and decide with the owner.
+The owner does this, about 15 minutes. It needs FileVault, the Postgres 17 programs that are in `~/Backups/cosit/tools` already, and a password manager.
+
+1. In Terminal, in this repository, on an unchanged `dev` after this is merged: `scripts/backup/install.sh`. It asks for the address of the live project, Supabase's certificate, the database password and a
+   folder for a second copy.
+2. It shows a **private key** once. Save it in the password manager and in a second safe place. Without it no backup can be opened, by anyone.
+3. It makes a first backup and opens it with that key, and shows a test message from the schedule. Only if all three work does the daily schedule start.
+
+Run it again after a change in `scripts/backup/`: the schedule uses a copy, so that a branch in this repository never runs with the live password.
+`scripts/backup/install.sh --remove` stops the schedule.
+
+### What happens every day
+
+While the Mac is on and someone is logged in, once in about 20 hours: copy live without changing it, restore the copy into a throwaway database, compare the records of
+every table and, in COSIT's own part, the structure, counters, access rules and rights of visitors and signed-in people. Then encrypt the file, open it again, save it, and copy it to the second folder.
+Not compared: owners, checks of domains, materialized views, large objects (COSIT uses none of these three), the rights of Supabase's own roles, and the structure of Supabase's own part. Messages are in `~/Backups/cosit/backup.log`, without records.
+
+| You see | Do |
+| --- | --- |
+| "There is no good backup of the last 30 hours" | Read the end of the log. Usual causes: no internet, a changed database password (run `install.sh` again), a paused project |
+| "could not be restored without differences" | The log names the part. Good backups are kept. Do not change the live database until it is solved. Perhaps Supabase changed something of its own, and the scripts need an update |
+| "far fewer records than before" | If nobody deleted that much, look at live at once: `/incident-response`. Nothing old is deleted until you opened the newest backup with `check` |
+| "No backup was opened with your private key in the last 35 days" | `~/Backups/cosit/bin/cosit-backup.sh check` |
+
+**Nobody notices when the Mac is off, lost or broken:** the alert comes from the same Mac. `cosit-backup.sh status` says how old the last good backup is.
+
+Files go after 30 days, in both folders, except the newest three and the one that was last opened with the key. While an alert above is open, older ones stay too. So the data of a
+[deleted account](../compliance/DATA.md#how-long-and-how-it-is-deleted) can be in a backup for that long.
+
+### Before a change of the live database
+
+1. `~/Backups/cosit/bin/cosit-backup.sh run` must say `BACKUP OK`.
+2. `~/Backups/cosit/bin/cosit-backup.sh check --try /full/path/x_trial.sql --try /full/path/x_apply.sql` opens the newest backup and tries the change on the copy. It must
+   say `CHECK OK` and "it worked" for each file.
+
+### Bring the data back
+
+**Never tried with a real Supabase project.** The tests do it with invented records and a local database that has Supabase's roles and rights. Try it once with invented
+records in a separate project before others are invited. Each step needs the owner's yes, and live stays untouched.
+
+1. Create a new, empty Supabase project in the same region, with Postgres 17. Leave automatic row-level security for new tables off, turn off new sign-ups, and do not connect the app.
+2. Open the newest good backup into a new folder: `~/Backups/cosit/bin/cosit-backup.sh open ~/Backups/cosit/opened`. It is readable there, so delete that folder at the end.
+   For a file from the second folder, add its full path.
+3. Type `read -rs PGPASSWORD; export PGPASSWORD`, Enter, then the new project's database password. Then, with the host and user of the **new** project:
+   `PGHOST=... PGUSER=... PGSSLROOTCERT=~/Backups/cosit/supabase-ca.crt ~/Backups/cosit/bin/recover.sh ~/Backups/cosit/opened`. It refuses a project that holds anything, and saves all or nothing. Close the window afterwards, because it still knows the password. It must end with `RECOVERED`. If it
+   names differences, above all in rights or policies, do not go on.
+4. Delete again every account that was deleted after the backup.
+5. Set what no backup holds: sign-in settings, addresses and email texts in Supabase, then the new project's address and public key in Vercel (`NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY`). `GMAIL_TOKEN_KEY` must be the same as before, or everyone connects Gmail again. Redeploy.
+6. Everyone signs in again, with the same password. What was saved after the backup is lost: say so to the people affected.
+
+**Not in a backup:** the settings above, the keys in Vercel, files in Supabase Storage (COSIT stores none), and sign-in sessions are not brought back. A backup
+holds personal data and the encrypted Gmail tokens: an unencrypted one never goes into this repository, a chat or a shared folder.
+
+### Test the backup scripts
+
+`PG_BIN=<programs of Postgres 17> AGE_BIN=<folder of age> npm run test:backup`, as a user who is not root. It makes its own databases, needs no network, and takes about a minute and a half. CI runs it for
+each pull request. It cannot test the keychain, the schedule, the alert, the certificate check and Supabase itself: the first run on the Mac does.
 
 ## Release a change to monitoring
 
