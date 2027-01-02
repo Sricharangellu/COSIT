@@ -1,9 +1,10 @@
 # COSIT roadmap
 
-The way from today's code to [PRD.md](PRD.md) version 1.0. Compared with the code on Dec 31, 2026. Update this file when a requirement is met, a
+The way from today's code to [PRD.md](PRD.md) version 1.1. Compared with the code on Dec 31, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-**The owner approved this order on Dec 29, 2026.** Each step still needs its own plan, and each merge and release its own yes.
+**The owner approved this order on Dec 29, 2026, and changed it on Jan 1, 2027** (PRD section 22): see [Before the first invitations](#before-the-first-invitations).
+Each step still needs its own plan, and each merge and release its own yes.
 
 ## In short
 
@@ -68,6 +69,40 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 
 ## Order of work
 
+### Before the first invitations
+
+Decided by the owner on Jan 1, 2027 (PRD section 22). These steps come before any outside consultant is invited, in this order:
+
+1. Make CI green again: an interview test broke when the year changed to 2027. Finish Trello card 33, so the migration history of the live
+   database and the documents agree.
+2. Setup and security: own domain and email service (card 5); Supabase Pro with daily backups and a monthly restore test (card 13);
+   two-step sign-in on Supabase, Vercel, GitHub and Google (card 8); GitHub secret scanning and push protection; a stronger password rule
+   and limits of COSIT's own on sign-in and sign-up; start Google's verification of the Gmail scope; deleting one's own account (card 15);
+   deleting accounts after 18 months without a sign-in, with two warning emails first.
+3. Priority one (PRD 22.4): jobs linked to the vendor who sent them, the Gmail add-on with "Add job to COSIT", and the page of job suggestions.
+4. "Was I already submitted?", reminders outside the app, a calendar view, and the vendor relationship basics (PRD 22.5).
+5. The privacy page matches the code (card 24) and describes the job search. Then switch the job search on.
+6. Fix the open bugs of cards 23, 27, 28 and 31.
+7. Lock `main` and `test` on GitHub, and apply live migrations through CI after the owner's yes.
+8. Fold `ROADMAP.md`, `DEVELOPMENT_PLAN.md` and the engineering framework into `PRD.md`, `PROJECT_STATUS.md` and `DECISIONS.md`.
+9. Invite 10 to 20 consultants and count the three success measures (PRD 22.3) every week.
+
+### After the first invitations, before charging money
+
+- Speed: the eight missing indexes and the load test (cards 18 and 31).
+- Error reporting in the browser without personal data, and a private weekly count of the success measures.
+- An outside security test and an accessibility audit (WCAG 2.2 AA).
+- A deputy with emergency access, and a second person on the alerts.
+- Pinned versions and checksums for the tools CI downloads (card 23), and AI connections kept away from real records.
+- The features of PRD 22.6.
+
+### The phone, once consultants use COSIT every week
+
+Check every page on a phone, then make COSIT an installable web app with notifications. Native apps come only if that proves too little: they
+need an API with versions, keys and limits, app store reviews and a second release process.
+
+The phases below stay as the map of the acceptance criteria. Where their order differs from these lists, these lists count.
+
 ### Phase 0: release what is ready
 
 1. **A backup and one tested restore.** Done on Dec 29, 2026. Regular backups are still missing.
@@ -123,7 +158,7 @@ Rows marked "Decided" are settled and stay here for their numbers. The others ar
 
 | # | Question | Recommendation | Needed before |
 | --- | --- | --- | --- |
-| 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements. The older plan in [PROJECT_STATUS.md](PROJECT_STATUS.md) opens COSIT to everyone even earlier | Invite a few people after phase 0, open to everyone after P0 and P1, and charge money only when all 28 are met | Inviting others |
+| 1 | Section 19 asks for all 28 criteria before the first commercial release. Section 20 calls P2 and P3 later enhancements. The older plan in [PROJECT_STATUS.md](PROJECT_STATUS.md) opens COSIT to everyone even earlier | Invite a few people after phase 0, open to everyone after P0 and P1, and charge money only when all 28 are met | Inviting others. **First invitations decided Jan 1, 2027:** after the steps in [Before the first invitations](#before-the-first-invitations). Opening to everyone and charging stay open |
 | 2 | Several vendors for one job are normal in the PRD. COSIT asks when a second one is marked as sent, because clients may reject a candidate who arrives twice | Keep the question. It warns and never blocks. The draft is built this way | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 3 | The ten stages have no "Screening", which exists today, and "RTR Pending" and "RTR Signed" repeat the RTR field | Moving to an RTR stage also sets the RTR field, so that the two never differ. "Screening" stays a status of its own, shown under "Submitted". The draft is built this way | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 4 | Changing the stages and their order for each user (section 6.2) | First the fixed ten, own stages later: analytics need to know what each stage means | Release of the draft. **Decided Dec 31, 2026, as recommended** |
@@ -136,6 +171,8 @@ Rows marked "Decided" are settled and stay here for their numbers. The others ar
 | 11 | Which sites are never read, whatever their rules for programs say? | LinkedIn, Indeed, Glassdoor, ZipRecruiter, Dice and Monster. A cautious start, not a reading of their terms | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 12 | The recruiter of a submission that was sent can only be archived, not deleted | Keep it: the record of who sent you stays complete. The name of someone who asks to be removed then stays until the account is deleted | Release of the draft. **Decided Dec 31, 2026, as recommended** |
 | 13 | "Read the description again" on a job page replaces the saved skills and years at once. Section 3.1 asks for a review before saving | Show what was read and ask before saving. Built this way on Dec 31, 2026: reading only fills the form | Switching on the job search |
+
+| 14 | Where the resume sent with each submission is kept: in the database (1 MB a file, 20 MB a person today) or as a Google Drive link | The database now, with the limit raised to about 50 MB a person. Drive later, keeping the exact version sent. A plain link loses the proof of what was sent | Switching on the job search |
 
 ## How to plan from this
 

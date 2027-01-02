@@ -123,7 +123,7 @@ What a user records is never deleted because of its age. An unused account stays
 | `auth_tries` (draft) | About a day: later tries, by anyone, remove older rows. Without one they stay longer. Not linked to the account, so deleting it does not remove them earlier |
 | Job search, switched off: resumes, versions in use, scores | The account is deleted ([job_search.sql](../../supabase/migrations/20261227000000_job_search.sql), [resume_files.sql](../../supabase/migrations/20261229000000_resume_files.sql)) |
 | Gmail token | The user disconnects, or the account is deleted |
-| `gmail_suggestions` | The user saves that person, disconnects Gmail, connects another mailbox, or the account is deleted. Rows that no check updated for 90 days go **at the next "Sync now"**, not by themselves: without a sync they stay longer |
+| `gmail_suggestions` | The user saves that person, disconnects Gmail, connects another mailbox, or the account is deleted. Rows that no check updated for 90 days go **at the next "Sync now" or the next check that succeeds**, not by themselves: without either they stay longer, but are not shown |
 | `page_filters` | The next choice replaces it. Deleted with the account |
 | `app_errors` | 30 days, removed when the next error is stored |
 | Vercel's log | About an hour on the free plan, by the [runbook](../engineering/RUNBOOK.md). For errors that COSIT handles, it holds only place, code and reference ([log.ts](../../src/lib/log.ts)). Next.js can still log the message of an unhandled one, which can quote what someone typed |

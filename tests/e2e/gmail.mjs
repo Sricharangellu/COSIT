@@ -23,6 +23,8 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await ann.waitForURL(`${base}/app`);
   await api.pool.query("insert into public.gmail_connections (user_id, google_email, refresh_token_enc) select id, 'ann@gmail.com', $1 from auth.users", [seal("token")]);
 
+  await ann.goto(`${base}/app/settings`);
+  await ann.getByText("No complete sync since you connected Gmail.").waitFor();
   await ann.goto(`${base}/app/contacts/suggestions`);
   const card = (email) => ann.getByRole("listitem").filter({ hasText: email });
   const values = (email) => Promise.all(["Name", "Title", "Company", "Phone"].map((l) => card(email).getByLabel(l).inputValue()));
@@ -79,8 +81,11 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await ann.getByText("2 to review · 1 saved · 0 skipped", { exact: true }).waitFor();
   const [rita] = await query("select c.full_name, c.title, c.phone, o.name from public.contacts c join public.companies o on o.id = c.company_id");
   assert.deepEqual(rita, { full_name: "Rita Verma", title: "Senior Technical Recruiter", phone: "(555) 010-7150", name: "Clifyx" });
+  const checked = await query("select last_scanned_at from public.gmail_connections");
   await ann.reload();
   await card("omar@genesis10.com").waitFor();
+  await ann.getByText(/^Found by your checks so far/).waitFor();
+  assert.deepEqual(await query("select last_scanned_at from public.gmail_connections"), checked, "opening the page again does not read Gmail");
   assert.equal(await card("rita@clifyx.com").count(), 0);
   await ann.getByText("2 suggestions").waitFor();
   step("a saved person becomes a contact with their company and emails, and is not suggested again. It fits a phone");
@@ -107,6 +112,21 @@ await runInBrowser("Gmail test", async ({ api, base, person, shot, signUp, step 
   await card("omar@genesis10.com").waitFor();
   assert.equal(await card("nora@oldvendor.com").count(), 0);
   step("a month from the calendar finds older people, is remembered, and deletes nothing");
+
+  // Back brings what the check found, and nothing found is no reason to read Gmail again.
+  const last = await query("select last_scanned_at from public.gmail_connections");
+  await ann.getByRole("link", { name: "Recruiters", exact: true }).first().click();
+  await ann.waitForURL(/\/app\/contacts\?/);
+  await ann.goBack();
+  await ann.getByText(/^Found by your checks so far/).waitFor();
+  await card("omar@genesis10.com").waitFor();
+  await query("delete from public.gmail_suggestions");
+  await ann.goto(`${base}/app/contacts/suggestions`);
+  await ann.getByText("No one to suggest").waitFor();
+  assert.deepEqual(await query("select last_scanned_at from public.gmail_connections"), last);
+  await ann.getByRole("button", { name: "Apply" }).click();
+  await card("omar@genesis10.com").waitFor();
+  step("Gmail is read at the first visit and after Apply, not when the page is opened again");
 
   await query("update public.contacts set created_at = now() - interval '40 days', last_contacted_at = now() - interval '1 day'");
   await query("insert into public.contacts (workspace_id, user_id, full_name, last_contacted_at) select workspace_id, user_id, 'Quiet Quinn', now() - interval '200 days' from public.contacts limit 1");

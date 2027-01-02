@@ -1,7 +1,7 @@
 import { maybe } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { CLOSED_STATUSES } from "@/lib/domain";
 import { CONTACT_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, Task } from "@/lib/types";
-import { archiveContactQuestion, count, earlierCompanies } from "@/lib/vendors";
+import { archiveContactQuestion, count, earlierCompanies, isRecruiterTitle } from "@/lib/vendors";
 import { archiveContact, deleteContact, updateContact } from "../../contact-actions";
 import { ActivityLog } from "../../_components/activity-log";
 import { ArchiveControl } from "../../_components/archive-control";
@@ -21,19 +21,28 @@ import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_compo
 import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 
-export const metadata: Metadata = { title: "Contact" };
-
 type Row = Contact & { company: Pick<Company, "id" | "name" | "kind"> | null };
 type Entry = Activity & { company: Pick<Company, "id" | "name"> | null };
 
-export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+/** Once per request, for the title of the tab and the page. */
+const loadContact = cache(async (id: string) => {
+  const { supabase } = await requireUser();
+  return maybe(await supabase.from("contacts").select("*, company:companies(id, name, kind)").eq("id", id).maybeSingle<Row>());
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  // The page itself says what went wrong.
+  const contact = await loadContact(id).catch(() => null);
+  return { title: contact?.full_name ?? "Contact" };
+}
+
+export default async function ContactPage({ params }: Props) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const contact = maybe(await supabase
-    .from("contacts")
-    .select("*, company:companies(id, name, kind)")
-    .eq("id", id)
-    .maybeSingle<Row>());
+  const contact = await loadContact(id);
   if (!contact) notFound();
 
   const [timeZone, submissions, activities, tasks, companies] = await Promise.all([
@@ -48,7 +57,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const kinds = new Map(companies.map((c) => [c.id, c.kind]));
   const behind = open.filter((s) => s.vendor_id && earlier.some((e) => e.id === s.vendor_id));
   const sent = submissions.some((s) => s.submitted_at);
-  const recruiter = contact.company?.kind === "vendor" || submissions.length > 0;
+  const recruiter = contact.company?.kind === "vendor" || submissions.length > 0 || (!contact.company_id && isRecruiterTitle(contact.title));
 
   return (
     <div className="space-y-6">

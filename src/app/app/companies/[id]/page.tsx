@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
@@ -23,15 +24,28 @@ import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_compo
 import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 
-export const metadata: Metadata = { title: "Company" };
-
 type Employed = Pick<ContactListRow, "id" | "company_id" | "company_name">;
 type Entry = Activity & { contact: Pick<Contact, "id" | "full_name"> | null };
 
-export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+/** Once per request, for the title of the tab and the page. */
+const loadCompany = cache(async (id: string) => {
+  const { supabase } = await requireUser();
+  return maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  // The page itself says what went wrong.
+  const company = await loadCompany(id).catch(() => null);
+  return { title: company?.name ?? "Company" };
+}
+
+export default async function CompanyPage({ params }: Props) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const company = maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
+  const company = await loadCompany(id);
   if (!company) notFound();
 
   const [timeZone, contacts, submissions, jobs, sentHere, activities, tasks, choices] = await Promise.all([
