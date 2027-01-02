@@ -58,7 +58,7 @@ The owner made the eight product decisions that this release needs on Dec 31, 20
 
 ## Next
 
-The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md), which the owner changed on Jan 1, 2027: see
+The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md), which the owner last changed on Jan 2, 2027: see
 [Before the first invitations](ROADMAP.md#before-the-first-invitations).
 
 1. The next release: the submissions table, vendors and search, with all six database changes. They go first:
@@ -69,7 +69,7 @@ The steps for the release at hand. The order after that is in [ROADMAP.md](ROADM
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were
    confirmed by email.
 5. Test with an outside email address. Inviting job seekers waits for the steps in
-   [Before the first invitations](ROADMAP.md#before-the-first-invitations) (decided Jan 1, 2027).
+   [Before the first invitations](ROADMAP.md#before-the-first-invitations) (scope decided Jan 1, order Jan 2, 2027).
 6. Switch the job search on (`COSIT_JOB_SEARCH=on`). Its database changes come with step 1.
 
 ## What only #9 has

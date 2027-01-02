@@ -50,9 +50,9 @@ test("a mode is needed, and the empty template does not count", () => {
 });
 
 test("the mode may be written in the usual ways, but only one", () => {
-  for (const body of ["- Mode: Fast", "Mode: `Fast`", "mode: fast", "## What\nText\nMode: Fast\nmore"]) assert.deepEqual(run({ body }).errors, [], body);
-  for (const body of ["Mode: Fast, Standard or Critical", "Mode: Fast\n\nMode: Standard", "Mode: Fast\nMode: Critical", "Mode: Fast or Standard"]) assert.equal(run({ body }).errors.length, 1, body);
-  for (const body of ["Mode: Fast. Because one number changed", "Mode: Fast,\nbecause one number changed"]) assert.deepEqual(run({ body, files: ["CLAUDE.md"] }).errors, [], body);
+  for (const body of ["- Mode: Fast", "`Mode: Fast`", "> Mode: Fast", "1. Mode: Fast", "Mode: `Fast`", "mode: fast", "## What\nText\nMode: Fast\nmore"]) assert.deepEqual(run({ body }).errors, [], body);
+  for (const body of ["Mode: Fast, Standard or Critical", "Mode: Fast\n\nMode: Standard", "Mode: Fast\nMode: Critical", "Mode: Fast, because it is small\n`Mode: Critical`", "Mode: Fast\n> Mode: Critical", "Mode: Fast or Standard"]) assert.equal(run({ body }).errors.length, 1, body);
+  for (const body of ["Mode: Fast. Because one number changed", "Mode: Fast,\nbecause one number changed", "Mode: Fast, because one\nnumber changed"]) assert.deepEqual(run({ body, files: ["CLAUDE.md"] }).errors, [], body);
 });
 
 test("a mode below the paths needs a reason, and the reason is never printed", () => {

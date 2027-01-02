@@ -16,7 +16,7 @@ step. Never print personal data, keys or tokens.
 5. **Possible leak?** Tell the owner at once. List what data and whose, and which keys to replace. Privacy law can set short deadlines,
    for example 72 hours under GDPR. Whether to report is for the owner and a lawyer.
 6. **Cause.** Prove it with logs, code and a reproduction on a local copy, then fix it with `/bugfix`. The pull request
-   into `main` says `Mode: Incident` and `Record follows: <card or issue>`.
+   from `hotfix/<name>` into `main` says `Mode: Incident` and `Record follows: <card or issue>`.
 7. **Confirm** on the live site that the journey works again.
 8. **Review.** Draft `docs/releases/incident-<date>.md`: timeline, effect, cause, fix, and what would have caught it earlier. No blame and no
    personal data.

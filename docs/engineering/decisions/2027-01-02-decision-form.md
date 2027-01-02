@@ -77,6 +77,7 @@ design that changes afterwards is looked at again, a Critical choice is not buil
 - Tests: `npm run test:process`.
 - `code-reviewer`, a separate run on Jan 2, 2027 on the finished change: approve after small fixes, no Critical or High finding. Its ten findings were corrected. The main ones: older branches would have failed
   for a missing script, and a hotfix into `main` passed as Fast. The same run looked at the corrections and found one more Low, which was
-  corrected with a test. Nobody else saw that last line.
+  corrected with a test. A second,
+  separate `code-reviewer` checked that line, the roadmap text and the last document lines, found six Low, and approved the corrections.
 - This decision was the first run of `/decide` from start to end: four agents, one debate round, within the limit.
 - **Not checked:** a pull request from a fork, and whether agents always follow the line about skills.

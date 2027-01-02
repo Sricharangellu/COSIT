@@ -6,7 +6,7 @@
 | **Mode** | Critical: it governs every later change |
 | **Decision** | Extend `CLAUDE.md`, `WORKFLOW.md` and the ten agents with [DECISION_ENGINE.md](../DECISION_ENGINE.md). No second organization beside them |
 | **Owner's approval** | The owner asked for the process on Jan 2, 2027. **This form of it: given the same day,** with the yes to merge #74 |
-| **Status** | In use: merged into `dev` with #74, and followed for records 0003, 0004 and the decision form |
+| **Status** | In use: merged into `dev` with #74, and used for records 0003 and 0004 (#75, open) and the decision form |
 
 ## Problem
 

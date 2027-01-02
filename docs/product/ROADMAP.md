@@ -3,7 +3,7 @@
 The way from today's code to [PRD.md](PRD.md) version 1.1. Compared with the code on Dec 31, 2026. Update this file when a requirement is met, a
 decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-**The owner approved this order on Dec 29, 2026, and changed it on Jan 1, 2027** (PRD section 22): see [Before the first invitations](#before-the-first-invitations).
+**The owner approved this order on Dec 29, 2026, and changed it on Jan 1 and Jan 2, 2027** (PRD section 22): see [Before the first invitations](#before-the-first-invitations).
 Each step still needs its own plan, and each merge and release its own yes.
 
 ## In short
@@ -74,7 +74,7 @@ Each step still needs its own plan, and each merge and release its own yes.
 The owner decided the goal and the scope on Jan 1, 2027 (PRD section 22), and the order on Jan 2, 2027. The eight steps, their cards and what has to
 be true before the first invitation are in [record 0002](../engineering/decisions/0002-order-of-work.md). In short:
 
-1. Baseline: checks green, branches locked, a tested backup, two-step sign-in, domain and email.
+1. Baseline: checks green, branches locked, a tested backup, two-step sign-in on Supabase, Vercel, GitHub and Google, domain and email.
 2. Protect what people save, with limits on sign-in and sign-up.
 3. Delete one's own account, and a privacy page that matches the code. Then switch the job search on.
 4. "Was I already submitted?"

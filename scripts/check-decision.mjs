@@ -65,7 +65,7 @@ export function check(pr, read) {
     return done("Release: a Critical decision. The page is checked only for being there.");
   }
 
-  const lines = [...body.matchAll(/^[-*_\t ]*Mode:[*_`\t ]*(Fast|Standard|Critical|Incident)\b(.*(?:\n(?!\s*\n|[-*_\t ]*Mode:).*)*)/gim)];
+  const lines = [...body.matchAll(/^[-*_`>+\d.)\t ]*Mode:[*_`\t ]*(Fast|Standard|Critical|Incident)\b(.*(?:\n(?!\s*\n|[-*_`>+\d.)\t ]*Mode:).*)*)/gim)];
   if (lines.length > 1 || /^[*_`\s]*(,|or|and|\/)\s*(Fast|Standard|Critical)\b/i.test(lines[0]?.[2] ?? "")) {
     errors.push("Name one mode only, the highest.");
     return done("");
@@ -89,7 +89,7 @@ export function check(pr, read) {
     // File names are the author's text too: only plain ones are shown.
     const shown = lowest.because.filter((file) => /^[\w./()[\]-]+$/.test(file)).slice(0, 5).join(", ");
     const text = `${mode} is named, but ${pr.base === "main" ? "everything that goes live is" : "these files make it at least"} ${lowest.mode}${shown && `: ${shown}`}`;
-    if (/\bbecause\s+\S.{9,}/i.test(rest)) warnings.push(`${text}. The description gives a reason: the reviewer accepts or refuses it.`);
+    if (/\bbecause\s+\S[^]{9,}/i.test(rest)) warnings.push(`${text}. The description gives a reason: the reviewer accepts or refuses it.`);
     else errors.push(`${text}. Raise the mode, or write "Mode: ${mode}, because <reason>".`);
   }
   if (mode !== "Fast") {
