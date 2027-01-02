@@ -73,9 +73,11 @@ Each step still needs its own plan, and each merge and release its own yes.
 
 Decided by the owner on Jan 1, 2027 (PRD section 22). These steps come before any outside consultant is invited, in this order:
 
-1. Finish Trello card 33, so the migration history of the live database and the documents agree.
-2. Setup work: own domain and email service (card 5), regular backups (card 13), start Google's verification of the Gmail scope, deleting
-   one's own account (card 15).
+1. Make CI green again: an interview test broke when the year changed to 2027. Finish Trello card 33, so the migration history of the live
+   database and the documents agree.
+2. Setup and security: own domain and email service (card 5); Supabase Pro with daily backups and a monthly restore test (card 13);
+   two-step sign-in on Supabase, Vercel, GitHub and Google (card 8); GitHub secret scanning and push protection; a stronger password rule
+   and limits of COSIT's own on sign-in and sign-up; start Google's verification of the Gmail scope; deleting one's own account (card 15).
 3. Priority one (PRD 22.4): jobs linked to the vendor who sent them, the Gmail add-on with "Add job to COSIT", and the page of job suggestions.
 4. "Was I already submitted?", reminders outside the app, a calendar view, and the vendor relationship basics (PRD 22.5).
 5. The privacy page matches the code (card 24) and describes the job search. Then switch the job search on.
@@ -84,7 +86,21 @@ Decided by the owner on Jan 1, 2027 (PRD section 22). These steps come before an
 8. Fold `ROADMAP.md`, `DEVELOPMENT_PLAN.md` and the engineering framework into `PRD.md`, `PROJECT_STATUS.md` and `DECISIONS.md`.
 9. Invite 10 to 20 consultants and count the three success measures (PRD 22.3) every week.
 
-The phases below stay as the map of the acceptance criteria. Where their order differs from this list, this list counts.
+### After the first invitations, before charging money
+
+- Speed: the eight missing indexes and the load test (cards 18 and 31).
+- Error reporting in the browser without personal data, and a private weekly count of the success measures.
+- An outside security test and an accessibility audit (WCAG 2.2 AA).
+- A deputy with emergency access, and a second person on the alerts.
+- Pinned versions and checksums for the tools CI downloads (card 23), and AI connections kept away from real records.
+- The features of PRD 22.6.
+
+### The phone, once consultants use COSIT every week
+
+Check every page on a phone, then make COSIT an installable web app with notifications. Native apps come only if that proves too little: they
+need an API with versions, keys and limits, app store reviews and a second release process.
+
+The phases below stay as the map of the acceptance criteria. Where their order differs from these lists, these lists count.
 
 ### Phase 0: release what is ready
 
