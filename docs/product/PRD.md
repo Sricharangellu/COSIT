@@ -1,9 +1,11 @@
 # COSIT product requirements
 
-**Version 1.0, from the owner, Dec 29, 2026. This is the source for all planning.** It replaces the earlier draft.
+**Version 1.1, from the owner, Jan 1, 2027. This is the source for all planning.** Version 1.0 of Dec 29, 2026 replaced the earlier draft.
+Section 22 lists what version 1.1 changed.
 
 - **Sections 1 to 20** are the owner's text. Change them only when the owner decides so, and raise the version.
 - **Section 21** keeps what the earlier draft said and version 1.0 does not mention.
+- **Section 22** holds the owner's decisions of Jan 1, 2027 (version 1.1). Where it differs from an earlier section, section 22 counts.
 - What exists, what is missing, the order of work and the open decisions are in [ROADMAP.md](ROADMAP.md). How it is built is in
   [EDD.md](../architecture/EDD.md), and what is live in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -1003,10 +1005,65 @@ Neither can be bought yet.
 
 ### 21.6 Open from the earlier draft
 
-- **Open: success measures.** Suggested: people who record a submission in their first week, people still active after four
-  weeks, and duplicate submissions caught. Nothing measures these today.
+- **Success measures:** decided in version 1.1, see section 22.3.
 - **Open: plans for organizations.** The announced prices describe a personal plan.
 - **Open: competitor and market research.** None is recorded in this repository.
 - **Open: default employment type** of a new job, now Contract (issue #6).
 - Gmail stays on at launch as early access. Without Google's verification of the restricted `gmail.readonly` scope, Google shows a
   warning and allows 100 users over the lifetime of the Google project. Apply for verification before that.
+
+## 22. Decisions of Jan 1, 2027 (version 1.1)
+
+The owner made these decisions on Jan 1, 2027, after a review of requirements, plan, status and process. The order of work that follows from them
+is in [ROADMAP.md](ROADMAP.md#before-the-first-invitations).
+
+### 22.1 Who COSIT serves first
+
+IT consultants first. The company side (section 21.1) stays switched off on live and is a test area for the owner until consultants use COSIT
+every week.
+
+### 22.2 When outside consultants are invited
+
+After the fixes and the priority features below: the setup work (own domain and email service, regular backups, a privacy page that matches the
+code, deleting one's own account), the open bugs, the documents and the release process, and the features of 22.4 and 22.5. This settles decision 1
+of the roadmap for the first invitations.
+
+### 22.3 Success measures
+
+Counted every week once consultants are invited:
+
+- consultants who record a submission in their first week;
+- consultants still active in their fourth week;
+- duplicate submissions caught.
+
+### 22.4 Priority one: jobs from vendor emails
+
+- A job is always linked to the vendor, and the recruiter, who sent it.
+- A Gmail add-on with an **Add job to COSIT** button, working like adding a suggested contact. It reads only the open email and its thread, never
+  the whole inbox. Nothing is saved before the person confirms (section 3.1), and the email text is not stored.
+- A page that lists the job suggestions waiting for review. Suggestions come from the add-on first, and also from scanning the inbox once Google's
+  yearly security assessment for the restricted Gmail scope is done.
+
+### 22.5 Also before the first invitations
+
+- "Was I already submitted?": type a client name or reference ID and see who submitted you there, when and at what rate.
+- Reminders outside the app for follow-ups and RTR expiry (section 10).
+- A calendar view inside COSIT with interviews, follow-ups, RTR expiry dates and vendor check-ins, and an "Add to Google Calendar" link on each
+  interview. Syncing with Google Calendar comes later.
+- Vendor relationships, because a vendor calls the consultants they know first, and staying in touch after a rejection brings the next
+  requirement:
+  - one timeline per vendor with every call, email and submission across its recruiters;
+  - a check-in rhythm per vendor, in place of one 14-day rule for everyone;
+  - a suggestion to stay in touch after each rejected or withdrawn submission. The person writes and sends the message.
+- The job search (`COSIT_JOB_SEARCH`) is switched on before the invitations, once the privacy page describes it.
+
+### 22.6 After the first invitations
+
+Availability notes to chosen vendors, sent one at a time by the person; relationship health per vendor (last contact, reply times, submissions that
+became interviews and offers, how each ended); notes per recruiter; a search box and sorting in each column header of the lists of jobs,
+contacts and suggestions. The relationship health replaces the vendor analytics of section 11 as the next step there.
+
+### 22.7 Open
+
+Where the resume sent with each submission is kept: in COSIT's database now with Google Drive later, or a Drive version that keeps the exact file
+sent. The owner is deciding.

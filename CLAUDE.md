@@ -46,7 +46,7 @@ Inspect the repository before relying on this list. Preserve existing business l
 
 ### Source for planning
 
-**`docs/product/PRD.md` (version 1.0, from the owner) is the source for all planning.** `docs/product/ROADMAP.md` compares it with the code and
+**`docs/product/PRD.md` (version 1.1, from the owner) is the source for all planning.** `docs/product/ROADMAP.md` compares it with the code and
 holds the order of work and the open decisions.
 
 - Read both before you propose, plan or start a feature. Plan from the next open step of the roadmap unless the user asks for something else.
