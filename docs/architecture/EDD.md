@@ -128,7 +128,7 @@ There is no setting for it. Browser tests use invented pages (`tests/e2e/fake-po
 
 | Layer | Command | Proves |
 | --- | --- | --- |
-| Static | `npm run lint`, `npm run typecheck` | Style and types |
+| Static | `npm run lint`, `npm run boundaries`, `npm run typecheck` | Style, [module boundaries](MODULES.md) and types |
 | Unit | `npm test` | Pure rules in `src/lib` |
 | Database | `npm run test:db` | Migrations apply, old records survive, access rules and money rules hold |
 | Browser | `npm run build:test && npm run test:e2e` | The journeys of a job seeker and of a workspace, failures, a phone, and what another person can reach |

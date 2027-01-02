@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { taskState } from "@/lib/domain";
-import { maybe, must } from "@/lib/query";
+import { all, maybe, must } from "@/lib/query";
 import { DEFAULT_WEIGHTS, bandOf, scoreJob, type Me, type Posting } from "@/lib/job-score";
 import { addDays, dayStart, followUpDay, openJobs, type ApplicationLike, type JobEvent, type JobLike, type ProfileFact, type SearchPreferences, type WorkItem } from "@/lib/job-search";
 import { dayKey } from "@/lib/timezone";
@@ -12,16 +12,8 @@ type Named = { name: string } | null;
 export type SearchJob = JobLike & Posting & { title: string; created_at: string; end_client: Named };
 export type SearchApplication = ApplicationLike & { follow_up_on: string | null; next_step: string | null; confirmed_on: string | null; vendor: Named };
 
-const PAGE = 1000;
-/** Supabase returns at most 1000 rows at a time, and a count from a part would be wrong. The query needs a fixed order. */
-export async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (;;) {
-    const page = must<T[]>(await query(rows.length, rows.length + PAGE - 1));
-    rows.push(...page);
-    if (page.length < PAGE) return rows;
-  }
-}
+// It moved to src/lib/query.ts. Import it from there.
+export { all };
 
 const NO_PREFERENCES: SearchPreferences = {
   roles: [], locations: [], work_modes: [], employment_types: [], min_pay: null, pay_unit: "annual", minutes_per_day: null, follow_up_days: 7, weights: {}, years_experience: null, levels: [],

@@ -29,3 +29,14 @@ export function maybe<T>({ data, error }: Result<T>): T | null {
   if (error) throw new ReadError(error);
   return data;
 }
+
+const PAGE = 1000;
+/** Supabase returns at most 1000 rows at a time, and a count from a part would be wrong. The query needs a fixed order. */
+export async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const page = must<T[]>(await query(rows.length, rows.length + PAGE - 1));
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
+}

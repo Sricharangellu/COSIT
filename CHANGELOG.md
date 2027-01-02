@@ -6,6 +6,7 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- A check in CI that parts of COSIT use each other's tables and code only through what each part offers, and rules for many people and much data
 - One decision process for all work with three modes, independent agents and written records, and an assessment of the whole app
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
