@@ -39,7 +39,8 @@ The call graph was worked out from a database with all migrations applied:
 | `create_workspace`, `accept_invitation`, `invitation_preview` | Themselves. They pass through none of the above |
 | Restrictive policies on `profiles`, `gmail_connections` | The only personal tables whose policies ask for `auth.uid()` alone |
 
-Left out on purpose: `record_error` and `health` (open to everyone, reveal nothing); `roles`, `permissions`, `role_permissions` (the same
+Left out on purpose: `record_error` and `health` (open to everyone, reveal nothing); `take_auth_try` (runs before sign-in, and refuses every caller
+without the server's proof); `roles`, `permissions`, `role_permissions` (the same
 text for everyone); `app_errors` (nobody can read it). The other `security definer` functions are trigger functions or internal ones that
 signed-in people cannot call. `handle_new_user` can be called by name, but Postgres runs a trigger function only from a trigger.
 

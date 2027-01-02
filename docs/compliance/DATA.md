@@ -15,6 +15,7 @@ Columns are in `supabase/migrations/`; [DATABASE_SCHEMA.md](../architecture/DATA
 | `job_events` | What changed on jobs and submissions, when and by whom: status, rate, and the names of vendors and recruiters on that day | User and **other people** | History | Draft |
 | `saved_views` | Name, filters, sorting and columns of a list. The filters can hold what the user typed, such as a person's name | User, and people they search for | Open a list again | Draft |
 | `link_reads` | When a user had a job link read. Never which link | User | Limit of 20 an hour and 100 a day | Draft |
+| `auth_tries` | Keyed codes of the IP address and of the email or account number, with a count and a time. Unreadable without the server's key | Anyone who tries to sign in | Limit tries | Draft, and off until the owner switches it on |
 | `activities` | Notes, calls, meetings and synced emails | User and **other people** | History | Live |
 | `gmail_connections` | Google address, encrypted token, sync times, last error | User | Gmail, optional | Live |
 | `gmail_suggestions` | Address and name of people and programs in the user's mail, with title, company and phone if found: [details](#what-a-check-for-suggestions-stores) | **People who are not saved as contacts** | Suggest contacts from Gmail | Live |
@@ -118,6 +119,7 @@ What a user records is never deleted because of its age. An unused account stays
 | `job_events` (draft) | The job is deleted, or the account. The history of a deleted submission goes with it, except for one line on the job with the vendor's name |
 | `saved_views` (draft) | The user deletes the view, or the account is deleted |
 | `link_reads` (draft) | About a day: each reading of a link, by anyone, first removes older times. Without one they stay longer. Deleted with the account |
+| `auth_tries` (draft) | About a day: later tries, by anyone, remove older rows. Without one they stay longer. Not linked to the account, so deleting it does not remove them earlier |
 | Job search, switched off: resumes, versions in use, scores | The account is deleted ([job_search.sql](../../supabase/migrations/20261227000000_job_search.sql), [resume_files.sql](../../supabase/migrations/20261229000000_resume_files.sql)) |
 | Gmail token | The user disconnects, or the account is deleted |
 | `gmail_suggestions` | The user saves that person, disconnects Gmail, connects another mailbox, or the account is deleted. Rows that no check updated for 90 days go **at the next "Sync now"**, not by themselves: without a sync they stay longer |
