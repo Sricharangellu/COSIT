@@ -40,7 +40,7 @@ The setting works only once `dependabot.yml` is on `main`, and "Dependabot secur
 
 ## What is enforced
 
-The repository is private on the free GitHub plan, so GitHub cannot block a merge or push. Instead:
+The repository is public, so GitHub can lock `main` and `test` for free. **That is not switched on yet** (Jan 2, 2027). Until then:
 
 - **Production build guard** (`vercel.json`): Vercel skips the production build unless `main` was updated by a
   merge commit from `test`, `hotfix/*` or a revert. It needs "Automatically expose System Environment Variables" on in Vercel. If a build
