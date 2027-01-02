@@ -57,7 +57,7 @@ describe("the answer", () => {
   });
 
   it("calls a part of a name only similar, in both directions", () => {
-    for (const [saved, typed] of [["JPMorgan Chase", "JP Morgan"], ["J.P. Morgan Chase & Co.", "JPMorgan"], ["Wells Fargo", "Wells Fargo Bank"], ["United Example", "Uni"], ["EY Parthenon", "EY"], ["EY", "EY Parthenon"], ["C# Labs", "C++ Labs"], ["Example", "Example+"], ["C#", "C"]]) {
+    for (const [saved, typed] of [["JPMorgan Chase", "JP Morgan"], ["J.P. Morgan Chase & Co.", "JPMorgan"], ["Wells Fargo", "Wells Fargo Bank"], ["United Example", "Uni"], ["EY Parthenon", "EY"], ["EY", "EY Parthenon"], ["C# Labs", "C++ Labs"], ["Example", "Example+"], ["C#", "C"], ["Smith and Jones", "and Jones"], ["EY", "And EY"], ["And EY", "EY"], ["AND Example", "Example"]]) {
       const got = ask([row({ company_name: saved })], typed);
       expect([got.client.length, got.similar.length, got.sure], `${saved}, ${typed}`).toEqual([0, 1, "maybe"]);
       expect(got.text).toContain(saved);

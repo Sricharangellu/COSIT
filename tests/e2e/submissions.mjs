@@ -50,10 +50,10 @@ for (const jobSearch of [false, true]) await runInBrowser(
     const [original] = await rowsOf(job);
     const form = formOf(ann);
     await open(ann, job);
-    assert.equal(await form.getByLabel("Vendor").locator("option", { hasText: "Vendor A" }).innerText(), "Vendor A (already on this job)");
-    assert.equal(await form.getByLabel("Vendor").locator("option", { hasText: "Vendor B" }).innerText(), "Vendor B");
+    assert.equal(await form.getByLabel("Vendor", { exact: true }).locator("option", { hasText: "Vendor A" }).innerText(), "Vendor A (already on this job)");
+    assert.equal(await form.getByLabel("Vendor", { exact: true }).locator("option", { hasText: "Vendor B" }).innerText(), "Vendor B");
     await form.getByLabel("Recruiter").selectOption(omar);
-    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(a);
     assert.equal(await form.getByLabel("Recruiter").inputValue(), omar, "another vendor does not change the chosen recruiter");
     assert.deepEqual(await form.getByLabel("Recruiter").locator("optgroup").evaluateAll((g) => g.map((x) => [x.label, x.innerText.trim()])), [["At Vendor A", "Rita"], ["Other contacts", "Omar"]]);
     await fill(ann);
@@ -79,7 +79,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await warning(ann).getByRole("button", { name: "Cancel" }).click();
     await warning(ann).waitFor({ state: "detached" });
     assert.equal(await focused(ann), "vendor_id");
-    assert.deepEqual([await values(ann), await form.getByLabel("Vendor").inputValue(), await form.getByLabel("Recruiter").inputValue()], [typed, a, omar]);
+    assert.deepEqual([await values(ann), await form.getByLabel("Vendor", { exact: true }).inputValue(), await form.getByLabel("Recruiter").inputValue()], [typed, a, omar]);
     assert.equal((await rowsOf(job)).length, 1);
     step("open goes to the existing one in a new tab, and cancel keeps everything typed and goes to Vendor");
 
@@ -137,11 +137,11 @@ for (const jobSearch of [false, true]) await runInBrowser(
     step("with a reason it is saved and marked, the first one is unchanged, and the history names the reason and the person");
 
     // A third: about the newest one, with a link to each.
-    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(a);
     await add(ann);
     await warning(ann).waitFor();
     assert.equal(await warning(ann).getByRole("link", { name: /^Open existing submission/ }).count(), 2);
-    await form.getByLabel("Vendor").selectOption(b);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(b);
     await warning(ann).waitFor({ state: "detached" });
     step("a third one is asked about too, and choosing another vendor closes the question");
 
@@ -150,7 +150,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await insert("submissions", { job_id: both, vendor_id: a, status: "submitted", submitted_at: "2026-01-02T18:00:00Z" });
     await insert("submissions", { job_id: both, vendor_id: b, status: "submitted", submitted_at: "2026-01-02T18:00:00Z" });
     await open(ann, both);
-    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(a);
     await add(ann);
     await warning(ann).waitFor();
     const also = warning(ann).getByText("Vendor B has also sent you to this job. Many clients reject candidates who arrive twice.");
@@ -180,7 +180,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
       await ann.getByText(/Already sent by Vendor B/).waitFor();
     };
     await open(ann, other);
-    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(a);
     await form.getByLabel("Status").selectOption("submitted");
     await form.getByLabel("Next step").fill("Typed");
     await enterTwice(form.getByLabel("Next step"));
@@ -221,7 +221,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await sql("update public.submissions set status = 'withdrawn' where id = $1", [old]);
     const today = new Date().toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
     await open(ann, closed);
-    await form.getByLabel("Vendor").selectOption(a);
+    await form.getByLabel("Vendor", { exact: true }).selectOption(a);
     await fill(ann);
     await add(ann);
     const before = warning(ann, "Submitted through this vendor before");
@@ -263,7 +263,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await edit.getByLabel("Vendor", { exact: true }).selectOption(b);
     await edit.getByRole("button", { name: "Save submission" }).click();
     await edit.getByText("Saved.", { exact: true }).waitFor();
-    await edit.getByLabel("Vendor").selectOption(a);
+    await edit.getByLabel("Vendor", { exact: true }).selectOption(a);
     await edit.getByRole("button", { name: "Save submission" }).click();
     await inForm.waitFor();
     rows = await rowsOf(closed);
@@ -304,7 +304,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
       const tabs = [ann, await ann.context().newPage()];
       for (const t of tabs) {
         await open(t, raced);
-        await formOf(t).getByLabel("Vendor").selectOption(a);
+        await formOf(t).getByLabel("Vendor", { exact: true }).selectOption(a);
         await fill(t);
         if (!exception) continue;
         await add(t);

@@ -58,7 +58,7 @@ try {
       await ann.waitForURL(/jobs\/[0-9a-f-]{36}/);
       const jobUrl = new URL(ann.url()).pathname;
       const add = ann.locator("form").filter({ has: ann.getByRole("button", { name: "Add submission" }) });
-      await add.getByLabel("Vendor").selectOption(vendor);
+      await add.getByLabel("Vendor", { exact: true }).selectOption(vendor);
       await add.getByLabel("Date sent").fill(day(8));
       await add.getByLabel("Where you applied").fill("careers.example.com");
       await add.getByLabel("Confirmed on").fill(day(9));

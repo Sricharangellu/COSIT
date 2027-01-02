@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SubmissionStatus } from "./domain";
-import { ACTIVE_STATUSES, backTo, duplicateReasonSchema, firstOnRoute, isActive, routeNames, sameRoute, submissionHref, submissionMark, submissionMarks } from "./submission-rules";
+import type { RtrStatus, SubmissionStatus } from "./domain";
+import { ACTIVE_STATUSES, backTo, duplicateReasonSchema, firstOnRoute, isActive, routeNames, rtrQuestion, sameRoute, submissionHref, submissionMark, submissionMarks } from "./submission-rules";
 
 const row = (id: string, status: SubmissionStatus, day: number, vendor_id: string | null = "a", duplicate_reason: string | null = null) => ({
   id, status, vendor_id, duplicate_reason, created_at: `2026-01-0${day}T10:00:00+00:00`,
@@ -99,4 +99,33 @@ describe("the page of a submission", () => {
 
 it("submissionMark says the same for a row that knows its number", () => {
   expect([submissionMark(1, false), submissionMark(null, false), submissionMark(2, false), submissionMark(3, true), submissionMark(1, true)]).toEqual([null, null, "2nd submission", "Exception: 3rd submission", "Exception"]);
+});
+
+describe("rtrQuestion", () => {
+  const today = "2027-01-02";
+  const s = (more: object = {}) => ({ id: "x", status: "prospect" as SubmissionStatus, vendor_id: "b" as string | null, rtr: "not_requested" as RtrStatus, rtr_expires_on: null as string | null, vendor: { name: "Best" }, ...more });
+  const apex = s({ id: "a", vendor_id: "a", vendor: { name: "Apex" }, rtr: "signed" });
+  const ask = (next: object, before: object | undefined = {}, others: object = {}) => rtrQuestion([{ ...apex, ...others }, s()], s(next), before && s(before), today, (d) => d);
+  it("asks when a vendor comes a step further", () => {
+    for (const [next, before] of [[{ rtr: "pending" }], [{ rtr: "signed" }], [{ rtr: "signed" }, { rtr: "pending" }], [{ status: "submitted" }], [{ rtr: "signed", vendor_id: "c" }, { rtr: "signed" }], [{ rtr: "signed" }, { rtr: "signed", status: "withdrawn" }], [{ rtr: "signed", rtr_expires_on: "2027-05-01" }, { rtr: "signed", rtr_expires_on: "2027-01-01" }], [{ status: "submitted", vendor_id: null }, { vendor_id: null }]] as [object, object?][])
+      expect(ask(next, before), JSON.stringify([next, before])).not.toBeNull();
+    expect(rtrQuestion([apex], s({ rtr: "pending" }), undefined, today, (d) => d)).toHaveLength(2);
+  });
+  it("does not ask when it stays, goes back, ends, or no vendor is meant", () => {
+    for (const [next, before] of [[{}], [{ rtr: "declined" }], [{ rtr: "signed" }, { rtr: "signed" }], [{ rtr: "pending" }, { rtr: "signed" }], [{ rtr: "signed", status: "withdrawn" }], [{ rtr: "signed", vendor_id: null }], [{ rtr: "signed", rtr_expires_on: "2027-01-01" }], [{ status: "interviewing" }, { status: "submitted" }]] as [object, object?][])
+      expect(ask(next, before), JSON.stringify([next, before])).toBeNull();
+  });
+  it("counts the last day of an RTR, one that was sent without any, and a direct application", () => {
+    const signs = { rtr: "signed" };
+    expect(ask(signs, {}, { rtr_expires_on: today })![0]).toBe("Apex has your signed right to represent (RTR) for this job until 2027-01-02.");
+    expect(ask(signs, {}, { rtr_expires_on: "2027-01-01" })).toBeNull();
+    expect(ask(signs, {}, { rtr: "not_requested", status: "submitted" })![0]).toBe("Apex already sent you to this job.");
+    expect(ask(signs, {}, { rtr: "not_requested", status: "submitted", vendor_id: null, vendor: null })![0]).toBe("You already applied directly to this job.");
+    for (const none of [{ rtr: "pending" }, { status: "rejected" }, { status: "withdrawn" }, { vendor_id: "b" }]) expect(ask(signs, {}, none), JSON.stringify(none)).toBeNull();
+    expect(ask({ status: "submitted" }, {}, { status: "submitted" })).toBeNull(); // that is the older question
+  });
+  it("keeps one line for each vendor, whatever the name holds, and another reason for each step", () => {
+    expect(ask({ rtr: "pending" }, {}, { vendor: { name: "Apex\n  Staffing" } })![0]).toMatch(/^Apex Staffing has/);
+    expect(new Set([{ rtr: "pending" }, { rtr: "signed" }, { status: "submitted" }].map((n) => ask(n)!.at(-1))).size).toBe(3);
+  });
 });

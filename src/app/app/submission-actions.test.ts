@@ -9,6 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/env", () => ({ jobSearchEnabled: vi.fn() }));
 vi.mock("@/lib/request-timezone", () => ({ getTimeZone: async () => "UTC" }));
 const { jobSearchEnabled } = await import("@/lib/env");
+const { requireUser } = await import("@/lib/auth");
 const { createSubmission, deleteSubmission, followedUp, saveNextStep, saveNotes, updateSubmission } = await import("./submission-actions");
 
 startEachTest();
@@ -381,5 +382,110 @@ describe("the short forms on the page of a submission", () => {
     const next = String(submission().follow_up_on);
     expect(Date.parse(next) - Date.parse(new Date().toISOString().slice(0, 10))).toBe(7 * 86_400_000);
     expect(state).toEqual({ ok: true, message: expect.stringMatching(/^Follow-up recorded\. Next one on [A-Z][a-z]{2} \d+(, \d{4})?\.$/) });
+  });
+});
+
+describe("a second vendor gets the RTR, in a form", () => {
+  const save = (more: Record<string, string>) => updateSubmission({}, form({ id: ID, vendor_id: VENDOR, status: "prospect", $status_before: "prospect", $version: SEEN_AT, ...more }));
+  beforeEach(() => {
+    Object.assign(submission(), { rtr: "not_requested", rtr_expires_on: null });
+    rows().push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "prospect", submitted_at: null, rtr: "signed", rtr_expires_on: null, created_at: SEEN_AT });
+  });
+  it("asks, and saves with the answer to exactly this question", async () => {
+    const asked = await save({ rtr: "signed" });
+    expect(asked.fieldErrors).toEqual({ duplicate: expect.stringMatching(/^Apex has your signed right/), rtrAlso: expect.any(String) });
+    expect(await save({ rtr: "signed", $allowDuplicate: "prospect" })).toEqual(asked);
+    expect(submission().rtr).toBe("not_requested");
+    const answer = { $rtrAlso: asked.fieldErrors!.rtrAlso! };
+    rows()[1]!.rtr_expires_on = "2999-01-01"; // it changed since
+    expect((await save({ rtr: "signed", ...answer })).fieldErrors).toHaveProperty("rtrAlso");
+    rows()[1]!.rtr_expires_on = null;
+    expect(await save({ rtr: "signed", ...answer })).toEqual({ ok: true });
+  });
+  it("does not ask again about one that was signed, whatever else is edited", async () => {
+    submission().rtr = "signed";
+    expect(await save({ rtr: "signed", notes: "New" })).toEqual({ ok: true });
+  });
+  it("asks for a new one too, next to the question about the same vendor", async () => {
+    Object.assign(submission(), { status: "withdrawn", vendor: { name: "Vendor A" } });
+    const asked = await again({ rtr: "signed" });
+    expect(asked.conflict).toMatchObject({ kind: "closed", rtrAlso: expect.stringMatching(/^Apex has/) });
+    expect((await again({ rtr: "signed", $again: ID })).conflict).toBeDefined();
+    expect(await again({ rtr: "signed", $again: ID, $rtrAlso: asked.conflict!.rtrAlso! })).toMatchObject({ ok: true });
+  });
+});
+
+describe("a new vendor in the form of a submission", () => {
+  const companies = () => db.tables.companies!;
+  let alike: Row[] = [];
+  const add = (name: string, more: Record<string, string> = {}) => createSubmission({}, form({ job_id: JOB, vendor_id: "new", new_vendor: name, status: "prospect", ...more }));
+  beforeEach(async () => {
+    alike = [];
+    rows().length = 0;
+    db.tables.company_list = [];
+    const { from } = await import("./_lib/test-support");
+    vi.mocked(requireUser).mockResolvedValue({ supabase: { from, rpc: async () => ({ data: alike, error: null }) }, user: { id: "u1" } } as never);
+    Object.assign(companies()[0]!, { kind: "vendor", relationship: null, archived_at: null });
+  });
+  it("is added with the submission", async () => {
+    expect(await add(" NewStaff ", { contacted_on: "2026-01-01" })).toMatchObject({ ok: true, message: "Submission added. NewStaff is now in your vendors." });
+    expect(companies()[1]).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), name: "NewStaff", kind: "vendor", user_id: "u1" });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ vendor_id: companies()[1]!.id, contacted_at: expect.any(String) });
+    expect(rows()[0]).not.toHaveProperty("new_vendor");
+  });
+  it("needs a name, and the name alone does nothing", async () => {
+    expect((await add("  ")).fieldErrors).toHaveProperty("new_vendor");
+    expect(await add("NewStaff", { vendor_id: VENDOR })).toMatchObject({ ok: true });
+    expect(companies()).toHaveLength(1);
+  });
+  it("uses the one with the same name, and then asks what it asks for any vendor", async () => {
+    expect(await add("vendor a")).toMatchObject({ ok: true });
+    expect(rows()[0]!.vendor_id).toBe(VENDOR);
+    expect((await add("VENDOR A")).conflict).toMatchObject({ kind: "active" });
+    expect(companies()).toHaveLength(1);
+  });
+  it("brings an archived one back only when asked to, and only when nothing else is open", async () => {
+    companies()[0]!.archived_at = SEEN_AT;
+    const asked = await add("Vendor A");
+    expect(asked.vendorQuestion).toMatchObject({ text: "You have this vendor already, and it is archived. Nothing was saved yet.", found: [{ use: { label: "Bring back and use Vendor A" } }] });
+    const answer = { $vendorAnswer: asked.vendorQuestion!.found[0]!.use!.value };
+    rows().push({ id: "other", job_id: JOB, vendor_id: OTHER, vendor: { name: "Apex" }, status: "submitted", submitted_at: SENT_AT, rtr: "not_requested", created_at: SEEN_AT });
+    const sent = await add("Vendor A", { ...answer, status: "submitted" });
+    expect(sent).toMatchObject({ vendorAnswer: answer.$vendorAnswer, fieldErrors: { duplicateStatus: "submitted" } });
+    expect(companies()[0]!.archived_at).toBe(SEEN_AT);
+    expect(await add("Vendor A", { ...answer, status: "submitted", $allowDuplicate: "submitted" })).toMatchObject({ ok: true });
+    expect(companies()[0]!.archived_at).toBeNull();
+  });
+  it("asks about one marked as do not use", async () => {
+    companies()[0]!.relationship = "avoid";
+    expect((await add("Vendor A")).error).toMatch(/do not use/);
+  });
+  it("asks about a similar one. Its answer counts for this name only, and for no other question", async () => {
+    alike = [{ id: VENDOR, name: "Vendor A", kind: "vendor", archived: false, reason: "Similar name" }, { id: OTHER, name: "Vendor", kind: "client", archived: false, reason: "Similar name" }];
+    const asked = await add("Vendor A Inc");
+    expect(asked.vendorQuestion!.found.map((f) => f.use?.label)).toEqual(["Use Vendor A", undefined]);
+    expect(await add("Vendor A Inc", { $allowDuplicate: "1" })).toEqual(asked);
+    const [use, fresh] = [asked.vendorQuestion!.found[0]!.use!.value, asked.vendorQuestion!.add!];
+    expect(await add("Vendor A Ltd", { $vendorAnswer: fresh })).toHaveProperty("vendorQuestion");
+    expect(await add("Vendor A Inc", { $vendorAnswer: use.replace(VENDOR, OTHER) })).toHaveProperty("vendorQuestion"); // a client, or somebody else's
+    expect(await add("Vendor A Inc", { $vendorAnswer: use })).toMatchObject({ ok: true });
+    expect([companies().length, rows()[0]!.vendor_id]).toEqual([1, VENDOR]);
+    expect(await add("Vendor A Inc", { $vendorAnswer: fresh })).toMatchObject({ ok: true });
+    expect(companies()).toHaveLength(2);
+  });
+  it("says what was saved when the submission was not, and a second try adds nothing twice", async () => {
+    db.refuse = (table, change) => (table === "submissions" && change === "insert" ? "57014" : null);
+    expect((await add("NewStaff")).error).toMatch(/^NewStaff is now in your vendors, but the submission was not saved\. Try again\./);
+    db.refuse = () => null;
+    expect(await add("NewStaff")).toMatchObject({ ok: true });
+    expect([companies().length, rows().length]).toEqual([2, 1]);
+  });
+  it("saves nothing when the vendors cannot be read or it was added at the same moment", async () => {
+    db.refuse = (table) => (table === "companies" ? "57014" : null);
+    expect((await add("NewStaff")).error).toMatch(/^We couldn't check your vendors\. Nothing was saved\./);
+    db.refuse = (table, change) => (table === "companies" && change === "insert" ? "23505" : null);
+    expect((await add("NewStaff")).error).toMatch(/a moment ago\. The submission was not saved/);
+    expect(rows()).toHaveLength(0);
   });
 });

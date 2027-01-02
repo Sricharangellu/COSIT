@@ -4,7 +4,7 @@ import type { Submission } from "@/lib/types";
 // Changing several submissions at once. Only what needs no date, no decision and no question for each one. No I/O here.
 
 export const MAX_BULK = 100;
-/** The others are moved one by one: they need a date sent, or the question about another vendor. */
+/** The others are moved one by one: they need a date sent, or the question about another vendor. RTR pending asks that too, only where another vendor is further: see bulk-actions.ts. */
 export const BULK_STAGES = ["vendor_contacted", "rtr_pending", "rejected", "withdrawn"] as const satisfies readonly Stage[];
 export type BulkStage = (typeof BULK_STAGES)[number];
 

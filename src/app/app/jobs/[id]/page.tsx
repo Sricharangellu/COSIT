@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { AutoSubmitSelect } from "@/components/auto-submit-select";
+import { SteadyDetails } from "@/components/steady-details";
 import { Badge, Card, CardTitle, Details, PageHeader, buttonClass, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
@@ -132,6 +133,13 @@ export default async function JobPage({ params }: Props) {
         }
       />
 
+      {/* On a phone the form is far below. */}
+      {submissions.length === 0 ? (
+        <p>
+          <a href="#add-submission" className={buttonClass.primary}>Add who submitted you</a>
+        </p>
+      ) : null}
+
       {search && !sent ? (
         <ActionForm action={setJobStage} resetOnSuccess={false} resetOnError className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="id" value={id} />
@@ -193,7 +201,7 @@ export default async function JobPage({ params }: Props) {
       <Card>
         <CardTitle>Submissions ({submissions.length})</CardTitle>
         {submissions.length === 0 ? (
-          <p className="text-sm text-slate-500">No vendors yet. Add the first one below.</p>
+          <p className="text-sm text-slate-500">Nobody has submitted you yet. Add the first vendor below, or your own application.</p>
         ) : (
           <ul className="space-y-3">
             {submissions.map((s) => (
@@ -261,20 +269,14 @@ export default async function JobPage({ params }: Props) {
             ))}
           </ul>
         )}
-        <div className="mt-5">
-          <Details summary="Add a vendor submission" open={submissions.length === 0}>
-            {companies.some((c) => c.kind === "vendor" && !usedVendors.has(c.id)) || !usedVendors.has(null) ? null : (
-              <p className="mb-3 text-sm text-slate-500">Every vendor you have is already on this job. Add a new vendor first.</p>
-            )}
+        <div id="add-submission" className="mt-5 scroll-mt-20">
+          <SteadyDetails summary="Add a vendor submission" open={submissions.length === 0}>
             <ActionForm action={createSubmission} className="space-y-4" successMessage="Submission added.">
               <SubmissionFields used={usedVendors} jobId={id} companies={companies} contacts={contacts} resumes={search?.resumes} suggested={search?.suggestion?.versionId} timeZone={timeZone} />
               <DuplicateQuestion />
               <SubmitButton>Add submission</SubmitButton>
             </ActionForm>
-            <p className="mt-3 text-xs text-slate-500">
-              Vendor not listed? <Link href="/app/companies?kind=vendor" className="text-indigo-600 hover:underline">Add it under Vendors</Link>.
-            </p>
-          </Details>
+          </SteadyDetails>
         </div>
       </Card>
 

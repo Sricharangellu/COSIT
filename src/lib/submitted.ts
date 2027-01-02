@@ -43,7 +43,8 @@ export function referenceKey(reference: string | null): string {
   return key.length >= 3 ? key : plain(reference ?? "");
 }
 
-const bare = (words: string[]) => words.map((w) => w.replace(/[+#]+$/, ""));
+/** Without signs, and without a stray "and" in front: "and Jones" still finds "Smith and Jones". */
+const bare = (words: string[]) => words.slice(words.length > 1 && words[0] === "and" ? 1 : 0).map((w) => w.replace(/[+#]+$/, ""));
 /** All that words one after the other make together: "wells", "wellsfargo", "fargo". */
 const joins = (words: string[]) => new Set(words.flatMap((_, i) => words.slice(i).map((_, j) => words.slice(i, i + j + 1).join(""))));
 

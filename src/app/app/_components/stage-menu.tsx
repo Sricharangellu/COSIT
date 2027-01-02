@@ -128,8 +128,9 @@ export function StageMenu({ submission: s, name, onResult, ref }: { submission: 
             ) : null}
             <input type="hidden" name="$confirmed" value={asked.confirm} />
             {asked.twice ? <input type="hidden" name="$allowDuplicate" value="1" /> : null}
+            {asked.rtrAlso ? <input type="hidden" name="$rtrAlso" value={asked.rtrAlso} /> : null}
             <div className="flex flex-wrap gap-2 pt-1">
-              <SubmitButton>{asked.twice ? "Move anyway" : "Move"}</SubmitButton>
+              <SubmitButton>{asked.twice || asked.rtrAlso ? "Move anyway" : "Move"}</SubmitButton>
               <button type="button" onClick={cancel} className={buttonClass.secondary}>
                 Cancel
               </button>
