@@ -199,8 +199,8 @@ describe("in use, archived and recruiters", () => {
     expect(await conditions("show=in:archived", { def: COMPANY_LIST })).toEqual(["or=(archived_at.not.is.null)"]);
     expect(await conditions("show=in:used,archived", { def: CONTACT_LIST })).toEqual(["or=(archived_at.is.null,archived_at.not.is.null)"]);
   });
-  it("a recruiter is someone at a vendor, or who handles a submission", async () => {
-    expect(await conditions("who=in:recruiters&show=in:archived", { def: CONTACT_LIST })).toEqual(["or=(company_kind.eq.vendor,submission_count.gt.0)", "or=(archived_at.not.is.null)"]);
+  it("a recruiter is someone at a vendor, who handles a submission, or whose title says so while the company is not known", async () => {
+    expect(await conditions("who=in:recruiters&show=in:archived", { def: CONTACT_LIST })).toEqual(["or=(company_kind.eq.vendor,submission_count.gt.0,and(company_id.is.null,or(title.ilike.*recruit*,title.ilike.*sourcer*,title.ilike.*talent acquisition*)))", "or=(archived_at.not.is.null)"]);
   });
   it("adds the conditions of the page itself", async () => {
     expect(await conditions("", { def: { ...CONTACT_LIST, always: ["last_contacted_at.is.null"] } })).toEqual([used, "or=(last_contacted_at.is.null)"]);

@@ -10,7 +10,7 @@ import { CONTACT_LIST, CONTACT_READ, LISTS, type ContactRow, type ListName } fro
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
 import { count } from "@/lib/vendors";
-import { viewQuery } from "@/lib/views";
+import { openPage, viewQuery } from "@/lib/views";
 import { createContact } from "../contact-actions";
 import { loadCompanyChoices } from "../_components/company-data";
 import { ContactFields } from "../_components/contact-fields";
@@ -23,7 +23,13 @@ import { defaultFilter, loadPageFilter, type PageFilter } from "../_components/p
 import { ViewBar } from "../_components/view-bar";
 import { ContactsFilter } from "./contacts-filter";
 
-export const metadata: Metadata = { title: "Contacts" };
+/** From the address alone, as on the page of companies. "Contacts" when only a view knows. */
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const params = toParams(await searchParams);
+  const { state } = openPage(CONTACT_LIST, params, []);
+  if (state.filters.some((f) => f.key === "who")) return { title: "Recruiters" };
+  return { title: params.get("view") === "all" ? "All contacts" : "Contacts" };
+}
 
 const PATH = "/app/contacts";
 const number = (n: number) => n.toLocaleString("en-US");
@@ -73,7 +79,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Sea
     <ListFrame>
       <PageHeader
         title={`${recruiters ? "Recruiters" : "All contacts"} (${number(list.total)})`}
-        description={recruiters ? "People at your vendors, and everyone who handles a submission." : "Recruiters, account managers and hiring managers."}
+        description={recruiters ? "People at your vendors, everyone who handles a submission, and recruiters without a company." : "Recruiters, account managers and hiring managers."}
         action={
           <div className="flex flex-wrap gap-2">
             {inAll > 0 || archived || show.length ? (
