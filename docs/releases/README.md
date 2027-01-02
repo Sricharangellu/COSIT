@@ -7,7 +7,7 @@ the page here records how it went out. The steps are in [EDD.md](../architecture
 | --- | --- |
 | [Dec 29, 2026](2026-12-29-launch.md) | Launch for job seekers |
 | [Dec 29, 2026](2026-12-29-monitoring-gmail.md) | Monitoring, Gmail suggestions and fixes |
-| [Draft, not released](draft-submissions-table.md) | Job search data, submissions table, vendors and search |
+| [Dec 31, 2026](2026-12-31-submissions-table.md) | Submissions table, vendors, search, and adding a job from a link. The job search data, switched off |
 
 ## What a release page contains
 
