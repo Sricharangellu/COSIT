@@ -65,6 +65,7 @@ holds the order of work and the open decisions.
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |
 | Why is it like this | `docs/decisions/DECISIONS.md` |
 | The path of a task, step by step | `docs/engineering/WORKFLOW.md` |
+| Who decides, with which agents, and how it is recorded | `docs/engineering/DECISION_ENGINE.md` |
 | Cross-disciplinary enterprise engineering standards | `docs/engineering/ENTERPRISE_ENGINEERING_FRAMEWORK.md` |
 | Interface parts and wording | `docs/engineering/DESIGN_SYSTEM.md` |
 | What each release contained | `docs/releases/` and `CHANGELOG.md` |
@@ -140,6 +141,8 @@ agents; no further question is needed.
 
 Say in the report which agents and skills were used, and why an expected one was not. Agents never merge, release or change the live database.
 
+- **The organization is these ten agents and you.** The owner's 18 roles are mapped to them in `docs/engineering/DECISION_ENGINE.md`. Check which agents the session really
+  offers before you plan with them, and report only the ones that ran.
 - Give each agent a goal, inputs, expected output, limits and a "done when" check.
 - Agents have the same limits as you. An agent's "done" is not proof: look at the diff and the test results.
 
@@ -147,6 +150,7 @@ Say in the report which agents and skills were used, and why an expected one was
 
 | In this repository | Use it for |
 | --- | --- |
+| `/decide` | Any Standard or Critical decision: votes, debate, challenge, scores, record |
 | `/discover-feature` | An idea or issue: requirements, design and tasks before any code |
 | `/execute-task` | One agreed task, up to a tested change |
 | `/bugfix` | Cause of a bug, a failing test, the fix |
@@ -208,6 +212,12 @@ Use the phases a task needs. A small fix needs C, D and F. The whole path, with 
 - Fix critical and high findings before release.
 - If the live site breaks, use `/incident-response`.
 - After a failure, find the cause before trying again. After three failed tries, stop and report.
+
+### Every meaningful decision has a mode
+
+This is permanent, for planning, design, code, tests, merges and releases alike. Before the work starts, name its mode: **Fast**, **Standard** or **Critical**. The files it touches set the lowest one. Standard and Critical need independent
+votes, a debate, an evaluator who proposed nothing, and a record in `docs/engineering/decisions/`. Critical adds a red team and the owner's yes.
+Run it with `/decide`. The six methods, the scoring, the smallest set of agents and the limits are in `docs/engineering/DECISION_ENGINE.md`. No vote or score replaces the four controls. Record only what really happened.
 
 ## 6. Ways to work together
 
@@ -289,4 +299,6 @@ Say what was not tested. Never claim a test, review, deployment or board update 
 - **Ask the user** when a choice affects product direction, data loss, security, cost or anything on live that cannot be undone. Give a
   recommendation with the question.
 - **Decide yourself** when a choice is reasonable and easy to undo, and say what you chose.
-- Record lasting choices in `docs/decisions/DECISIONS.md`, so that the next task can build on them.
+- Record lasting choices in `docs/decisions/DECISIONS.md`, so that the next task can build on them. How a Standard or Critical one was made goes into
+  `docs/engineering/decisions/`.
+- The repository is public: add no new details of weaknesses that are still open to commits, pull requests or documents.
