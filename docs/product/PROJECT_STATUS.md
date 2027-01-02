@@ -15,7 +15,7 @@ live in GitHub issues.
 
 ## Waiting for release
 
-Built and merged into `dev`, **not live**. The documents call it "the draft". What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
+Built and merged into `dev` and `test`, **not live**. The database for tests has its changes, the live database does not. The documents call it "the draft". What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
 [ROADMAP.md](ROADMAP.md#where-each-acceptance-criterion-stands).
 
 | Part | State |

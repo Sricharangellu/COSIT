@@ -8,7 +8,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 ## In short
 
 - **Live:** jobs apart from submissions, several vendors per job, private data per workspace, fixes, monitoring and the Gmail suggestions.
-- **Built as a draft, merged into `dev` and not live:** phases 1 to 3. It needs six database changes first:
+- **Built as a draft, merged into `dev` and `test`, and not live:** phases 1 to 3. It needs six database changes first:
   [release plan](../releases/draft-submissions-table.md).
 - **Switched off** (`COSIT_JOB_SEARCH`): stages before applying, Today, CSV import, scores, resumes, the export of everything, and two rates.
 - **Missing:** reminders, vendor analytics, written formulas, resume evidence, deleting one's own account.
