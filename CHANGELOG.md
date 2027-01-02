@@ -10,6 +10,10 @@ rename the heading to the date.
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company
+- Delete your account yourself on Settings, with your password: at once, with everything in it, and for good. COSIT then asks Google to end its access to your
+  Gmail. An account that is or was in a company's workspace is not deleted by the button; the page says whom to write to
+- The privacy page says how to delete an account, what stays after that, and what a company keeps. It also names interviewers and your
+  notes about interviews, and the time zone guessed from the internet address
 
 **Fixed**
 - "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
@@ -17,6 +21,9 @@ rename the heading to the date.
 - The history of a job names the stage a submission had, such as "RTR pending", instead of "New opportunity", from the changes it recorded. A deleted one that was not sent says "not sent"
 - Settings says "No complete sync since you connected Gmail" instead of "never", because emails of saved suggestions can be logged already
 - A suggested contact gets the company that a colleague at the same address signs with. Names that do not resemble the address are ignored, and different names leave it empty
+
+**Database**
+- One more change, `20270102020000_delete_my_account.sql`, after all others. It goes before the app or together with it, because the privacy page promises the button
 
 ## Dec 31, 2026: submissions table, vendors and search
 

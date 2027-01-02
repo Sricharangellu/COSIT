@@ -8,8 +8,10 @@ import type { RecoveryTokens } from "@/lib/recovery-link";
  * asked for them; people often open the email in another one. This client also keeps its session out of the
  * cookies, so following a reset link, or checking a password, never logs anyone in to the app.
  */
-export const cookielessClient = () =>
+export const cookielessClient = (patience?: (url: string) => number) =>
   createClient(env.supabaseUrl(), env.supabaseAnonKey(), {
+    // How many milliseconds a call may take, where the caller has to answer in time itself.
+    ...(patience && { global: { fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(patience(String(url))) }) } }),
     auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 

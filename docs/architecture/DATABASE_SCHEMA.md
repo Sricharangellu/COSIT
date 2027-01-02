@@ -116,6 +116,14 @@ For personal workspaces, since `20261230000000_submission_integrity.sql`:
 `rtr_expires_on` belongs to a signed RTR. The app empties it when the RTR is no longer signed; the database does not check that, because the
 version of the app before it does not know the column.
 
+## Deleting an account
+
+`delete_my_account()` deletes the caller, with the personal workspace and everything in it, in one transaction. It needs a password typed in the last two minutes
+(`amr` in the token) and a live session. It refuses (`CD001`) who is or was in an organization, or is named in a commission.
+
+A new table needs nothing extra if its `workspace_id` or `user_id` has a foreign key with `on delete cascade`. A new column that says **who is owed or decided
+something** in an organization belongs into the check of that function. A lock on an organization's workspace must not be added to it without a new order of locks.
+
 ## Vendors and recruiters
 
 - `companies.relationship`: `active`, `preferred`, `paused`, `avoid`, or empty for not set.

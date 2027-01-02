@@ -78,12 +78,14 @@ export async function startFakeSupabase(port, database) {
   const fromLink = new Set(); // sessions opened by an emailed link: these may set a password without the current one
   const renewals = new Map(); // refresh token -> who it is for, and when it was used
   const now = () => Math.floor(Date.now() / 1000);
-  const session = (u, { seconds = 3600, session_id = randomUUID() } = {}) => {
+  // As on Supabase: the token says how and when the person signed in, and renewing it keeps that time.
+  const session = async (u, { seconds = 3600, session_id = randomUUID(), amr = [{ method: "password", timestamp: now() }] } = {}) => {
+    await pool.query("insert into auth.sessions (id, user_id) values ($1, $2) on conflict do nothing", [session_id, u.id]);
     const exp = now() + seconds;
     sessionsOf.set(u.id, [...(sessionsOf.get(u.id) ?? []), session_id]);
     const refresh_token = randomUUID();
-    renewals.set(refresh_token, { user: u, session_id });
-    const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: u.id, email: u.email, exp, session_id, role: "authenticated" }))}`;
+    renewals.set(refresh_token, { user: u, session_id, amr });
+    const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: u.id, email: u.email, exp, session_id, aal: "aal1", amr, role: "authenticated" }))}`;
     return { access_token: `${body}.${sign(body)}`, token_type: "bearer", expires_in: seconds, expires_at: exp, refresh_token, user: userOf(u) };
   };
   const caller = (req) => {
@@ -102,7 +104,7 @@ export async function startFakeSupabase(port, database) {
     // A link asked for with PKCE brings a code that only the asking browser can use. The app should not ask for one.
     else if (link.pkce) target.searchParams.set("code", randomUUID());
     else {
-      const { access_token, refresh_token } = session(link.user);
+      const { access_token, refresh_token } = await session(link.user, { amr: [{ method: "otp", timestamp: now() }] });
       fromLink.add(sessionsOf.get(link.user.id).at(-1));
       target.hash = String(new URLSearchParams({ access_token, refresh_token, token_type: "bearer", type: "recovery" }));
     }
@@ -119,20 +121,23 @@ export async function startFakeSupabase(port, database) {
         if (passwords.get(rows[0].email) === body.password) return [422, { code: "same_password", msg: "same" }];
         passwords.set(rows[0].email, body.password);
       }
+      if (who && !rows[0]) return [403, { code: "user_not_found", msg: "User from sub claim in JWT does not exist" }];
       return rows[0] ? [200, userOf(rows[0])] : [401, { code: "no_session", msg: "no session" }];
     }
     if (path === "logout") {
       const scope = query.get("scope");
       for (const id of (who && sessionsOf.get(who.sub)) ?? []) if (scope === "global" || (scope === "others") !== (id === who.session_id)) ended.add(id);
+      await pool.query("delete from auth.sessions where id = any ($1)", [[...ended]]);
       return [204];
     }
     if (path === "token" && query.get("grant_type") === "refresh_token") {
       const renewal = renewals.get(body.refresh_token);
       // As on Supabase: a token works once, and again for 10 seconds, because pages load side by side.
       if (!renewal || ended.has(renewal.session_id) || renewal.used < now() - 10) return [400, { code: "refresh_token_not_found", msg: "Invalid Refresh Token" }];
+      if (!(await pool.query("select 1 from auth.users where id = $1", [renewal.user.id])).rowCount) return [400, { code: "refresh_token_not_found", msg: "Invalid Refresh Token" }];
       renewal.used ??= now();
       renewed.push(renewal.user.email);
-      return [200, session(renewal.user, { session_id: renewal.session_id })];
+      return [200, await session(renewal.user, { session_id: renewal.session_id, amr: renewal.amr })];
     }
     const email = String(body.email).toLowerCase();
     if (path === "recover") {
@@ -149,11 +154,11 @@ export async function startFakeSupabase(port, database) {
       const { rows } = await pool.query("insert into auth.users (email, raw_user_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [email, body.data ?? {}]);
       passwords.set(email, body.password);
       // As on the live site, where an address must be confirmed first: no session yet.
-      return [200, email.startsWith("unconfirmed") ? userOf(rows[0]) : session(rows[0])];
+      return [200, email.startsWith("unconfirmed") ? userOf(rows[0]) : await session(rows[0])];
     }
     if (path === "token") {
       const { rows } = await pool.query("select id, email from auth.users where email = $1", [email]);
-      if (rows[0] && passwords.get(email) === body.password) return [200, session(rows[0])];
+      if (rows[0] && passwords.get(email) === body.password) return [200, await session(rows[0])];
       return [400, { code: "invalid_credentials", msg: "Invalid login credentials" }];
     }
     return [404, {}];

@@ -74,6 +74,7 @@ psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/submission_workflow_test.s
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/kept_companies_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/auth_limits_test.sql
 psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/search_views_test.sql
+psql -d "$DB" -q -v ON_ERROR_STOP=1 -f supabase/tests/delete_account_test.sql
 
 # Eight people pressing "Add" at the same moment, in eight connections. Each keeps its transaction open for a moment, so that they overlap.
 # Last, because these records stay in the database until it is dropped.
@@ -139,3 +140,48 @@ sent_meanwhile "a submission through it is sent" "$SEND" "update public.submissi
 sent_meanwhile "a submission to its job is sent" "$SEND" "update public.jobs set end_client_id = $RACED $RACER;"
 sent_meanwhile "a submission that was sent is added to its job" "insert into public.submissions (user_id, workspace_id, job_id, status, submitted_at) select user_id, workspace_id, id, 'submitted', now() from public.jobs $RACER" "delete from public.submissions $RACER; update public.jobs set end_client_id = $RACED $RACER;"
 echo "Companies of sent submissions are kept"
+
+# Someone deletes their account while another connection is not finished yet. Either one of the two wins as a whole, or the other waits for it.
+GONE="'00000000-0000-0000-0000-0000000000f3'"
+AS_GONE="select set_config('request.jwt.claims', json_build_object('sub', $GONE, 'session_id', $GONE, 'aal', 'aal1', 'amr', json_build_array(json_build_object('method', 'password', 'timestamp', floor(extract(epoch from clock_timestamp()))::bigint)))::text, true)"
+deleted_meanwhile() { # <what> <first connection> <second connection> <expected code of the second, or "none"> <is the account left: 0 or 1>
+  local output first pid code left
+  output=$(mktemp); first=$(mktemp)
+  psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -o /dev/null <<SQL
+delete from auth.users where id = $GONE;
+insert into auth.users (id, email, email_confirmed_at) values ($GONE, 'gone@test.invalid', now());
+insert into auth.sessions (id, user_id) values ($GONE, $GONE);
+insert into public.companies (user_id, workspace_id, name) select $GONE, id, 'Theirs' from public.workspaces where created_by = $GONE;
+insert into public.jobs (user_id, workspace_id, title) select $GONE, id, 'Theirs' from public.workspaces where created_by = $GONE;
+delete from public.workspaces where name = 'Raced company';
+insert into public.workspaces (id, type, name) values ('50000000-0000-0000-0000-0000000000f3', 'organization', 'Raced company');
+insert into public.invitations (workspace_id, email, role, token_hash) values ('50000000-0000-0000-0000-0000000000f3', 'gone@test.invalid', 'member', encode(sha256('link'), 'hex'));
+SQL
+  psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -o /dev/null -c "begin" -c "$AS_GONE" -c "set local role authenticated" -c "$2" -c "select pg_sleep(1)" -c "commit" 2> "$first" &
+  pid=$!
+  for _ in $(seq 50); do
+    [[ $(psql -d "$DB" -XAtqc "select count(*) from pg_stat_activity where datname = current_database() and query like 'select pg_sleep(1)%'") == 1 ]] && break
+    sleep 0.05
+  done
+  psql -d "$DB" -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -o /dev/null -c "begin" -c "$AS_GONE" -c "set local role authenticated" -c "$3" -c "commit" 2> "$output" || true
+  wait "$pid" || true
+  code=$(sed -n 's/^ERROR:  //p' "$output"); left=$(psql -d "$DB" -XAtqc "select count(*) from auth.users where id = $GONE")
+  # An account that is gone leaves no records and no membership, and one that stays has all of them.
+  if [[ ${code:-none} != "$4" || $left != "$5" || -s "$first" ||
+    $(psql -d "$DB" -XAtqc "select count(*) from public.companies c join public.workspaces w on w.id = c.workspace_id where c.name = 'Theirs' and w.created_by = $GONE") != "$5" ||
+    $(psql -d "$DB" -XAtqc "select count(*) from public.workspaces where type = 'personal' and created_by is null") != 0 ]]; then
+    echo "Account deleted at the same moment, $1: ${code:-none}, accounts left: $left" >&2; cat "$first" "$output" >&2; rm -f "$output" "$first"; return 1
+  fi
+  rm -f "$output" "$first"
+}
+DELETE_ME="select public.delete_my_account()"
+ACCEPT="select public.accept_invitation('link')"
+deleted_meanwhile "twice" "$DELETE_ME" "$DELETE_ME" CD003 0
+deleted_meanwhile "an invitation was just accepted" "$ACCEPT" "$DELETE_ME" CD001 1
+deleted_meanwhile "a company was just opened" "select public.create_workspace('organization', 'Raced company')" "$DELETE_ME" CD001 1
+deleted_meanwhile "an invitation is accepted too late" "$DELETE_ME" "$ACCEPT" P0001 0
+deleted_meanwhile "a company is opened too late" "$DELETE_ME" "select public.create_workspace('organization', 'Raced company')" 23503 0
+deleted_meanwhile "another tab is saving" "insert into public.companies (name) values ('Other tab')" "$DELETE_ME" none 0
+deleted_meanwhile "another tab is changing a job" "update public.jobs set title = 'Other tab'" "$DELETE_ME" none 0
+deleted_meanwhile "another tab saves too late" "$DELETE_ME" "update public.jobs set title = 'Other tab'" none 0
+echo "Simultaneous account deletions passed"

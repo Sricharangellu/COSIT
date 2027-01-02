@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Card, CardTitle, Field, Input, PageHeader, Select, Textarea, buttonClass, formatDate } from "@/components/ui";
+import { FieldError } from "@/components/form-context";
 import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { WORK_MODES, WORK_MODE_LABEL } from "@/lib/domain";
@@ -11,7 +12,7 @@ import { DEFAULT_WEIGHTS, PARTS, PART_LABEL } from "@/lib/job-score";
 import { LEVELS, LEVEL_LABEL, type SearchPreferences } from "@/lib/job-search";
 import { gmailConfigured } from "@/lib/gmail";
 import type { Profile } from "@/lib/types";
-import { changePassword, signOutOtherDevices } from "../account-actions";
+import { changePassword, deleteAccount, signOutOtherDevices } from "../account-actions";
 import { savePreferences, updateProfile } from "../profile-actions";
 import { loadPreferences } from "../_components/search-data";
 import { saveLookingFor } from "../search-actions";
@@ -226,7 +227,57 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           during the beta. {gmailConfigured() ? "Gmail connection is included. " : ""}Pro and Premium (Outlook sync, AI assistant) are coming soon.
         </p>
       </Card>
+      <DeleteAccount email={user.email ?? ""} jobSearch={jobSearchEnabled()} />
     </div>
+  );
+}
+
+function DeleteAccount({ email, jobSearch }: { email: string; jobSearch: boolean }) {
+  const file = (href: string, text: string) => <a href={href} className="text-indigo-600 underline">{text}</a>;
+  return (
+    <Card>
+      <CardTitle>Delete account</CardTitle>
+      <details className="text-sm text-slate-700">
+        <summary className="cursor-pointer text-red-700">Delete my account and everything in it</summary>
+        <div className="mt-4 space-y-4">
+          <p>
+            This deletes your account at once: companies, contacts, jobs, submissions that were sent too, interviews, tasks, activities
+            {jobSearch ? ", resumes" : ""} and your profile. If Gmail is connected, it also asks Google to end COSIT&apos;s access. Nobody can undo this.
+          </p>
+          <p>
+            Want a copy? Download it first:{" "}
+            {jobSearch ? (
+              file("/app/export", "everything you recorded")
+            ) : (
+              <>
+                {file("/app/contacts/export", "contacts")}, {file("/app/jobs/export", "jobs")} and {file("/app/submissions/export", "submissions")}. These
+                tables leave out your companies, tasks, interviews and activities
+              </>
+            )}
+            .
+          </p>
+          <p>
+            Backups can keep your data for a while. <Link href="/privacy#deleting-your-account" className="underline">What else stays</Link>.
+          </p>
+          <ActionForm action={deleteAccount} className="space-y-4" resetOnSuccess={false} lost="Your account may already be deleted. Reload this page: if you have to log in and can't, it is deleted.">
+            <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
+            <div className="sm:max-w-xs">
+              <Field label="Your password" htmlFor="account_password">
+                <Input id="account_password" name="account_password" type="password" autoComplete="current-password" required />
+              </Field>
+            </div>
+            <div>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" name="understood" required className="mt-0.5 size-4" />
+                <span>I understand that my account and records are deleted for good.</span>
+              </label>
+              <FieldError name="understood" />
+            </div>
+            <SubmitButton variant="danger" pendingText="Deleting…">Delete my account</SubmitButton>
+          </ActionForm>
+        </div>
+      </details>
+    </Card>
   );
 }
 

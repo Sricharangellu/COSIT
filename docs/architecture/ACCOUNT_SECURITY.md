@@ -1,6 +1,6 @@
 # Account security
 
-**A plan.** Step 1 of section 8 is built in a pull request of its own, nothing else. It covers an optional second sign-in step (authenticator app), changing a password, signing out everywhere,
+**A plan.** Of section 8, step 1 is built, and a smaller form of step 4: [the record of Jan 2, 2027](../engineering/decisions/2027-01-02-delete-my-account.md) says what differs from section 6. It covers an optional second sign-in step (authenticator app), changing a password, signing out everywhere,
 deleting an account, and the privacy page. Sources were read on Dec 28, 2026. **[test]** marks what must be proven on hosted Supabase first.
 
 Terms: a session has level `aal1` after the password and `aal2` after the second step. A *factor* is a person's authenticator app.
@@ -145,6 +145,9 @@ inactivity limits for sessions are ever used, a row can outlive them, and `sessi
 
 ## 6. Delete my account
 
+> **Built in a smaller form** (Jan 2, 2027, draft): `delete_my_account()` without `p_confirmed`. It refuses everyone who is or was in an organization, so none of the open
+> rules below is touched, and it locks the workspace before the person, because the order below deadlocked in a run. What follows is the plan for organizations.
+
 **In the app:** the person sees what will be deleted, types the password, and the code if the step is on. The server signs in with a
 separate client that keeps no cookies (as in `password-reset.ts`), passes the step, and calls `delete_my_account()` with that new session.
 It has read the Gmail token before; after success it asks Google to revoke it. If Google does not answer, the account is still gone and the
@@ -284,4 +287,5 @@ app if you switch it on; that Gmail access is revoked at Google. Replace "we wil
 5. **Built in parts.** Step 1 is approved. Every later step needs its own yes.
 6. **Commission:** no forfeiture. The three kinds are defined in section 6 and need business and legal approval before anything is built.
 
-**Still open, before step 4:** the retention rules, the period for the log, and the commission policy.
+**Still open, before the rest of step 4:** the retention rules, the period for the log, and the commission policy. On Jan 2, 2027 the owner let deletion go ahead for personal
+accounts only, because none of these rules touch them.

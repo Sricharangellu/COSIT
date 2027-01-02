@@ -48,7 +48,7 @@ SOC 2 has nine groups of security criteria, CC1 to CC9. The points below describ
 | | Access is reviewed and removed on time | Missing | No review is recorded and none is planned |
 | | Keys are protected | Partly | No service-role key in the app. Live: [settings.ts](../../src/lib/settings.ts) stops a build with a secret key in the public setting. No schedule for replacing keys |
 | | Data is encrypted | Partly | Live: Gmail tokens, by [gmail.ts](../../src/lib/gmail.ts). Owner must confirm encryption of the database and connections with the suppliers |
-| | Data is deleted when no longer needed | Partly | Deleting works, see [DATA.md](DATA.md#how-long-and-how-it-is-deleted). No limit for unused accounts, no written steps for deleting an account |
+| | Data is deleted when no longer needed | Partly | Deleting works, see [DATA.md](DATA.md#how-long-and-how-it-is-deleted). No limit for unused accounts, deleting one's own account is in the draft |
 | | Protection against attacks from outside | Partly | Live: [security headers](../../next.config.ts) and [script policy](../../src/lib/content-security.ts). No request limits of our own, except for reported errors. Draft: the [link reader](../architecture/EDD.md#reading-a-job-link) opens outside pages from COSIT's server, with checks against reaching inside networks and a limit for each person |
 | | Only checked code gets in | Partly | Live: lock file, `npm audit` and pinned actions in [CI](../../.github/workflows/ci.yml) |
 | | Buildings and machines are protected | Partly | Left to the suppliers. Owner must confirm their reports, and the protection of the owner's own computer |
