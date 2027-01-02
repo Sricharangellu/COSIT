@@ -56,10 +56,10 @@ export default async function PrivacyPage() {
             first time for each contact, we look back 90 days. We do not open the text of an email for this.
           </li>
           <li>
-            <strong>Suggesting contacts</strong>, when you open Suggested contacts. We look at up to 200 emails from the period you choose there (the
+            <strong>Suggesting contacts</strong>, the first time you open Suggested contacts after connecting Gmail, and when you press Apply there. We look at up to 200 emails from the period you choose there (the
             last 30 days, unless you change it), also from people you have not saved. We open the text of up to 60 of them and look for a name, job
             title, company and phone number in it. We open an email from a common provider of private addresses, such as gmail.com or yahoo.com,
-            only if the subject of that email mentions a job. This works with fixed rules, not with AI. Apart from
+            only if the subject of that email mentions a job. If nothing names the company, we may use the one that a colleague at the same email domain signs with. This works with fixed rules, not with AI. Apart from
             the details we find, we keep no part of the text, and we do not keep the subject.
           </li>
         </ul>
@@ -68,8 +68,8 @@ export default async function PrivacyPage() {
           wrote to, the details we found, how we found them, whether we think it is a recruiter, another person or a
           program, how sure we are, and why someone was left out. Your next check adds to this result and updates it.
           Disconnecting Gmail or connecting another mailbox deletes it. People you
-          saved as contacts stay, with their details, until you delete them. A result that no check updated for 90 days is deleted the next time you
-          sync Gmail.
+          saved as contacts stay, with their details, until you delete them. A result that no check updated for 90 days is no longer shown, and is
+          deleted the next time a sync or a check for suggestions succeeds.
         </p>
         <p>
           For both, we ask Google for the sender, recipients, subject and date of an email, and for marks that show a newsletter or an automatic

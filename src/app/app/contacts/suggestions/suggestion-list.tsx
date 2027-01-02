@@ -14,7 +14,7 @@ import { loadSuggestions, saveSuggestedContact, type SuggestionsResult } from ".
 const COMPANY_HINT = {
   signature: "From their signature.",
   text: "From their email. Please check.",
-  known_domain: "From their email address.",
+  known_domain: "From their email domain, or from a colleague's signature. Please check.",
   saved_company: "From your companies, by website.",
 };
 
@@ -22,13 +22,17 @@ type Saved = { period: string; field: string };
 /** Cards shown at first, and added by "Show more". */
 const PAGE = 30;
 
-export function SuggestionList({ saved, initial, today, timeZone }: { saved: Saved; initial: Saved; today: string; timeZone: string }) {
+/** `kept`: what earlier checks found. It stays until Apply; without it, opening the page starts the first check. */
+export function SuggestionList({ kept, saved, initial, today, timeZone }: { kept: SuggestionsResult | null; saved: Saved; initial: Saved; today: string; timeZone: string }) {
   const [period, setPeriod] = useState(saved.period);
   // Counts up with every Apply, so that the same period can be tried again.
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<SuggestionsResult | null>(null);
+  const [result, setResult] = useState<SuggestionsResult | null>(kept);
+  // Saving someone loads the page again, and that must not start or stop a check.
+  const [opened] = useState(kept !== null);
 
   useEffect(() => {
+    if (opened && attempt === 0) return;
     let live = true;
     loadSuggestions(period)
       .then((r) => live && setResult(r))
@@ -36,7 +40,7 @@ export function SuggestionList({ saved, initial, today, timeZone }: { saved: Sav
     return () => {
       live = false;
     };
-  }, [period, attempt]);
+  }, [period, attempt, opened]);
 
   return (
     <div className="space-y-6">
@@ -56,7 +60,7 @@ export function SuggestionList({ saved, initial, today, timeZone }: { saved: Sav
           }}
         />
       )}
-      {result && !result.ok && result.notConnected ? null : <p className="text-xs text-slate-500">Each Apply reads Gmail again. In a busy mailbox, Google allows about one check per minute.</p>}
+      {result && !result.ok && result.notConnected ? null : <p className="text-xs text-slate-500">{result?.ok && result.checkedAt ? `Found by your checks so far, whatever the period above. Last checked ${formatDate(result.checkedAt, true, timeZone)}. ` : ""}Each Apply reads Gmail again. In a busy mailbox, Google allows about one check per minute.</p>}
       <Result key={attempt} result={result} timeZone={timeZone} />
     </div>
   );
@@ -115,8 +119,9 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
       <div className="space-y-3">
         {more}
         <EmptyState title="No one to suggest">
-          No real people found in this period of your Gmail who aren&apos;t already contacts. Newsletters and automated senders are
-          skipped. Try a longer or another period.
+          {result.checkedAt
+            ? "Nobody is left from your checks of the last 90 days. Contacts, newsletters and automated senders are left out. Press Apply to read Gmail again."
+            : "No real people found in this period of your Gmail who aren't already contacts. Newsletters and automated senders are skipped. Try a longer or another period."}
         </EmptyState>
       </div>
     );
@@ -176,7 +181,7 @@ function Result({ result, timeZone }: { result: SuggestionsResult | null; timeZo
             </Select>
           </Field>
         </div>
-        <p className="text-sm text-slate-600">Filters search this scan only. Skip hides a suggestion until you restore it. Applying a period starts a new review.</p>
+        <p className="text-sm text-slate-600">Filters search the people below only. Skip hides a suggestion until you restore it. Applying a period starts a new review.</p>
         {filtered || skipped.length ? <div className="flex flex-wrap items-center gap-2">
           {filtered ? <button type="button" className={buttonClass.secondary} onClick={() => { searchRef.current?.focus(); changeView({ ...view, query: "", kind: "all" }); }}>Clear filters</button> : null}
           {skipped.length ? <button type="button" ref={restoreRef} className={buttonClass.secondary} onClick={() => { searchRef.current?.focus(); rememberVisible(); setSkipped([]); }}>Restore skipped ({skipped.length})</button> : null}
@@ -231,7 +236,11 @@ function SuggestionCard({ s, timeZone, saved, onSaved, onSkip }: { s: Suggestion
           <div className="min-w-0 flex-1 basis-48">
             <p className="wrap-anywhere text-sm font-medium text-slate-900">{s.email}</p>
             <p className="mt-0.5 wrap-anywhere text-xs text-slate-600">
-              {s.count} email{s.count === 1 ? "" : "s"} · last in this period {formatDate(s.lastAt, false, timeZone)} · “{s.lastSubject}”
+              {s.count ? (
+                <>{s.count} email{s.count === 1 ? "" : "s"} · last in this period {formatDate(s.lastAt, false, timeZone)} · “{s.lastSubject}”</>
+              ) : (
+                <>Found on {formatDate(s.lastAt, false, timeZone)}</>
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
