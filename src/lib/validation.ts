@@ -333,6 +333,11 @@ export const resetPasswordSchema = z
     path: ["confirm_password"],
   });
 
+export const deleteAccountSchema = z.object({
+  account_password: signInSchema.shape.password,
+  understood: z.literal("on", "Tick the box to confirm"),
+});
+
 export const changePasswordSchema = z
   .object({
     current_password: signInSchema.shape.password,

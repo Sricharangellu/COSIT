@@ -10,14 +10,19 @@ const tooManyTries = vi.hoisted(() => vi.fn(async (): Promise<object | null> => 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => signedIn);
 vi.mock("@/lib/auth-limit", () => ({ tooManyTries }));
+const gmail = vi.hoisted(() => ({ loadConnection: vi.fn(), revokeToken: vi.fn(), decryptToken: vi.fn() }));
+vi.mock("@/lib/gmail-sync", () => gmail);
+vi.mock("@/lib/gmail", () => gmail);
 
 import { cookielessClient } from "@/lib/password-reset";
-import { changePassword, signOutOtherDevices } from "./account-actions";
+import { changePassword, deleteAccount, signOutOtherDevices } from "./account-actions";
 
 const user = { id: randomUUID(), email: "ann@x.test", aud: "authenticated", role: "authenticated" };
 let password: string;
 let sessions: Map<string, string>; // access token -> refresh token
 let fail: Record<string, { status: number; code: string }>; // answers to give instead, by "METHOD /path"
+let onDelete: (reply: (status: number, data?: unknown) => void, token: string) => void; // what the database answers to delete_my_account()
+let gone: boolean;
 let server: Server;
 let device: SupabaseClient;
 let here: string;
@@ -37,8 +42,8 @@ beforeAll(async () => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : {};
-    const reply = (status: number, data?: object) =>
-      res.writeHead(status, { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" }).end(data && JSON.stringify(data));
+    const reply = (status: number, data?: unknown) =>
+      res.writeHead(status, { "content-type": "application/json", "x-supabase-api-version": "2024-01-01" }).end(data === undefined ? undefined : JSON.stringify(data));
     const call = `${req.method} ${url.pathname.replace("/auth/v1", "")}`;
     if (fail[call]) return reply(fail[call].status, { code: fail[call].code, msg: "refused by the test" });
     const token = (req.headers.authorization ?? "").replace("Bearer ", "");
@@ -46,6 +51,8 @@ beforeAll(async () => {
       return [...sessions.values()].includes(body.refresh_token) ? reply(200, newSession()) : reply(400, { code: "refresh_token_not_found", msg: "gone" });
     if (call === "POST /token")
       return body.email === user.email && body.password === password ? reply(200, newSession()) : reply(400, { code: "invalid_credentials", msg: "wrong" });
+    if (url.pathname === "/rest/v1/rpc/delete_my_account") return onDelete(reply, token);
+    if (gone) return reply(403, { code: "user_not_found", msg: "gone" });
     if (!sessions.has(token)) return reply(403, { code: "session_not_found", msg: "gone" });
     if (call === "GET /user") return reply(200, user);
     if (call === "PUT /user") {
@@ -73,6 +80,10 @@ beforeEach(async () => {
   password = "old password";
   sessions = new Map();
   fail = {};
+  gone = false;
+  gmail.loadConnection.mockResolvedValue(null);
+  gmail.decryptToken.mockImplementation((sealed: string) => sealed.replace("sealed ", ""));
+  gmail.revokeToken.mockReset().mockResolvedValue(true);
   device = cookielessClient();
   const mine = newSession();
   here = mine.access_token;
@@ -155,5 +166,121 @@ describe("signing out other devices", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fail = { "POST /logout": { status: 500, code: "unexpected_failure" } };
     expect(await signOutOtherDevices()).toEqual({ error: "We couldn't sign out your other devices. Please try again." });
+  });
+});
+
+describe("deleting the account", () => {
+  const remove = (typed = "old password", understood: string | null = "on") => {
+    const data = new FormData();
+    data.set("account_password", typed);
+    if (understood) data.set("understood", understood);
+    return deleteAccount({}, data);
+  };
+  const deletes = (token: string | null = null) => {
+    onDelete = (reply) => {
+      gone = true;
+      reply(200, token);
+    };
+  };
+  const refuses = (code: string) => {
+    onDelete = (reply) => reply(400, { code, message: "refused", details: null, hint: null });
+  };
+  const goesTo = (address: string) => expect.objectContaining({ digest: expect.stringContaining(`;${address};`) });
+  let log: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onDelete = () => {
+      throw new Error("the database was not to be asked");
+    };
+  });
+
+  it("asks the database with a session of its own, signs out and goes to the login page", async () => {
+    let used = "";
+    deletes();
+    const answer = onDelete;
+    onDelete = (reply, token) => answer(reply, (used = token));
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=1"));
+    expect(used).not.toBe(here);
+    expect(sessions.has(used)).toBe(true);
+    expect((await device.auth.getSession()).data.session).toBeNull();
+    expect(gmail.revokeToken).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+  });
+  it("needs the right password, the tick and room for another try", async () => {
+    expect((await remove("a guess")).fieldErrors).toHaveProperty("account_password");
+    expect((await remove("")).fieldErrors).toHaveProperty("account_password");
+    expect((await remove("old password", null)).fieldErrors).toHaveProperty("understood");
+    tooManyTries.mockResolvedValueOnce({ error: "Too many tries." });
+    expect(await remove()).toEqual({ error: "Too many tries." });
+    signedIn.requireUser.mockRejectedValue(new Error("to the login page"));
+    await expect(remove()).rejects.toThrow("to the login page");
+    expect([...sessions.keys()]).toEqual([here]);
+  });
+  it.each([["CD001", /company.*Write to/], ["CD002", /second sign-in step.*Write to/], ["28000", /Type your password again/], ["40P01", /try again/], ["55P03", /try again/], ["57014", /try again/]])(
+    "%s: says that nothing was deleted, keeps Gmail and leaves no session behind",
+    async (code, text) => {
+      gmail.loadConnection.mockResolvedValue({ refresh_token_enc: "sealed one" });
+      refuses(code);
+      const { error } = await remove();
+      expect(error).toMatch(/^Nothing was deleted\./);
+      expect(error).toMatch(text);
+      expect([...sessions.keys()]).toEqual([here]);
+      expect(gmail.revokeToken).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+  it("ends the access at Google afterwards, and says when Google did not confirm it", async () => {
+    gmail.loadConnection.mockResolvedValue({ refresh_token_enc: "sealed one" });
+    deletes("sealed one");
+    gmail.revokeToken.mockImplementation(async () => gone);
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=1"));
+    expect(gmail.revokeToken.mock.calls).toEqual([["one"]]);
+  });
+  it("also ends a connection that was made meanwhile", async () => {
+    gmail.loadConnection.mockResolvedValue({ refresh_token_enc: "sealed one" });
+    deletes("sealed two");
+    gmail.revokeToken.mockImplementation(async (token: string) => token === "one");
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=gmail"));
+    expect(gmail.revokeToken.mock.calls).toEqual([["one"], ["two"]]);
+  });
+  it("finds out what happened when the answer was lost", async () => {
+    gmail.loadConnection.mockResolvedValue({ refresh_token_enc: "sealed one" });
+    onDelete = (reply) => {
+      gone = true;
+      reply(502, {});
+    };
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=1"));
+    expect(gmail.revokeToken.mock.calls).toEqual([["one"]]);
+  });
+  it("never claims what it does not know", async () => {
+    onDelete = (reply) => reply(502, {});
+    expect((await remove()).error).toMatch(/not deleted so far/);
+    fail = { "GET /user": { status: 500, code: "unexpected_failure" } };
+    expect((await remove()).error).toMatch(/couldn't confirm whether/);
+    fail = { "GET /user": { status: 403, code: "session_not_found" } };
+    expect((await remove()).error).toMatch(/couldn't confirm whether/);
+    expect(gmail.revokeToken).not.toHaveBeenCalled();
+    expect(String(log.mock.calls)).toContain("account deletion");
+  });
+  it("counts an account that was deleted a moment ago as deleted", async () => {
+    gone = false;
+    refuses("CD003");
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=1"));
+  });
+  it("counts it too when another tab was faster, and the session went with the account", async () => {
+    onDelete = (reply) => {
+      gone = true;
+      reply(403, { code: "28000", message: "refused" });
+    };
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=1"));
+    expect(log).not.toHaveBeenCalled();
+  });
+  it("mentions Google when nobody knows whether Gmail was connected", async () => {
+    gmail.loadConnection.mockRejectedValue(new Error("no connection"));
+    onDelete = (reply) => {
+      gone = true;
+      reply(502, {});
+    };
+    await expect(remove()).rejects.toEqual(goesTo("/login?deleted=gmail"));
   });
 });

@@ -12,9 +12,9 @@ type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
 /**
  * Without this, an action that fails, for example without a connection, replaces the page and loses what was typed.
- * `content` says what the form holds, because the advice depends on it.
+ * `content` says what the form holds, because the advice depends on it. `lost` replaces that advice.
  */
-export function keepForm(action: Action, content: () => ReturnType<typeof contentOf>): Action {
+export function keepForm(action: Action, content: () => ReturnType<typeof contentOf>, lost?: string): Action {
   // On the server the form needs the action itself, so that it also works before the page's scripts have loaded.
   if (typeof window === "undefined") return action;
   return async (state, formData) => {
@@ -27,11 +27,12 @@ export function keepForm(action: Action, content: () => ReturnType<typeof conten
         return { error: `COSIT was updated while this page was open, so nothing was changed. ${holds === "text" ? "Copy your text, reload" : "Reload"} the page and try again.` };
       // The save may have arrived although its answer did not, and then a second try would add the same thing twice.
       const next =
-        holds === "text"
+        lost ??
+        (holds === "text"
           ? "Your text is still here. It may already be saved: open COSIT in a new tab to check before you try again."
           : holds === "password"
             ? "Try again."
-            : "Check whether it worked, then try again.";
+            : "Check whether it worked, then try again.");
       const digest = (error as { digest?: unknown } | null)?.digest;
       if (digest) return { error: `COSIT had a problem. ${next} Reference: ${digest}` };
       return { error: `We couldn't reach COSIT. ${next}` };
@@ -52,6 +53,7 @@ export function ActionForm({
   successMessage,
   requireChanges = false,
   done,
+  lost,
 }: {
   action: Action;
   children: ReactNode;
@@ -64,10 +66,12 @@ export function ActionForm({
   requireChanges?: boolean;
   /** Shown in place of the form after a successful submit. */
   done?: ReactNode;
+  /** What to do when the answer got lost on the way. Without it, the advice depends on what the form holds. */
+  lost?: string;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   // eslint-disable-next-line react-hooks/refs -- read only after an action has failed, never while rendering
-  const [state, formAction, pending] = useActionState(keepForm(action, () => contentOf(ref.current)), {});
+  const [state, formAction, pending] = useActionState(keepForm(action, () => contentOf(ref.current), lost), {});
   const [dirty, setDirty] = useState(false);
   const [edited, setEdited] = useState<FormState | null>(null);
   const [unread, setUnread] = useState<Record<string, string> | null>(null);

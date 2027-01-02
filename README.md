@@ -14,7 +14,7 @@ This is what the code of this branch does. What is live is in [PROJECT_STATUS.md
 
 | Area | What it does |
 | --- | --- |
-| Accounts | Email + password sign-up with email confirmation, password reset and change, signing out other devices (Supabase Auth), profile with target rate and work authorization |
+| Accounts | Email + password sign-up with email confirmation, password reset and change, signing out other devices, deleting the account (Supabase Auth), profile with target rate and work authorization |
 | Vendors | Staffing vendors, end clients and direct employers, with a relationship such as Preferred or Do not use. Archive instead of delete |
 | Contacts | Recruiters and hiring managers linked to their company, with "time to check in" after 14 quiet days |
 | Jobs | One record per real role at one end client: location, work mode, employment type, duration, pay, skills, reference ID |

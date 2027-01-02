@@ -115,6 +115,40 @@ COSIT can refuse too many tries to sign in, sign up, or reset or change a passwo
 **Off in an emergency,** at once: `delete from public.auth_limit_key;`. Or remove `AUTH_LIMIT_KEY` in Vercel and redeploy. When counting itself fails,
 people can still sign in, and the error is recorded.
 
+## Delete an account on request
+
+People delete their own account on Settings. Two kinds write to support instead: those who cannot log in, and those whom the button refuses because of a
+company or a second sign-in step. Answer within 30 days, as the privacy page promises.
+
+1. **Is it really them?** Answer to the address of the account, and go on only after a reply from there. The sender of an email can be forged. With a second
+   sign-in step, the mailbox alone is not enough: follow "Getting back in" in [ACCOUNT_SECURITY.md](../architecture/ACCOUNT_SECURITY.md) first.
+2. Find the id under Authentication → Users. Then check, in the SQL editor of live. It only reads:
+
+   ```sql
+   with me as (select '<the id>'::uuid as id)
+   select (select count(*) from public.workspace_members m join public.workspaces w on w.id = m.workspace_id, me where m.user_id = me.id and w.type <> 'personal') as companies,
+          (select count(*) from public.audit_logs a join public.workspaces w on w.id = a.workspace_id, me where a.actor_id = me.id and w.type <> 'personal') as log_entries,
+          (select count(*) from public.placement_terms t, me where t.commission_to = me.id) + (select count(*) from public.work_entries e, me where e.commission_to = me.id) as commissions;
+   ```
+3. **Any number above 0: stop.** Deleting would empty who did what, or who is owed a commission, and no rule exists for that yet
+   ([ACCOUNT_SECURITY.md](../architecture/ACCOUNT_SECURITY.md#6-delete-my-account)). Write to the person why, and decide with the owner.
+4. All 0: the owner deletes the user under Authentication → Users. It cannot be undone. Their records go with it, but not
+   invitations to their address. If it was confirmed, delete those too: `delete from public.invitations where email = lower('<the address>') and accepted_at is null;`
+5. Google is not told this way. If Gmail was connected, tell the person to remove COSIT at myaccount.google.com/permissions.
+6. Write to the person that it is done. Keep no list with names.
+
+**After bringing back a backup,** accounts deleted since then are there again. If the old database can still be read, compare the ids in `auth.users` and delete
+those that are missing there.
+
+**Before the button goes live** try it on the test project with an invented account. That needs the owner's yes. Check there:
+
+- The account, its records and its sessions are gone, and `auth.audit_log_entries` and `auth.flow_state` hold nothing that the privacy page does not mention.
+- `select has_table_privilege('postgres', 'auth.users', 'update, delete')` is true, and so is reading `auth.sessions` and `auth.mfa_factors`.
+- An account with many records and resumes goes within 20 seconds.
+- "Require current password" is on in the sign-in settings, `NEXT_PUBLIC_SUPPORT_EMAIL` is set, and a tested backup exists.
+
+Switch the button off in an emergency: `revoke execute on function public.delete_my_account() from authenticated;`. It then says that the account is not deleted.
+
 ## Back up and restore
 
 Before every database change on live. The two scripts and Postgres 17 are in `~/Backups/cosit` on the owner's Mac, outside iCloud. They are not in

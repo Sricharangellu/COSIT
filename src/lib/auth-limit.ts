@@ -63,7 +63,7 @@ export async function tooManyTries(kind: Try, account: string | null): Promise<F
     if (!answer.ok) logError(PLACE[kind], body);
     // Empty: the key is set here, and its digest is not in the database.
     else if (typeof body !== "number") logError(PLACE[kind], { code: "auth_limit_not_set_up" });
-    else if (body > 0) return { error: waitText(body) + (kind === "password" ? " To set a new one now, log out and use “Forgot password?”." : "") };
+    else if (body > 0) return { error: waitText(body) + (kind === "password" ? " Don't know your password? Log out, then choose “Forgot password?”." : "") };
     else if (body < 0) logError(PLACE[kind], { code: "many_tries_for_one_account" });
   } catch (error) {
     logError(PLACE[kind], error);

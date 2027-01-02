@@ -11,7 +11,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 - **Built as a draft, merged into `dev` and not live:** phases 1 to 3. It needs six database changes first:
   [release plan](../releases/draft-submissions-table.md).
 - **Switched off** (`COSIT_JOB_SEARCH`): stages before applying, Today, CSV import, scores, resumes, the export of everything, and two rates.
-- **Missing:** reminders, vendor analytics, written formulas, resume evidence, deleting one's own account.
+- **Missing:** reminders, vendor analytics, written formulas, resume evidence.
 
 ## Where each acceptance criterion stands
 
@@ -63,7 +63,7 @@ decision is made or the order changes. What is live is in [PROJECT_STATUS.md](PR
 | 9 Detail pages | Draft | Nothing known |
 | 10 Follow-ups | Part | Notifications and their preferences, submissions without recent activity |
 | 11 Analytics | Open | Everything per vendor. See AC-21 |
-| 14 Privacy, security | Part | Deleting one's own account, a rule for how long data is kept. Off: export of everything |
+| 14 Privacy, security | Part | A rule for how long data is kept. Deleting one's own account is in the draft, for people without a company. Off: export of everything |
 | 16 Interface | Part | An Analytics page, and vendors' results on the dashboard. Resumes: Off |
 
 ## Order of work
@@ -112,7 +112,7 @@ The PRD asks for these too, and section 19 does not list them. They belong to th
 
 | PRD | Requirement | Today | Phase |
 | --- | --- | --- | --- |
-| 14 | A person deletes their own account | Only by writing to support. Designed in [ACCOUNT_SECURITY.md](../architecture/ACCOUNT_SECURITY.md) | 1 |
+| 14 | A person deletes their own account | In the draft, for people who were never in a company ([the record of Jan 2, 2027](../engineering/decisions/2027-01-02-delete-my-account.md)). On live only by writing to support | 1 |
 | 14 | How long data is kept | No rule, except for errors, Gmail suggestions and the times of link readings | 1 |
 | 14 | Export of everything a person recorded | Off. Contacts as CSV: live. Jobs and submissions as CSV: draft | 0 |
 | 10 | Choosing which notifications to get | No notifications | 4 |

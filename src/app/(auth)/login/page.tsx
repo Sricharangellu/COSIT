@@ -7,8 +7,8 @@ import { signIn } from "../actions";
 
 export const metadata: Metadata = { title: "Log in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
-  const { error, next: rawNext } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; deleted?: string }> }) {
+  const { error, next: rawNext, deleted } = await searchParams;
   const next = safeNext(rawNext);
   return (
     <>
@@ -22,6 +22,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {error === "confirmed" ? (
         <p role="status" className="mt-4 rounded-md bg-green-50 p-3 text-sm text-green-800">
           Your email is confirmed. Log in to continue.
+        </p>
+      ) : null}
+      {/* Worded so that it is also true for someone who was only sent this link. */}
+      {deleted ? (
+        <p role="status" className="mt-4 rounded-md bg-green-50 p-3 text-sm text-green-800">
+          If you just deleted your account, it is gone, with everything you recorded.
+          {deleted === "gmail"
+            ? " Google didn't confirm that COSIT's access to your Gmail has ended. COSIT deleted its key. You can also remove COSIT yourself at myaccount.google.com/permissions."
+            : ""}
         </p>
       ) : null}
       <ActionForm action={signIn} className="mt-6 space-y-4" resetOnSuccess={false}>

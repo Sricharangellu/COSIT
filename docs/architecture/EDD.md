@@ -56,7 +56,7 @@ There is no public API. The browser calls Server Actions. Those behind forms ret
 | `src/app/app/submissions/bulk-actions.ts` | One status or follow-up date for up to 100 submissions. Says for each one left out why | `requireUser()` |
 | `src/app/app/search/actions.ts` | The search panel. Reads only | `requireUser()` |
 | `src/app/app/jobs/new/capture-actions.ts` | Reads a job from a link or a text for the form. Saves nothing: see [Reading a job link](#reading-a-job-link) | `requireUser()`, and for links `take_link_read()` |
-| `src/app/app/account-actions.ts` | Change the password, sign out other devices | `requireUser()`, and the current password for a new one |
+| `src/app/app/account-actions.ts` | Change the password, sign out other devices, delete the account | `requireUser()`, and the current password for a new one and for deleting. `delete_my_account()` checks the rest |
 | `src/app/app/gmail-actions.ts` | Gmail sync, suggestions (rules in `src/lib/recruiters.ts`), disconnect | `requireUser()` |
 | `src/app/workspace-actions.ts` | Workspaces, invitations, members | `requireUser()`, then database functions |
 | `src/app/w/[id]/_crm/actions.ts` | Shared contacts, companies, tasks, activities, import, merge | `open()`: `crm.write` |

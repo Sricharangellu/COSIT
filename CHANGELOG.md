@@ -38,6 +38,9 @@ rename the heading to the date.
   is now "Vendors" in the menu, and "Profile" is "Settings", there and on the pages
 - A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
+- Delete your account yourself on Settings, with your password: at once, with everything in it, and for good. COSIT then asks Google to end its access to your
+  Gmail. An account that is or was in a company's workspace is not deleted by the button; the page says whom to write to
+- The privacy page says how to delete an account, what stays after that, and what a company keeps
 
 **Fixed**
 - An edit form that was open for a while no longer overwrites what was saved elsewhere since then. COSIT names the fields, shows the newer text and keeps
@@ -53,8 +56,9 @@ rename the heading to the date.
 - A status chosen while the page is still loading is no longer lost
 
 **Database**
-- Two more changes, after the six below: `20270102000000_keep_sent_companies.sql` and `20270102010000_auth_limits.sql`. The app works with and without them.
-  Release the app first or together with them
+- Three more changes, after the six below: `20270102000000_keep_sent_companies.sql`, `20270102010000_auth_limits.sql` and
+  `20270102020000_delete_my_account.sql`. The app works with and without the first two. Release the app first or together with them. The third one goes
+  before the app or together with it, because the privacy page promises the button
 - Sign-in limits: COSIT can refuse too many tries to sign in, sign up, or reset or change a password. **Off** until the owner switches them on with the new
   setting `AUTH_LIMIT_KEY` and one statement in the database (`docs/engineering/RUNBOOK.md`)
 - Six changes, **before** the app, in one step with `supabase/release/submissions_apply.sql`: `20261227000000_job_search.sql`,

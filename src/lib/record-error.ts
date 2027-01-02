@@ -2,7 +2,7 @@ import { env } from "@/lib/env";
 
 /** Fixed names of places in the code that report an error. The database stores any other name as "other": see record_error() in supabase/migrations. */
 export const PLACES = [
-  "contact export", "export", "gmail", "gmail connect", "gmail connection save", "gmail disconnect", "gmail new contact", "gmail scan time",
+  "account deletion", "contact export", "export", "gmail", "gmail connect", "gmail connection save", "gmail disconnect", "gmail new contact", "gmail scan time",
   "gmail sync result", "gmail sync time", "half-saved candidate", "job search", "password reset request", "password update", "personal records",
   "resumes", "sign in", "sign out other sessions", "sign up", "workspace", "workspace records",
 ] as const;

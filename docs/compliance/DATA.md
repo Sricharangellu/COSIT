@@ -96,7 +96,8 @@ internal log, and that addresses in logs can hold search words.
 - the title of a deleted job stays in the internal log, like the names of deleted contacts and companies;
 - saved views are stored, with the words in their filters;
 - COSIT's server opens a job link that someone pastes, and what that site sees;
-- filters, not only searches, are part of page addresses.
+- filters, not only searches, are part of page addresses;
+- people delete their account themselves, what stays after that, and what a company keeps.
 
 So the new text goes live together with that code. No lawyer has reviewed it, as far as recorded.
 
@@ -130,19 +131,19 @@ What a user records is never deleted because of its age. An unused account stays
 | Time zone cookie | One year after the last visit, in the browser |
 | Sign-in cookies, and technical data at Supabase and Vercel | Owner must confirm |
 
-**Deleting an account.** There is no button. The user writes to support, and the owner deletes the user in Supabase. The database then
-removes the personal records:
+**Deleting an account.** In the draft, people do it themselves on Settings, with their password
+([delete_my_account()](../../supabase/migrations/20270102020000_delete_my_account.sql)). On live there is no button yet: the user writes to support, and the owner
+follows the [written steps](../engineering/RUNBOOK.md#delete-an-account-on-request).
 
-- Contacts, submissions and the workspace: tested in [crm_upgrade_after.sql](../../supabase/tests/crm_upgrade_after.sql).
-- The profile and the Gmail connection go by foreign key ([init.sql](../../supabase/migrations/20261221000000_init.sql),
-  [gmail.sql](../../supabase/migrations/20261221010000_gmail.sql)). The suggestions go with the connection, and the
-  [date filter](../../supabase/migrations/20261226400000_page_filters.sql) with the account. No test deletes an account to prove these. That
-  the suggestions go with the connection is tested in [rls_test.sql](../../supabase/tests/rls_test.sql).
-- The job search tables: tested in [job_search_test.sql](../../supabase/tests/job_search_test.sql) and
-  [resume_files_test.sql](../../supabase/tests/resume_files_test.sql).
+- **Goes at once:** everything in the personal workspace, the profile, the Gmail connection with its suggestions, filters, views, sessions, and invitations to the
+  address that nobody accepted. [delete_account_test.sql](../../supabase/tests/delete_account_test.sql) looks for the person and their workspace in every table and
+  finds nothing.
+- **Google is told after that.** If it does not confirm, the person is told how to remove COSIT there. After a deletion by hand, Google is not told.
+- **Refused:** anyone who is or was in an organization, or whom a commission names. An organization keeps its records and its log, with email addresses, also of people it
+  invited who never joined.
+- **Stays:** backups, `auth_tries` and the logs for their own time. Whether Supabase keeps sign-in records after that is not checked.
 
-An organization's records and its log, with email addresses, stay. Google is not told, so a connected user should disconnect first. The steps
-are not written down, and nothing tracks the promised 30 days.
+Nothing tracks the promised 30 days for requests by email.
 
 **Taking data along.** Live: contacts as CSV ([route](../../src/app/app/contacts/export/route.ts)). Draft: also submissions
 and jobs as CSV. Switched off: everything as a ZIP ([route](../../src/app/app/export/route.ts)), with the Gmail suggestions and, in the draft, the saved views. The ZIP
