@@ -5,8 +5,8 @@
 | **Date, commit read** | Jan 2, 2027, `9da8c59` |
 | **Mode** | Standard, with a red team added because it decides what comes before other people's data. Nine agents took part, more than the limit of four, because it was based on an assessment of the whole app |
 | **Decision** | Keep the goal and scope the owner set on Jan 1, 2027, and change the order: protect first, then double submissions, then jobs from vendor emails |
-| **Owner's approval** | **Pending.** It changes the order of Jan 1 (pull request #71). Until then that order holds |
-| **Status** | Pending |
+| **Owner's approval** | **Given, Jan 2, 2027,** on a decision card in the project: this order, without the early pilot. It replaces the order of Jan 1 in #71. Each merge, release and change on live still needs its own yes |
+| **Status** | In progress: nothing of the list is released yet |
 
 ## Problem
 
@@ -105,8 +105,8 @@ deletion, a privacy page that matches, and no AI session connected to real recor
 
 ### Only the owner can answer
 
-1. This order instead of the one of Jan 1? *Recommended: yes.*
-2. After step 4, may 3 to 5 consultants start early? *Ask again then.*
+1. This order instead of the one of Jan 1? **Yes, Jan 2, 2027.**
+2. After step 4, may 3 to 5 consultants start early? **Not chosen, Jan 2, 2027.** PRD 22.2 stays.
 3. Should COSIT already ask when a second vendor reaches RTR? It extends decision 2 of the roadmap. *Recommended: yes, never block.*
 4. One private entry point for the add-on, next to "no public API yet"? *Recommended: yes, decided before step 6, in Critical mode.*
 
@@ -114,4 +114,4 @@ deletion, a privacy page that matches, and no AI session connected to real recor
 
 ## Evidence
 
-[Assessment](0002-assessment.md). [Scores for each criterion](0001-0002-scores.csv). PRD section 22 is in #71, which should be merged before this. Pull requests #69, #71, #72. Nothing of this list is built yet.
+[Assessment](0002-assessment.md). [Scores for each criterion](0001-0002-scores.csv). PRD section 22 is in #71, which should be merged before this. Pull requests #69, #71, #72. The eight live-test fixes are #73.

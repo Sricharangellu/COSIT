@@ -7,4 +7,4 @@ list of **what** holds, and links here. Old records are not rewritten: a new one
 | No. | Decision | Mode | Status |
 | --- | --- | --- | --- |
 | [0001](0001-decision-process.md) | One decision process, built on the existing rules and agents | Critical | Waits for the owner's merge |
-| [0002](0002-order-of-work.md) | Order of work up to the first invitations, with the [assessment](0002-assessment.md) behind it | Standard, with a red team | Waits for the owner's yes |
+| [0002](0002-order-of-work.md) | Order of work up to the first invitations, with the [assessment](0002-assessment.md) behind it | Standard, with a red team | Approved by the owner, Jan 2, 2027 |
