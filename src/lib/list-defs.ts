@@ -8,7 +8,7 @@ import { JOB_STAGE_LABEL, JOB_STAGES } from "@/lib/job-search";
 import { STAGE_LABEL, STAGES, type Stage } from "@/lib/stages";
 import { dayKey } from "@/lib/timezone";
 import type { CompanyListRow, ContactListRow, JobListRow, SubmissionListRow } from "@/lib/types";
-import { RELATIONSHIP_LABEL, RELATIONSHIPS } from "@/lib/vendors";
+import { RECRUITER_TITLES, RELATIONSHIP_LABEL, RELATIONSHIPS } from "@/lib/vendors";
 
 // What can be filtered, sorted, shown and exported on each list. No I/O here. A column that is not here never reaches a query.
 /** Nothing is left to do for these. */
@@ -182,8 +182,8 @@ export const CONTACT_LIST: ListDef<ContactListRow> = {
   noun: ["contact", "contacts"],
   source: "contact_list",
   fields: [
-    // A contact at a vendor, or one who handles a submission.
-    { key: "who", label: "Kind of contact", group: "Contact", type: "choice", column: "company_kind", outside: true, options: [{ value: "recruiters", label: "Recruiters", when: "company_kind.eq.vendor,submission_count.gt.0" }] },
+    // A contact at a vendor, one who handles a submission, or one without a company whose title says so (isRecruiterTitle() in vendors.ts).
+    { key: "who", label: "Kind of contact", group: "Contact", type: "choice", column: "company_kind", outside: true, options: [{ value: "recruiters", label: "Recruiters", when: `company_kind.eq.vendor,submission_count.gt.0,and(company_id.is.null,or(${RECRUITER_TITLES.map((t) => `title.ilike.*${t}*`).join()}))` }] },
     SHOW,
     { key: "name", label: "Name", group: "Contact", type: "text", column: "full_name" },
     { key: "email", label: "Email", group: "Contact", type: "text", column: "email" },

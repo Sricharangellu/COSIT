@@ -9,7 +9,8 @@ import { ReadError } from "@/lib/query";
 import { GmailAuthError, GmailLimitError, decryptToken, revokeToken } from "@/lib/gmail";
 import { all } from "./_components/search-data";
 import { SaveError, accessTokenFor, loadConnection, logEmailsFor, type SyncContact } from "@/lib/gmail-sync";
-import { siteOfWebsite, type SavedCompany, type SavedContact, type Suggestion } from "@/lib/recruiters";
+import { mergeChecks, siteOfWebsite, type SavedCompany, type SavedContact, type Suggestion } from "@/lib/recruiters";
+import { STORED_SUGGESTION, keptSince, toSuggestion, type StoredSuggestion } from "@/lib/gmail-suggestion-view";
 import type { FormState } from "@/lib/validation";
 import { parsePeriod, periodInstants } from "@/lib/activity-period";
 import { getTimeZone } from "@/lib/request-timezone";
@@ -54,7 +55,7 @@ export async function syncGmail(): Promise<FormState> {
     const { error } = await supabase.from("gmail_connections").update({ ...time, last_error: null }).eq("user_id", user.id).eq("google_email", conn.google_email);
     // The emails are saved. Only the time shown on the Settings page is old.
     if (error) logError("gmail sync time", error);
-    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", new Date(startedAt - 90 * 86_400_000).toISOString());
+    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", keptSince(startedAt));
     if (old.error) logError("gmail sync result", old.error);
   } catch (e) {
     const { error } = await supabase
@@ -187,7 +188,8 @@ export async function disconnectGmail(): Promise<FormState> {
 }
 
 export type SuggestionsResult =
-  | { ok: true; suggestions: Suggestion[]; more: boolean }
+  /** `checkedAt`: not from a new check, but what is stored, last checked then. */
+  | { ok: true; suggestions: Suggestion[]; more: boolean; checkedAt?: string }
   | { ok: false; error: string; notConnected?: boolean };
 
 /** Checks a period of Gmail (see activity-period.ts), which it remembers, for people who aren't contacts yet, and stores the result without any text or subject. */
@@ -208,13 +210,19 @@ export async function loadSuggestions(value: string): Promise<SuggestionsResult>
     const contacts = await all<SavedContact>((from, to) => supabase.from("contacts").select("email, full_name, phone").order("id").range(from, to));
     const companies = await all<SavedCompany>((from, to) => supabase.from("companies").select("name, website").not("website", "is", null).order("id").range(from, to));
     const { found, more } = await contactSuggestions(conn, contacts, companies, periodInstants(period, new Date(), await getTimeZone()));
-    if (!(await storeSuggestions(supabase, user.id, conn, found))) return { ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." };
-    const suggestions = found.filter((s) => !s.exclusion);
+    const stored = await all<StoredSuggestion>((from, to) => supabase.from("gmail_suggestions").select(STORED_SUGGESTION).eq("user_id", user.id).order("id").range(from, to));
+    const merged = mergeChecks(stored.map(toSuggestion), found);
+    if (!(await storeSuggestions(supabase, user.id, conn, merged))) return { ok: false, error: "Gmail was disconnected or changed meanwhile. Open this page again." };
+    const suggestions = merged.filter((s) => !s.exclusion);
     const { error } = await supabase
       .from("gmail_connections")
       .update({ last_scanned_at: new Date().toISOString() })
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .eq("google_email", conn.google_email); // another mailbox still needs its first check
     if (error) logError("gmail scan time", error);
+    const old = await supabase.from("gmail_suggestions").delete().eq("user_id", user.id).lt("processed_at", keptSince());
+    if (old.error) logError("gmail sync result", old.error);
+    revalidatePath("/app/contacts/suggestions"); // so that Back shows this result
     return { ok: true, suggestions, more };
   } catch (e) {
     const f = failure(e);

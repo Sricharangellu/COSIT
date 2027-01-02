@@ -449,7 +449,7 @@ await runInBrowser(
     await ann.locator("#list-count").filter({ hasText: `${many.toLocaleString("en-US")} of` }).waitFor();
     step("a column shows 25 of more than 1,000, says how many there are and leads to the rest");
 
-    for (const [label, unit] of [["Total jobs", "jobs"], ["Active submissions"], ["RTR pending"], ["RTR expiring in 30 days"], ["Follow-ups overdue"], ...COLUMNS.map((c) => [LABEL[c], "stage"])]) {
+    for (const [label, unit] of [["Total jobs", "jobs"], ["Active submissions"], ["RTR pending"], ["RTR expiring in 30 days"], ["Submission follow-ups overdue"], ...COLUMNS.map((c) => [LABEL[c], "stage"])]) {
       await open(ann, "/app");
       const box = ann.getByRole("list", { name: unit === "stage" ? "Submissions by status" : "Your numbers" }).locator("li", { has: ann.getByText(label, { exact: true }) });
       const value = await box.locator("span", { hasText: /^[\d,]+$/ }).innerText();
@@ -459,6 +459,21 @@ await runInBrowser(
       const count = await ann.locator("#list-count").innerText();
       assert.equal(count.split(" ")[0], value, `${label}: ${count}`);
     }
+    // An overdue task counts too, and leads back to what it is about.
+    const tile = ann.getByRole("list", { name: "Your numbers" }).getByRole("link", { name: /^Tasks overdue/ });
+    const lateBefore = Number((await sql("select count(*)::int as n from public.tasks where completed_at is null and due_at < now() - interval '1 day'"))[0].n);
+    const [about] = await sql("select id, job_id from public.submissions where vendor_id = $1 order by id limit 1", [apex]);
+    await insert("tasks", { title: "Call about the late task", submission_id: about.id, due_at: new Date(Date.now() - 2 * 86_400_000) });
+    await insert("tasks", { title: "Not late", due_at: new Date(Date.now() + 2 * 86_400_000) });
+    await insert("tasks", { title: "Late but done", due_at: new Date(Date.now() - 2 * 86_400_000), completed_at: new Date() });
+    await open(ann, "/app");
+    assert.match(await tile.innerText(), new RegExp(`\\b${lateBefore + 1}$`));
+    await tile.click();
+    await ann.waitForURL(/\/app\/tasks#overdue$/);
+    const late = ann.locator("#overdue li").filter({ hasText: "Call about the late task" });
+    await late.getByRole("link", { name: /via Apex/ }).click();
+    await ann.waitForURL((url) => url.pathname === `/app/submissions/${about.id}`);
+    await ann.getByRole("link", { name: "Tasks" }).first().waitFor();
     await insert("contacts", { full_name: "Archived Recruiter", company_id: apex, archived_at: new Date() });
     await open(ann, "/app");
     await ann.locator("main").getByRole("link", { name: "Rita Example" }).waitFor();

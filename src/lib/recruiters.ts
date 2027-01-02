@@ -55,6 +55,7 @@ export type Suggestion = {
   company: string | null;
   companySource: CompanySource | null;
   phone: string | null;
+  /** 0: kept from an earlier check (fromStored()). COSIT stores neither the number nor the subject; `lastAt` is then the time of that check. */
   count: number;
   lastAt: string;
   lastSubject: string;
@@ -66,8 +67,8 @@ export type Suggestion = {
 const letters = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const words = (v: string) => v.split(/\s+/).filter(Boolean);
 const siteOfEmail = (email: string) => siteOf(email.split("@")[1] ?? "");
-/** Pages of many companies, so such a website does not say which company it is. */
-const SHARED_SITE = new Set(["linkedin.com", "facebook.com"]);
+/** Of many companies, so such a website or address does not say which company it is. */
+const SHARED_SITE = new Set(["linkedin.com", "facebook.com", "onmicrosoft.com"]);
 
 // ---------------------------------------------------------------------------
 // Senders
@@ -429,10 +430,80 @@ export function companyResolver(email: string, texts: Found[], saved: Map<string
   return own ? { company: own, companySource: "saved_company" } : { company: null, companySource: null };
 }
 
+type WithCompany = { email: string; exclusion: ExclusionReason | null; company: string | null; companySource: CompanySource | null };
+const domainOf = (email: string) => email.split("@")[1] ?? "";
+
+/** Whether a name may be passed on to colleagues. Anyone can sign with any name, so it must belong to the address (fitsSite()) or share its beginning: "Quantum Peak Technologies" and quantumpeakit.com. */
+function namesSite(company: string, email: string): boolean {
+  const site = siteOfEmail(email);
+  if (isFreeMail(site) || SHARED_SITE.has(site)) return false;
+  const label = letters(site.split(".")[0] ?? "");
+  const name = letters(withoutCompanyWords(company));
+  return fitsSite(company, email) || (Math.min(name.length, label.length) >= 4 && (label.startsWith(name) || name.startsWith(label)));
+}
+
+/** Someone without a company gets the one that colleagues at exactly the same domain sign with, if they all sign with the same. */
+function withColleagues<T extends WithCompany>(list: T[]): T[] {
+  const signed = new Map<string, string | null>(); // null: different names
+  for (const s of list) {
+    if (s.exclusion || !s.company || s.companySource !== "signature" || !namesSite(s.company, s.email)) continue;
+    const domain = domainOf(s.email);
+    const other = signed.get(domain);
+    signed.set(domain, other === undefined || (other && letters(other) === letters(s.company)) ? (other ?? s.company) : null);
+  }
+  return list.map((s) => {
+    const company = s.exclusion || s.company ? null : signed.get(domainOf(s.email));
+    return company ? { ...s, company, companySource: "known_domain" } : s;
+  });
+}
+
+const ownWords = (s: WithCompany) => s.companySource === "signature" || s.companySource === "text";
+/** Said by the emails of one period, not by the address, so they do not undo what was read before. */
+const ONE_PERIOD: readonly (ExclusionReason | null)[] = ["auto_submitted", "bulk", "transactional"];
+
+function mergePerson(o: Suggestion, s: Suggestion): Suggestion {
+  const seen = { count: s.count, lastAt: s.lastAt, lastSubject: s.lastSubject, youReplied: s.youReplied, unread: s.unread };
+  const known = (o.title && o.titleSource !== "sender_name") || o.phone || ownWords(o);
+  // The other address of this person gets these details: see mergeChecks().
+  if (s.exclusion === "duplicate" && known && (!o.exclusion || o.exclusion === "duplicate")) return { ...o, ...seen, exclusion: "duplicate" };
+  if (s.exclusion) return !o.exclusion && ONE_PERIOD.includes(s.exclusion) && known ? { ...o, ...seen } : s;
+  // These two can come from an opened text, so they stay until a text is opened again. Any other reason is checked anew each time.
+  if (o.exclusion && o.exclusion !== "duplicate") return (o.exclusion === "content" || o.exclusion === "bulk") && s.unread ? { ...o, ...seen } : s;
+  const title = s.title && (s.titleSource !== "sender_name" || !o.title) ? s : o;
+  const company = !ownWords(s) && ownWords(o) ? o : s;
+  const kind = ORDER[o.kind] < ORDER[s.kind] ? o : s;
+  const read = (s.title && s.titleSource !== "sender_name") || s.phone || ownWords(s);
+  return {
+    ...s, name: read ? (s.name ?? o.name) : (o.name ?? s.name), kind: kind.kind, confidence: kind.confidence, title: title.title, titleSource: title.titleSource,
+    company: company.company, companySource: company.companySource, phone: s.phone ?? o.phone,
+  };
+}
+
+/**
+ * The people in `found` with what earlier checks (`old`) read about them: nothing found now never replaces something known. A company that someone's
+ * own emails do not name is worked out again each time, also from colleagues found earlier, so that a renamed company or a wrong guess does not stay.
+ * That happens when the person is found again, not for the rest of `old`.
+ */
+export function mergeChecks(old: Suggestion[], found: Suggestion[]): Suggestion[] {
+  const before = new Map(old.map((s) => [s.email, s]));
+  const merged = found.map((s) => {
+    const o = before.get(s.email);
+    before.delete(s.email);
+    const m = o ? mergePerson(o, s) : s;
+    const guess = !ownWords(m) && m.companySource !== "saved_company" && !KNOWN_DOMAINS.has(siteOfEmail(m.email));
+    return guess ? { ...m, company: null, companySource: null } : m;
+  });
+  for (const d of merged.filter((m) => m.exclusion === "duplicate")) {
+    const i = merged.findIndex((m) => !m.exclusion && samePerson(m, d));
+    if (i >= 0) merged[i] = mergePerson({ ...d, exclusion: null }, merged[i]!);
+  }
+  return withColleagues([...merged, ...before.values()]).slice(0, merged.length);
+}
+
 // ---------------------------------------------------------------------------
 // Duplicates and order
 // ---------------------------------------------------------------------------
-const samePerson = (a: { name: string | null; email: string | null; company?: string | null; phone: string | null }, b: typeof a) => {
+export const samePerson = (a: { name: string | null; email: string | null; company?: string | null; phone: string | null }, b: typeof a) => {
   if (!a.name || !b.name || letters(a.name) !== letters(b.name) || words(a.name).length < 2) return false;
   const [x, y] = [siteOfEmail(a.email ?? ""), siteOfEmail(b.email ?? "")];
   const phones = [a.phone, b.phone].map((p) => p?.replace(/\D/g, "").slice(-10));
@@ -510,5 +581,5 @@ export function findRecruiters(senders: Sender[], texts: Map<string, string>, co
         { recruiter: 65, potential: 35, unknown: 10 }[kind as "recruiter" | "potential" | "unknown"] + (signed ? 10 : 0) + (found.company ? 10 : 0) + (found.phone ? 5 : 0) + (s.written ? 10 : 0);
       return { ...base, unread, kind, exclusion, confidence, name: found.name!.slice(0, 120).toWellFormed(), title: found.title, titleSource: found.titleSource, company: found.company, companySource: found.companySource, phone: found.phone };
     });
-  return suggestionRanker(contactDeduplicator(suggestionRanker(list), contacts));
+  return suggestionRanker(contactDeduplicator(suggestionRanker(withColleagues(list)), contacts));
 }

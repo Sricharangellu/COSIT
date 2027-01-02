@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { getTimeZone } from "@/lib/request-timezone";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
 import { Badge, Field, Input, Select, cn, formatDate } from "@/components/ui";
 import { taskState } from "@/lib/domain";
+import { submissionHref } from "@/lib/submission-rules";
 import type { Company, Task } from "@/lib/types";
 import { CompanyOptions, ContactOptions, JobOptions } from "./options";
 import { createTask, deleteTask, toggleTask } from "../task-actions";
@@ -63,13 +65,36 @@ const stateBadge = {
   done: null,
 };
 
-export async function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Task[]; now: Date; empty?: string }) {
+/** For pages with tasks of many records. On the page of a record itself, `select("*")` is enough. */
+export const TASK_ROW =
+  "*, job:jobs(id, title), contact:contacts(id, full_name), company:companies(id, name), submission:submissions(id, job:jobs(title), vendor:companies(name))";
+type Linked = {
+  job: { id: string; title: string } | null;
+  contact: { id: string; full_name: string } | null;
+  company: { id: string; name: string } | null;
+  submission: { id: string; job: { title: string } | null; vendor: { name: string } | null } | null;
+};
+export type TaskRow = Task & Linked;
+
+/** What a task is about. A submission names its job and vendor, so those are not repeated. `from`: see submissionHref(). */
+function about(t: Task & Partial<Linked>, from?: string): { href: string; text: string }[] {
+  const s = t.submission;
+  return [
+    ...(s ? [{ href: submissionHref(s, from), text: `${s.job?.title ?? "Submission"} ${s.vendor ? `via ${s.vendor.name}` : "without a vendor"}` }] : []),
+    ...(t.job && !s ? [{ href: `/app/jobs/${t.job.id}`, text: t.job.title }] : []),
+    ...(t.contact ? [{ href: `/app/contacts/${t.contact.id}`, text: t.contact.full_name }] : []),
+    ...(t.company && t.company.name !== s?.vendor?.name ? [{ href: `/app/companies/${t.company.id}`, text: t.company.name }] : []),
+  ];
+}
+
+export async function TaskList({ tasks, now, from, empty = "No tasks." }: { tasks: (Task & Partial<Linked>)[]; now: Date; from?: string; empty?: string }) {
   const timeZone = await getTimeZone();
   if (tasks.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
   return (
     <ul className="divide-y divide-slate-100">
       {tasks.map((t) => {
         const state = taskState(t, now, timeZone);
+        const links = about(t, from);
         return (
           <li key={t.id} className="flex flex-wrap items-center gap-x-3 py-2.5">
             {/* A message goes on its own line below the task. */}
@@ -95,6 +120,13 @@ export async function TaskList({ tasks, now, empty = "No tasks." }: { tasks: Tas
             <div className="min-w-0 flex-1">
               <p className={cn("text-sm", t.completed_at ? "text-slate-500 line-through" : "text-slate-800")}>{t.title}</p>
               {t.due_at ? <p className="text-xs text-slate-500">Due {formatDate(t.due_at, true, timeZone)}</p> : null}
+              {links.length ? (
+                <p className="flex flex-wrap gap-x-3 text-xs">
+                  {links.map((l) => (
+                    <Link key={l.href} href={l.href} prefetch={false} className="py-0.5 wrap-anywhere text-indigo-600 hover:underline">{l.text}</Link>
+                  ))}
+                </p>
+              ) : null}
             </div>
             {stateBadge[state]}
             <ConfirmButton

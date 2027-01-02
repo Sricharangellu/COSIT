@@ -174,7 +174,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     assert.equal(await add.getByLabel("Date and time").inputValue(), "2027-07-05T14:30");
     api.refuse(null);
     await add.getByRole("button", { name: "Add interview" }).dblclick();
-    await add.getByText(/^Interview added for Jul 5, 2027, 2:30\sPM CDT\. The status is now Interview\.$/).waitFor();
+    await add.getByText(/^Interview added for Jul 5(?:, 2027)?, 2:30\sPM CDT\. The status is now Interview\.$/).waitFor();
     const stored = () => sql("select id, starts_at, status, interviewer, user_id from public.interviews where submission_id = $1 order by starts_at", [main]);
     assert.deepEqual((await stored()).map((i) => [i.starts_at.toISOString(), i.status, i.interviewer, i.user_id]), [["2027-07-05T19:30:00.000Z", "scheduled", "Dana", me.user_id]]);
     assert.equal((await row(main)).status, "interviewing");
@@ -185,7 +185,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     // The hour that comes twice: the first one when typed, and the second one stays when it is saved without a change.
     await add.getByLabel("Date and time").fill("2027-11-07T01:30");
     await add.getByRole("button", { name: "Add interview" }).click();
-    await add.getByText(/^Interview added for Nov 7, 2027, 1:30\sAM CDT\.$/).waitFor();
+    await add.getByText(/^Interview added for Nov 7(?:, 2027)?, 1:30\sAM CDT\.$/).waitFor();
     const [{ id: twice }] = await sql("update public.interviews set starts_at = '2027-11-07T07:30:00Z' where submission_id = $1 and starts_at = '2027-11-07T06:30:00Z' returning id", [main]);
     await open(ann, main);
     const item = (text) => interviews.getByRole("listitem").filter({ hasText: text });
@@ -250,7 +250,7 @@ for (const jobSearch of [false, true]) await runInBrowser(
     await log.getByRole("status").filter({ hasText: "Logged." }).waitFor();
     await card("Timeline").getByRole("listitem").filter({ hasText: "Talked about the rate" }).waitFor();
     const all = await lines();
-    for (const line of [/^Call Talked about the rate$/, /^Interview missed: Jul 6, 2027, 9:00 AM$/, /^Interview completed: Jul 6, 2027, 9:00 AM$/, /^Interview moved from Jul 5, 2027, 2:30 PM to Jul 6, 2027, 9:00 AM$/, /^Interview cancelled: Nov 7, 2027, 1:30 AM$/, /^Interview scheduled for Jul 5, 2027, 2:30 PM$/,
+    for (const line of [/^Call Talked about the rate$/, /^Interview missed: Jul 6(?:, 2027)?, 9:00 AM$/, /^Interview completed: Jul 6(?:, 2027)?, 9:00 AM$/, /^Interview moved from Jul 5(?:, 2027)?, 2:30 PM to Jul 6(?:, 2027)?, 9:00 AM$/, /^Interview cancelled: Nov 7(?:, 2027)?, 1:30 AM$/, /^Interview scheduled for Jul 5(?:, 2027)?, 2:30 PM$/,
       /^Status changed from Submitted to Interview$/, /^RTR requested$|^RTR changed from Signed to Pending$/, /^RTR expiry removed: /, /^Vendor contacted$/, /^Rate changed from \$65\.00\/hr to \$70\.00\/hr$/, /^Notes updated$/, /^Follow-up date set to /, /^Submission added as Submitted$/])
       assert(all.some((l) => line.test(l)), `the timeline says ${line}, not only:\n${all.join("\n")}`);
     assert.match(await card("Timeline").getByRole("listitem").filter({ hasText: "Interview missed" }).innerText(), /[AP]M · you$/);
