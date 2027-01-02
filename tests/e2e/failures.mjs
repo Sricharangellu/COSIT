@@ -12,6 +12,9 @@ async function refuseEveryRead({ api, base, page, paths }) {
   const shape = (call) => decodeURIComponent(call).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "");
   for (const path of paths) {
     api.refuse(null);
+    // A page that stays open loads its links ahead. Those reads do not belong to the next page.
+    await page.waitForLoadState("networkidle");
+    await page.goto("about:blank");
     api.calls.length = 0;
     await (await page.request.get(base + path)).body();
     const reads = new Set(api.calls.map(shape));
