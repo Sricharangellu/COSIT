@@ -77,7 +77,8 @@ Decided by the owner on Jan 1, 2027 (PRD section 22). These steps come before an
    database and the documents agree.
 2. Setup and security: own domain and email service (card 5); Supabase Pro with daily backups and a monthly restore test (card 13);
    two-step sign-in on Supabase, Vercel, GitHub and Google (card 8); GitHub secret scanning and push protection; a stronger password rule
-   and limits of COSIT's own on sign-in and sign-up; start Google's verification of the Gmail scope; deleting one's own account (card 15).
+   and limits of COSIT's own on sign-in and sign-up; start Google's verification of the Gmail scope; deleting one's own account (card 15);
+   deleting accounts after 18 months without a sign-in, with two warning emails first.
 3. Priority one (PRD 22.4): jobs linked to the vendor who sent them, the Gmail add-on with "Add job to COSIT", and the page of job suggestions.
 4. "Was I already submitted?", reminders outside the app, a calendar view, and the vendor relationship basics (PRD 22.5).
 5. The privacy page matches the code (card 24) and describes the job search. Then switch the job search on.
