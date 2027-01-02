@@ -31,6 +31,10 @@ In round 1 each agent named its own first five, without seeing the others or the
 | `qa-engineer` | #72 | Access tests, tests of Gmail and sign-up, real email, deletion |
 | `devops-release-engineer` | #72 | Visibility and locks, release record, backups, monitoring |
 
+## Who took part
+
+The same seven voters, red team and evaluator as in [0001](0001-decision-process.md#who-took-part). The voters had first assessed the whole app, each alone.
+
 ## Debate
 
 One round. **All seven then chose B, each with conditions.**

@@ -5,7 +5,7 @@ argument-hint: <issue number or idea>
 ---
 Prepare: $ARGUMENTS. Write no application code.
 
-First name the mode, Standard or Critical, and follow `docs/engineering/DECISION_PROCESS.md` for the votes, the evaluator and the record.
+First name the mode, Standard or Critical, and use `/decide` for the requirement and the design.
 
 1. **Existing work.** Check issues, open pull requests, branches and `docs/product/`. It may already exist or be decided.
 2. **Gaps.** Read the code and documents first, then ask the user only what they cannot answer, with a recommendation for each question.

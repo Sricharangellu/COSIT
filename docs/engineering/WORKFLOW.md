@@ -53,7 +53,7 @@ Start Claude Code in a folder whose branch has `.claude/agents/`, because agents
 
 ## Notes
 
-- **The mode says how a decision is made:** who votes, who checks, and what is written down. See [DECISION_PROCESS.md](DECISION_PROCESS.md).
+- **The mode says how a decision is made:** who votes, who checks, and what is written down. See [DECISION_ENGINE.md](DECISION_ENGINE.md).
 - **Small tasks take the short way.** One agent can do the steps itself, but is never the only reviewer: the owner looks at the
   pull request before it is merged. Every change to code gets a separate `code-reviewer`.
 - **After a failure, find the cause first.** A fix goes through security, QA and review again. After three failed tries, stop and tell the

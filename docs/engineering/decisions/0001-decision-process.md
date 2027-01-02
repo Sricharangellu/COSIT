@@ -4,7 +4,7 @@
 | --- | --- |
 | **Date, commit read** | Jan 2, 2027, `9da8c59` |
 | **Mode** | Critical: it governs every later change |
-| **Decision** | Extend `CLAUDE.md`, `WORKFLOW.md` and the ten agents with [DECISION_PROCESS.md](../DECISION_PROCESS.md). No second organization beside them |
+| **Decision** | Extend `CLAUDE.md`, `WORKFLOW.md` and the ten agents with [DECISION_ENGINE.md](../DECISION_ENGINE.md). No second organization beside them |
 | **Owner's approval** | The owner asked for the process on Jan 2, 2027. Pending: this form of it, with the merge of the pull request |
 | **Status** | Written, not tried on a task yet |
 
@@ -21,6 +21,13 @@ ten agents, four controls, a workflow and a list of decisions. Two sets of rules
 The lead wrote both options. Seven agents voted, each in its own run: `product-manager`, `solution-architect`, `backend-engineer`, `ux-designer`,
 `security-engineer`, `qa-engineer`, `devops-release-engineer`. **All seven chose Y.** They saw both options at the same time as the debate questions, so
 this was one round and not a vote before a debate.
+
+## Who took part
+
+The session offered all ten agents of the repository. **Ten separate runs took part, not 18:** seven voters, one red team, one evaluator, and one reviewer of the text.
+Together they used eight of the ten roles. `frontend-engineer` and `technical-writer` were not started: `ux-designer` covered the frontend view, and the lead wrote the documents. The voters
+held several roles each: product and business, architecture with integrations and AI, backend with database and performance, interface with accessibility, release with reliability.
+The same seven voters serve 0002.
 
 ## Debate
 
@@ -84,8 +91,13 @@ Y. It gives the owner everything asked for, and leaves one place to look. These 
 
 *Change when* three decisions were made with it and cost more than they found.
 
+## Added on Jan 2, 2027, after an instruction of the owner
+
+The page is named `DECISION_ENGINE.md`, `CLAUDE.md` names the organization, `/decide` runs the process, and every record says who really took part. No new vote was held for this: the owner
+decided it. The same `code-reviewer` run read the addition and recommended approval after small fixes, which were made. `/decide` itself has not been tried yet.
+
 ## Evidence
 
-The three rounds and both reviews ran on Jan 2, 2027. This one cost nine agents in three rounds, far over the limit the process now sets: it was the first, and covered
+The three rounds and both reviews ran on Jan 2, 2027. This one cost nine agents for the decision and one reviewer, in three rounds, far over the limit the process now sets: it was the first, and covered
 the whole app. Skipped: a separate devil's advocate, the red team took that part, and the second debate round. Scores for each
 criterion: [table](0001-0002-scores.csv). Not checked: how the process behaves in daily work.

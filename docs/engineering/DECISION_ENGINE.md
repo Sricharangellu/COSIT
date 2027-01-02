@@ -1,8 +1,11 @@
-# How decisions are made
+# Decision engine: how decisions are made
 
 The owner asked on Jan 2, 2027 that every meaningful product and engineering decision goes through several independent agents, evidence and a
 written result. This page is the one process for it, for every department. It extends [CLAUDE.md](../../CLAUDE.md) and
 [WORKFLOW.md](WORKFLOW.md) and replaces nothing in them. Why it is built this way: [record 0001](decisions/0001-decision-process.md).
+
+**Run it with [`/decide`](../../.claude/skills/decide/SKILL.md).** The organization that does the work is in `CLAUDE.md` section 3. This page controls how it proposes, debates, reviews,
+approves and records.
 
 **What stands above this process:** the owner, the PRD, and the four controls in `CLAUDE.md`. A vote, a score or the lead's arbitration never
 replaces the owner's yes for a merge, a release, a change on live, money, or a change of the requirements.
@@ -24,6 +27,10 @@ the work the mode can only go up.
 - A task that follows an approved record uses that record. It needs a new decision only where it departs from it.
 
 ## 2. Who takes part
+
+**First look at what is really there.** Before a decision, the lead lists the agents this session can start. `.claude/agents/` defines ten. How many run at the same time depends on the
+session. The owner's 18 roles are responsibilities, **not 18 agents**: never report more participants than runs that took place. If agents are missing, say
+which views are missing. If none can be started, no view counts as independent and the owner decides.
 
 One agent can hold several roles. It then has **one** vote. "Independent" means: a separate agent that did not propose, build or
 see the others' answers first. Agents of the same model share blind spots, so agreement is a hint and never proof.
@@ -51,7 +58,16 @@ see the others' answers first. Agents of the same model share blind spots, so ag
 The limits are for the decision. Building, security review, QA and code review come on top, and a fix may take up to three tries, as in `CLAUDE.md`.
 Going over a limit needs a reason in the record. If the limit is reached without an answer, the lead puts the open question to the owner.
 
-## 3. The steps
+## 3. The six methods and the steps
+
+| Method | What it means here | Used in |
+| --- | --- | --- |
+| 1. Independent analysis and voting | Step 1: same facts for all, nobody sees another answer | All. In Fast, the author's analysis |
+| 2. Debate | Step 2: answer the strongest objection, vote again | Standard, Critical |
+| 3. Independent evaluator | Step 4: proposed nothing, may reject | All. In Fast, `code-reviewer` |
+| 4. Red team against blue team | Step 3: one side tries to break it, the proposer answers | Critical |
+| 5. Weighted scores and consensus | Step 5: each scores alone, dissent is kept | Standard, Critical |
+| 6. Arbitration by the lead | Step 6: weighs evidence, may reject everything | All |
 
 | Step | Fast | Standard | Critical |
 | --- | --- | --- | --- |

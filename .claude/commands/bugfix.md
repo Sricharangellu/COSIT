@@ -4,7 +4,7 @@ argument-hint: <issue number or description>
 ---
 Investigate: $ARGUMENTS
 
-Fast mode, unless the files it touches ask for more: `docs/engineering/DECISION_PROCESS.md`.
+Fast mode, unless the files it touches ask for more (`docs/engineering/DECISION_ENGINE.md`). Then run `/decide` on the fix before step 5.
 
 1. **Reproduce** it, or show from code and logs exactly how it happens. If you cannot, say what is missing and stop.
 2. **Check for an existing fix** in open pull requests and branches.

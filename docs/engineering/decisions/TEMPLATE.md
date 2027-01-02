@@ -14,6 +14,9 @@
 ## Options and independent votes
 <!-- Each option in a line or two. Then each agent run: role, its own vote, main reason. Only runs that took place. -->
 
+## Who took part
+<!-- Agents the session offered. Then each run: agent, role, rounds. Roles held together. Views that were missing. Lead only, if no agent could be started. -->
+
 ## Debate
 <!-- Strongest objections, answers, who changed their mind and why. -->
 
