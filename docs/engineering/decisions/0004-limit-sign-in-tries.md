@@ -5,8 +5,8 @@
 | **Date, commit read** | Jan 2, 2027, `df11fd5` (`dev`) |
 | **Mode** | Critical: it touches sign-in, and adds a function that people who are not signed in can call |
 | **Decision** | A counter in COSIT's database, asked before each try, switched off until the owner switches it on (C1). A firewall rule (C3) is a separate step for the owner, a captcha (C2) a later decision |
-| **Owner's approval** | **Pending:** asked on a card in the project on Jan 2, 2027. Also each on its own: the merge, the change on live, the key, the firewall rule |
-| **Status** | Implemented and verified locally, switched off. Built before the owner's answer, because it does nothing until it is switched on and can be taken out again. Not merged, not on live |
+| **Owner's approval** | **Given, Jan 2, 2027,** on a decision card in the project: a limit inside COSIT. Still pending, each on its own: the merge, the change on live, the key, the firewall rule |
+| **Status** | Implemented and verified locally, switched off. It was built before the owner's answer, because it does nothing until it is switched on and could be taken out again. Not merged, not on live |
 
 ## Problem
 
