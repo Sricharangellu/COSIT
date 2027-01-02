@@ -6,10 +6,11 @@ import { COMPANY_KIND_LABEL, type CompanyKind, type SubmissionStatus } from "@/l
 import { chunk } from "@/lib/gmail-parse";
 import { logError } from "@/lib/log";
 import { ACTIVE_STATUSES, isActive } from "@/lib/submission-rules";
+import { COMPANY_FORM } from "@/lib/seen";
 import type { Company, CompanyListRow } from "@/lib/types";
 import { companySchema, parseForm, type FormState } from "@/lib/validation";
 import { count } from "@/lib/vendors";
-import { dbFailure, edited, finish, getId, keepSharedActivities, refresh } from "./_lib/action-helpers";
+import { dbFailure, edited, finish, getId, keepSharedActivities, openEdit, refresh } from "./_lib/action-helpers";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
@@ -86,6 +87,8 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
   const parsed = parseForm(companySchema, formData);
   if (parsed.error) return parsed.error;
   const { name, website } = parsed.data;
+  const edit = await openEdit(supabase, "companies", id, formData, parsed.data, COMPANY_FORM);
+  if (edit.refused) return edit.refused;
   if (!formData.get("$allowDuplicate")) {
     const before = await supabase.from("companies").select("name, website").eq("id", id).maybeSingle<Pick<Company, "name" | "website">>();
     if (before.error || !before.data) return finish({ data: null, error: before.error }, "Nothing was saved.");
@@ -99,7 +102,8 @@ export async function updateCompany(_: FormState, formData: FormData): Promise<F
       if (found.similar.length) return ask(found.similar);
     }
   }
-  const saved = await supabase.from("companies").update(parsed.data).eq("id", id).select("id");
+  const saved = await edit.save();
+  if (saved.refused) return saved.refused;
   return saved.error?.code === "23505" ? explainTwice(supabase, parsed.data, id) : edited(saved);
 }
 
@@ -130,16 +134,26 @@ async function clashWithoutVendor(supabase: Supabase, id: string): Promise<FormS
   return null;
 }
 
+/** The vendor and the client of a submission that was sent stay. Without them it would no longer say who sent the person, or where to. */
+async function usedBySent(supabase: Supabase, id: string): Promise<FormState | null> {
+  const [vendor, client] = await Promise.all([
+    supabase.from("submissions").select("id").eq("vendor_id", id).not("submitted_at", "is", null).limit(1),
+    supabase.from("submission_list").select("id").eq("end_client_id", id).not("submitted_at", "is", null).limit(1),
+  ]);
+  for (const sent of [vendor, client]) if (sent.error) return finish(sent, "Nothing was deleted.");
+  const [asVendor, asClient] = [vendor.data!.length > 0, client.data!.length > 0];
+  if (!asVendor && !asClient) return null;
+  return {
+    error: `Nothing was deleted. This company is the ${asVendor ? "vendor" : "client"} of a submission that was sent, so it stays on record. Archive it instead. If it is the wrong company, first choose another ${asVendor ? "vendor for that submission" : "end client for that job"}.`,
+  };
+}
+
 export async function deleteCompany(_: FormState, formData: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const id = getId(formData);
-  // Deleting a vendor empties the vendor of its submissions, and one without a vendor counts as a direct application.
-  const sent = await supabase.from("submissions").select("id").eq("vendor_id", id).not("submitted_at", "is", null).limit(1);
-  if (sent.error) return finish(sent, "Nothing was deleted.");
-  if (sent.data.length) {
-    return { error: "Nothing was deleted. You were sent to a job through this company, and that stays on record. Archive it instead. If it is the wrong company, change the vendor of that submission first." };
-  }
-  // Checked before anything changes, and again by the database.
+  // Checked before the history is detached. The database refuses it too, for a submission that is sent at the same moment.
+  const kept = await usedBySent(supabase, id);
+  if (kept) return kept;
   const clash = await clashWithoutVendor(supabase, id);
   if (clash) return clash;
   const detached = await keepSharedActivities(supabase, "company_id", [id]);
@@ -147,6 +161,7 @@ export async function deleteCompany(_: FormState, formData: FormData): Promise<F
   const deleted = await supabase.from("companies").delete().eq("id", id).select("id");
   if (deleted.error?.code === "23505")
     return (await clashWithoutVendor(supabase, id)) ?? { error: "Nothing was deleted. The submissions of this company changed at the same moment. Try again." };
+  if (deleted.error?.code === "40P01") return { error: "Nothing was deleted. Something linked to this company changed at the same moment. Try again." };
   const result = finish(deleted, "Nothing was deleted.");
   if (result.error) return result;
   redirect("/app/companies");

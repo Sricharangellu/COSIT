@@ -6,6 +6,21 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- One decision process for all work with three modes, independent agents and written records, and an assessment of the whole app
+- Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
+- The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
+- Browser tabs show the name of the job, the contact or the company
+
+**Fixed**
+- "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
+- A contact without a company whose title says recruiter is listed under Recruiters
+- The history of a job names the stage a submission had, such as "RTR pending", instead of "New opportunity", from the changes it recorded. A deleted one that was not sent says "not sent"
+- Settings says "No complete sync since you connected Gmail" instead of "never", because emails of saved suggestions can be logged already
+- A suggested contact gets the company that a colleague at the same address signs with. Names that do not resemble the address are ignored, and different names leave it empty
+
+## Dec 31, 2026: submissions table, vendors and search
+
+**Added**
 - A technology-independent enterprise engineering framework covering 15 disciplines, linked from the Claude and Codex instructions
 - Suggested from Gmail: search and filter the current scan, track review progress, and restore skipped contacts without losing form edits
 - Add a job from its link or its text. COSIT shows what it found and what not, and saves only what you leave in the form. A title is enough,
@@ -40,6 +55,9 @@ rename the heading to the date.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
 
 **Fixed**
+- An edit form that was open for a while no longer overwrites what was saved elsewhere since then. COSIT names the fields, shows the newer text and keeps
+  what you typed. Changes to different fields both stay. For companies, contacts, job details and requirements
+- A company that is the client of a submission that was sent can no longer be deleted, only archived, like its vendor. The page says why
 - "Read the description again" on a job (`COSIT_JOB_SEARCH`) no longer replaces the saved skills and years at once. It fills the form, shows what each field held
   before, and can be undone. Only "Save requirements" saves. A field for which nothing was found stays as it is
 - Clearer keyboard focus, more visible field boundaries, larger standard controls on phones, and more room for content on small screens
@@ -50,6 +68,10 @@ rename the heading to the date.
 - A status chosen while the page is still loading is no longer lost
 
 **Database**
+- Two more changes, after the six below: `20270102000000_keep_sent_companies.sql` and `20270102010000_auth_limits.sql`. The app works with and without them.
+  Release the app first or together with them
+- Sign-in limits: COSIT can refuse too many tries to sign in, sign up, or reset or change a password. **Off** until the owner switches them on with the new
+  setting `AUTH_LIMIT_KEY` and one statement in the database (`docs/engineering/RUNBOOK.md`)
 - Six changes, **before** the app, in one step with `supabase/release/submissions_apply.sql`: `20261227000000_job_search.sql`,
   `20261228000000_job_intake.sql`, `20261229000000_resume_files.sql`, `20261230000000_submission_integrity.sql`,
   `20261230100000_submission_workflow.sql` and `20261230200000_search_and_views.sql`. The app fails without them. Plan:

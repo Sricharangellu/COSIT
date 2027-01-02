@@ -11,7 +11,7 @@ import { saveRequirements } from "../search-actions";
 type Review = { before: RequirementFields; changed: (keyof RequirementFields)[]; note: string };
 
 /** The requirements of a job. `found`: what its description says, only put into the fields. "Save requirements" is the one way to save. */
-export function RequirementsForm({ id, saved, found }: { id: string; saved: RequirementFields; found: Requirements | null }) {
+export function RequirementsForm({ id, seen, saved, found }: { id: string; seen: string; saved: RequirementFields; found: Requirements | null }) {
   // The number makes new fields, because a field takes its first value only once.
   const [shown, setShown] = useState({ fields: saved, version: 0 });
   const [review, setReview] = useState<Review | null>(null);
@@ -39,6 +39,7 @@ export function RequirementsForm({ id, saved, found }: { id: string; saved: Requ
   return (
     <ActionForm action={saveRequirements} resetOnSuccess={false} className="space-y-4">
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="$seen" value={seen} />
       <div key={shown.version} className="grid gap-4 wrap-anywhere sm:grid-cols-2">
         <Field label="Required skills" htmlFor="need" hint={before("skills")}>
           <Textarea id="need" name="skills" defaultValue={shown.fields.skills} />

@@ -91,6 +91,102 @@ await runInBrowser(
       }
     });
 
+    await part("an old form does not overwrite what was saved elsewhere, and nothing typed gets lost", async () => {
+      const company = await insert("companies", { name: "Two Tabs", kind: "vendor", notes: "First", phone: "1" });
+      const form = ann.locator("form").filter({ has: ann.locator('input[name="$seen"]') }); // its button has another name while it saves
+      const field = (label) => form.getByLabel(label, { exact: true });
+      const shown = () => Promise.all(["Notes", "Phone", "Location", "Type"].map((label) => field(label).inputValue()));
+      const stored = async () => Object.values((await sql("select notes, phone, location, kind from public.companies where id = $1", [company]))[0]);
+      const elsewhere = (change) => sql(`update public.companies set ${change} where id = $1`, [company]);
+      const save = () => form.getByRole("button", { name: "Save changes" }).click();
+      const saved = () => form.getByText("Saved.", { exact: true }).waitFor();
+      const log = async (text) => {
+        const logging = formWith("Log it");
+        await logging.getByLabel("What happened").fill(text);
+        await logging.getByRole("button", { name: "Log it" }).click();
+        await ann.getByRole("listitem").filter({ hasText: text }).waitFor();
+      };
+      await open(`/app/companies/${company}`);
+      await ann.getByText("Edit company details").click();
+
+      await field("Notes").fill("Mine");
+      await field("Location").fill("Plano, TX");
+      await field("Type").selectOption("client");
+      await elsewhere("notes = 'Newer', phone = '2', kind = 'employer'");
+      await save();
+      await form.getByText("Changed elsewhere after you opened this form: Type, Notes and Phone.").waitFor();
+      assert.deepEqual(await stored(), ["Newer", "2", null, "employer"]);
+      const newer = form.getByRole("region", { name: "Saved elsewhere" });
+      assert.match(await newer.innerText(), /still in the form[^]*Notes\s+Newer$/);
+      await shot(ann, "records-9-changed-elsewhere");
+      assert.deepEqual(await shown(), ["Mine", "2", "Plano, TX", "employer"], "typed text stays, the rest shows the newer values");
+      await field("Notes").fill("Newer, and mine");
+      await newer.waitFor(); // still there while typing
+      await save();
+      await saved();
+      assert.deepEqual(await stored(), ["Newer, and mine", "2", "Plano, TX", "employer"]);
+      assert.equal(await newer.count(), 0);
+
+      // Another action on the page brings newer values in, without a message. The next save must still not undo them.
+      await field("Notes").fill("Unsaved text");
+      await elsewhere("notes = 'Newest', phone = '3'");
+      await log("Called about tabs");
+      await ann.waitForFunction(() => [...document.querySelectorAll("input[name=phone]")].some((e) => e.value === "3"));
+      assert.deepEqual(await shown(), ["Unsaved text", "3", "Plano, TX", "employer"]);
+      await save();
+      await form.getByText("Changed elsewhere after you opened this form: Notes.").waitFor();
+      assert.deepEqual(await stored(), ["Newest", "3", "Plano, TX", "employer"]);
+      await save();
+      await saved();
+      assert.deepEqual(await stored(), ["Unsaved text", "3", "Plano, TX", "employer"], "seen and decided");
+
+      // A field that was saved here and then changed elsewhere follows, and saving something else does not bring the old text back.
+      await elsewhere("notes = 'After that'");
+      await log("Called again");
+      await ann.waitForFunction(() => [...document.querySelectorAll("textarea[name=notes]")].some((e) => e.value === "After that"));
+      await field("Location").fill("Austin, TX");
+      await field("Location").press("Enter");
+      await saved();
+      assert.deepEqual(await stored(), ["After that", "3", "Austin, TX", "employer"]);
+      assert(await field("Location").evaluate((e) => e === document.activeElement), "the keyboard stays where it was");
+
+      // Typing goes on while a slow save runs.
+      const slow = await api.pool.connect();
+      try {
+        await slow.query("begin");
+        await slow.query("select 1 from public.companies where id = $1 for update", [company]);
+        await field("Notes").fill("One");
+        await save();
+        await form.getByRole("button", { name: "Saving…" }).waitFor();
+        await field("Notes").pressSequentially(" and two");
+      } finally {
+        await slow.query("commit");
+        slow.release();
+      }
+      await form.getByRole("button", { name: "Save changes" }).waitFor();
+      assert.deepEqual([(await stored())[0], (await shown())[0]], ["One", "One and two"]);
+      await save();
+      await saved();
+      assert.equal((await stored())[0], "One and two");
+    });
+
+    await part("the client of a submission that was sent cannot be deleted, and the page says why", async () => {
+      const client = await insert("companies", { name: "Kept Client", kind: "client" });
+      const job = await insert("jobs", { title: "Kept client job", end_client_id: client });
+      await open(`/app/companies/${client}`);
+      await ann.getByText("Edit company details").click();
+      const remove = ann.getByRole("button", { name: "Delete", exact: true });
+      await remove.last().click();
+      await insert("submissions", { job_id: job, status: "submitted", submitted_at: "2026-01-06T18:00:00Z" }); // sent in another tab
+      await ann.locator("form").filter({ hasText: "Delete Kept Client?" }).getByRole("button", { name: "Delete", exact: true }).click();
+      await shows(/^Nothing was deleted\. This company is the client of a submission that was sent/);
+      await open(`/app/companies/${client}`);
+      await ann.getByText("Edit company details").click();
+      await shows("This is the client of a submission that was sent, so it cannot be deleted. Archive it instead.");
+      assert.equal(await remove.count(), 0);
+      assert.equal((await sql("select end_client_id from public.jobs where id = $1", [job]))[0].end_client_id, client);
+    });
+
     await part("a rate of only $ is refused and the saved one stays", async () => {
       await open("/app/settings");
       const form = formWith("Save profile");
@@ -228,7 +324,7 @@ await runInBrowser(
       await line("Status changed from Submitted to Interview").waitFor();
       assert.match(await line("Status changed").innerText(), /[AP]M · Past Vendor · you$/);
       await line("Job added").waitFor();
-      await line("Submission deleted: Direct application, last status New opportunity").waitFor();
+      await line("Submission deleted: Direct application, not sent").waitFor();
       await ann.getByText(/^· Added Jan 5\b/).waitFor();
       // Each line of a submission leads to it. Its details stay there, and more of them than one page holds push nothing out here.
       const added = line("Submission added as Submitted").getByRole("link", { name: "Past Vendor", exact: true });
@@ -237,13 +333,17 @@ await runInBrowser(
       await sql("update public.submissions set notes = 'x', rate = 65, rtr = 'signed', follow_up_on = current_date where id = $1", [sent]);
       await sql("insert into public.job_events (workspace_id, job_id, submission_id, kind) select $1, $2, $3, 'notes' from generate_series(1, 1100)", [workspace, job, sent]);
       const twice = await insert("submissions", { job_id: job, vendor_id: vendor, status: "prospect", duplicate_of: sent, duplicate_reason: "The client asked again" });
+      const asked = await insert("submissions", { job_id: job, status: "prospect", rtr: "pending" });
       // A kind that this app does not know yet.
       await sql("alter table public.job_events drop constraint job_events_kind_check");
       await sql("insert into public.job_events (workspace_id, job_id, kind, new_value) values ($1, $2, 'later', 'x')", [workspace, job]);
       await open(`/app/jobs/${job}`);
       await line("Added although a submission existed. Reason: The client asked again").waitFor();
+      await line("Submission added as RTR pending").locator(`a[href*="${asked}"]`).waitFor();
       await line("Job added").waitFor();
-      assert.equal(await line(/Notes|Rate|RTR|Follow-up/).count(), 0);
+      // The RTR shows only as the stage in the line above, not as a change of its own.
+      assert.equal(await line(/Notes|Rate|Follow-up/).count(), 0);
+      assert.equal(await line(/RTR/).count(), 1);
       assert.equal(await history.getByRole("button", { name: /^Show older/ }).count(), 0);
       await sql("delete from public.submissions where id = $1", [twice]);
       await line("Something changed").waitFor();

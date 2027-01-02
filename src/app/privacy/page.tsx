@@ -56,10 +56,10 @@ export default async function PrivacyPage() {
             first time for each contact, we look back 90 days. We do not open the text of an email for this.
           </li>
           <li>
-            <strong>Suggesting contacts</strong>, when you open Suggested contacts. We look at up to 200 emails from the period you choose there (the
+            <strong>Suggesting contacts</strong>, the first time you open Suggested contacts after connecting Gmail, and when you press Apply there. We look at up to 200 emails from the period you choose there (the
             last 30 days, unless you change it), also from people you have not saved. We open the text of up to 60 of them and look for a name, job
             title, company and phone number in it. We open an email from a common provider of private addresses, such as gmail.com or yahoo.com,
-            only if the subject of that email mentions a job. This works with fixed rules, not with AI. Apart from
+            only if the subject of that email mentions a job. If nothing names the company, we may use the one that a colleague at the same email domain signs with. This works with fixed rules, not with AI. Apart from
             the details we find, we keep no part of the text, and we do not keep the subject.
           </li>
         </ul>
@@ -68,8 +68,8 @@ export default async function PrivacyPage() {
           wrote to, the details we found, how we found them, whether we think it is a recruiter, another person or a
           program, how sure we are, and why someone was left out. Your next check adds to this result and updates it.
           Disconnecting Gmail or connecting another mailbox deletes it. People you
-          saved as contacts stay, with their details, until you delete them. A result that no check updated for 90 days is deleted the next time you
-          sync Gmail.
+          saved as contacts stay, with their details, until you delete them. A result that no check updated for 90 days is no longer shown, and is
+          deleted the next time a sync or a check for suggestions succeeds.
         </p>
         <p>
           For both, we ask Google for the sender, recipients, subject and date of an email, and for marks that show a newsletter or an automatic
@@ -92,12 +92,17 @@ export default async function PrivacyPage() {
           addresses of pages you open, which can contain words you searched or filtered for.
         </p>
         <p>
+          <strong>Sign-in limits.</strong> When these are switched on, we count tries to sign in, sign up, and reset or change a password, so that
+          nobody can guess without end. We store coded forms of your IP address, and of your email or account number, that nobody can read without
+          our key. Counts older than a day are deleted when someone next tries.
+        </p>
+        <p>
           <strong>Cookies.</strong> We use cookies to keep you signed in, to show times in your time zone, and to protect the step that connects Gmail.
         </p>
         <p>
           <strong>Deleting records.</strong> You can delete companies, contacts, jobs, submissions, tasks and activities. Submissions that were sent
-          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor and the
-          recruiter of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
+          stay until your account is deleted, with their jobs and history{jobSearch ? ", and so do the resumes used for them" : ""}. The vendor, the
+          recruiter and the client of a submission that was sent stay too; you can archive them. When you delete a contact, company or job, its name or title stays in
           an internal log until your account is deleted.
         </p>
         <p>

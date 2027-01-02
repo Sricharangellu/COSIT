@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/action-form";
@@ -8,6 +9,7 @@ import { CLOSED_STATUSES, COMPANY_KIND_LABEL } from "@/lib/domain";
 import { chunk } from "@/lib/gmail-parse";
 import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
+import { COMPANY_FORM, seenOf } from "@/lib/seen";
 import type { Activity, Company, Contact, ContactListRow, Job, Task } from "@/lib/types";
 import { RELATIONSHIP_LABEL, RELATIONSHIP_TONE, archiveCompanyQuestion, count } from "@/lib/vendors";
 import { archiveCompany, deleteCompany, updateCompany } from "../../company-actions";
@@ -19,24 +21,39 @@ import { CompanyFields } from "../../_components/company-fields";
 import { ContactFields } from "../../_components/contact-fields";
 import { all } from "../../_components/search-data";
 import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
+import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
-
-export const metadata: Metadata = { title: "Company" };
 
 type Employed = Pick<ContactListRow, "id" | "company_id" | "company_name">;
 type Entry = Activity & { contact: Pick<Contact, "id" | "full_name"> | null };
 
-export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+/** Once per request, for the title of the tab and the page. */
+const loadCompany = cache(async (id: string) => {
+  const { supabase } = await requireUser();
+  return maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  // The page itself says what went wrong.
+  const company = await loadCompany(id).catch(() => null);
+  return { title: company?.name ?? "Company" };
+}
+
+export default async function CompanyPage({ params }: Props) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  const company = maybe(await supabase.from("companies").select("*").eq("id", id).maybeSingle<Company>());
+  const company = await loadCompany(id);
   if (!company) notFound();
 
-  const [timeZone, contacts, submissions, jobs, activities, tasks, choices] = await Promise.all([
+  const [timeZone, contacts, submissions, jobs, sentHere, activities, tasks, choices] = await Promise.all([
     getTimeZone(),
     all<Contact>((from, to) => supabase.from("contacts").select("*").eq("company_id", id).order("archived_at", { nullsFirst: true }).order("full_name").order("id").range(from, to)),
     all<SubmissionRow>((from, to) => supabase.from("submission_list").select(SUBMISSION_ROW).eq("vendor_id", id).order("updated_at", { ascending: false }).order("id").range(from, to)),
     all<Pick<Job, "id" | "title" | "location">>((from, to) => supabase.from("jobs").select("id, title, location").eq("end_client_id", id).order("created_at", { ascending: false }).order("id").range(from, to)),
+    supabase.from("submission_list").select("id").eq("end_client_id", id).not("submitted_at", "is", null).limit(1).then(must<{ id: string }[]>),
     all<Entry>((from, to) => supabase.from("activities").select("*, contact:contacts(id, full_name)").eq("company_id", id).order("occurred_at", { ascending: false }).order("id").range(from, to)),
     all<Task>((from, to) => supabase.from("tasks").select("*").eq("company_id", id).order("completed_at", { nullsFirst: true }).order("due_at").order("id").range(from, to)),
     loadCompanyChoices(supabase),
@@ -51,7 +68,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const vendor = company.kind === "vendor";
   const inUse = contacts.filter((c) => !c.archived_at);
   const open = submissions.filter((s) => !CLOSED_STATUSES.includes(s.status) && s.status !== "accepted").length;
-  const sent = submissions.filter((s) => s.submitted_at).length;
+  // deleteCompany() refuses these too: the vendor and the client of a submission that was sent stay on record.
+  const keptAs = submissions.some((s) => s.submitted_at) ? "vendor" : sentHere.length ? "client" : null;
   const at = new Set(submissions.map((s) => s.job_id)).size;
 
   return (
@@ -166,12 +184,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       <Details summary="Edit company details">
         <ActionForm requireChanges action={updateCompany} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
+          <SeenField seen={seenOf(company, COMPANY_FORM)} />
           <CompanyFields value={company} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>
         <div className="mt-6 border-t border-slate-100 pt-4">
-          {sent ? (
-            <p className="text-sm text-slate-600">Used in {count(submissions.length, "submission")}, so it cannot be deleted. Archive it instead.</p>
+          {keptAs ? (
+            <p className="text-sm text-slate-600">This is the {keptAs} of a submission that was sent, so it cannot be deleted. Archive it instead.</p>
           ) : (
             <ConfirmButton action={deleteCompany} fields={{ id }} label="Delete" confirmText={`Delete ${company.name}? Calls, emails, meetings and notes logged only on this company are deleted. Its contacts, jobs and follow-ups stay, with everything logged on them, but no longer name the company.${submissions.length ? " Unsent submissions through it become direct applications." : ""}`} />
           )}

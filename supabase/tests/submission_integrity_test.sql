@@ -74,7 +74,13 @@ select pg_temp.refused($q$update public.submissions set vendor_id = null where i
 select pg_temp.refused($q$update public.submissions set job_id = pg_temp.v('job') where id = pg_temp.v('other job')$q$, 'job of a submission cannot change', 'P0001');
 select pg_temp.refused($q$update public.submissions set job_id = pg_temp.v('job'), status = 'withdrawn' where id = pg_temp.v('other job')$q$, 'job of a submission cannot change', 'P0001');
 update public.submissions set job_id = job_id where id = pg_temp.v('other job');                -- a form that sends the same job is fine
-select pg_temp.refused($q$delete from public.companies where id = pg_temp.v('b')$q$, 'active submission', '23505');
+-- A vendor that sent nothing can be deleted, unless two active submissions would then share a route. kept_companies_test.sql has the sent ones.
+select pg_temp.company('unsent', 'Unsent vendor'), pg_temp.sub('unsent sub', 'job', 'unsent', 'prospect');
+select pg_temp.refused($q$delete from public.companies where id = pg_temp.v('unsent')$q$, 'active submission', '23505');
+select pg_temp.refused($q$delete from public.companies where id = pg_temp.v('b')$q$, 'stays on record', 'P0001');
+delete from public.submissions where id = pg_temp.v('unsent sub');
+delete from public.companies where id = pg_temp.v('unsent');
+delete from t where k like 'unsent%';
 
 -- ---------- exceptions ----------
 select pg_temp.refused($q$select pg_temp.sub('x', 'job', 'a', 'prospect', 'first')$q$, 'active submission', '23505');

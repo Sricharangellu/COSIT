@@ -58,7 +58,8 @@ The owner made the eight product decisions that this release needs on Dec 31, 20
 
 ## Next
 
-The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md).
+The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md), which the owner changed on Jan 1, 2027: see
+[Before the first invitations](ROADMAP.md#before-the-first-invitations).
 
 1. The next release: the submissions table, vendors and search, with all six database changes. They go first:
    [plan](../releases/draft-submissions-table.md).
@@ -67,7 +68,8 @@ The steps for the release at hand. The order after that is in [ROADMAP.md](ROADM
 4. Connect the owner's domain, an email service and a support address. **Until then, do not invite others:** Supabase's
    built-in email is for testing, sends only a few messages an hour, and may refuse addresses outside the project's team. The three accounts on live were
    confirmed by email.
-5. Test with an outside email address, then invite a few job seekers. Opening to everyone is decision 1 of the roadmap.
+5. Test with an outside email address. Inviting job seekers waits for the steps in
+   [Before the first invitations](ROADMAP.md#before-the-first-invitations) (decided Jan 1, 2027).
 6. Switch the job search on (`COSIT_JOB_SEARCH=on`). Its database changes come with step 1.
 
 ## What only #9 has
@@ -84,7 +86,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 
 ## Known problems and debt
 
-- GitHub cannot protect `main` on the current plan for a private repository. Pull requests and green CI are a habit, not a lock.
+- `main` and `test` are not locked on GitHub yet, although a public repository can have that for free. Pull requests and green CI are a habit, not a lock.
 - Dates on the workspace settings and team pages use the server's time zone, not the user's.
 - See also the known gaps in [EDD.md](../architecture/EDD.md#known-gaps).
 

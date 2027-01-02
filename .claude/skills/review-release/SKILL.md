@@ -4,6 +4,7 @@ description: Decide whether a COSIT branch or pull request is ready to release, 
 argument-hint: [pull request number or branch]
 ---
 Check: $ARGUMENTS (the current branch if empty). Do not deploy, merge, push or change any database.
+A release is a Critical decision. These checks are the facts for it: run `/decide` with them, then the owner says yes or no.
 
 1. **Checks:** CI is green on the exact commit. No conflict with the base.
 2. **Database:** list the migrations it adds. Look for a version used twice across open pull requests. Compare the live history

@@ -31,6 +31,8 @@ there for columns and rules. The live database may be behind: see [PROJECT_STATU
 | `page_filters` | The date filter that each page remembers | that person | that person |
 | `saved_views` | Filters, sorting and columns under a name | that person | that person; the default with `set_default_view()` |
 | `link_reads` | When a person had a link read, for the limit. Never which link | nobody | `take_link_read()` |
+| `auth_tries` | Tries to sign in, sign up, reset and change a password, as keyed codes. Not linked to a person | nobody | `take_auth_try()` |
+| `auth_limit_key` | One row that switches these limits on: a digest of the proof the server sends | nobody | the owner, in the dashboard |
 | `app_errors` | Errors of the last 30 days, without personal data | the owner, in the dashboard | `record_error()` |
 
 Four views are flat lists for tables, the board and CSV files. They read with the rights of the person (`security_invoker`), so the access
@@ -120,6 +122,8 @@ version of the app before it does not know the column.
 - `archived_at` on companies and contacts hides them from lists and choices. Submissions and history stay.
 - In a personal workspace a contact who is the recruiter of a sent submission cannot be deleted (`P0001`). `merge_contacts()` still works, because
   it moves the submissions first. Deleting the workspace or the account works too.
+- In **every** workspace a company that is the vendor of a sent submission, or the client of its job, cannot be deleted (`P0001`, trigger
+  `companies_keep_sent`). Changing the client on the job by hand still works: that corrects a mistake.
 - When a contact changes company, a note goes to the contact and the old company. Submissions keep the vendor they were sent through.
 - `similar_companies()` warns about the same name, the same website or a similar name. It never blocks. `site_key()` reduces an address to its
   site for it.

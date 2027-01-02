@@ -3,10 +3,11 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { logError } from "@/lib/log";
+import { CONTACT_FORM } from "@/lib/seen";
 import type { Contact, ContactListRow } from "@/lib/types";
 import { contactSchema, parseForm, type FormState } from "@/lib/validation";
 import { contactFilter, contactReasons, count } from "@/lib/vendors";
-import { dbFailure, edited, finish, getId, keepSharedActivities, refresh } from "./_lib/action-helpers";
+import { dbFailure, edited, finish, getId, keepSharedActivities, openEdit, refresh } from "./_lib/action-helpers";
 
 // Every action re-verifies the user. Row-level security in Postgres is the second
 // line of defence: even a forged id can only ever touch the caller's own rows.
@@ -70,6 +71,8 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
   const parsed = parseForm(contactSchema, formData);
   if (parsed.error) return parsed.error;
   const next = parsed.data;
+  const edit = await openEdit(supabase, "contacts", id, formData, next, CONTACT_FORM);
+  if (edit.refused) return edit.refused;
   const { data: before, error } = await supabase
     .from("contact_list")
     .select("id, full_name, email, phone, company_id, company_name")
@@ -86,7 +89,8 @@ export async function updateContact(_: FormState, formData: FormData): Promise<F
     const question = await askAboutSimilar(supabase, changed, id);
     if (question) return question;
   }
-  const result = edited(await supabase.from("contacts").update(next).eq("id", id).select("id"));
+  const saved = await edit.save();
+  const result = saved.refused ?? edited(saved);
   if (result.error || !before.company_id || before.company_id === next.company_id) return result;
   // The contact is saved. When the submissions cannot be counted, only the sentence about them is missing.
   const open = await supabase.from("submissions").select("id").eq("recruiter_id", id).eq("vendor_id", before.company_id).not("status", "in", "(accepted,rejected,withdrawn)").limit(1000);
