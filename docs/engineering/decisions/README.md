@@ -2,7 +2,7 @@
 
 One page for each Standard or Critical decision, made as [DECISION_ENGINE.md](../DECISION_ENGINE.md) says. Copy [TEMPLATE.md](TEMPLATE.md) to
 `<date>-<short-name>.md`, such as `2027-01-02-decision-form.md`. The date, because threads that work at the same time would pick the same number. The folder is the
-list: no line here is needed. Records 0001 to 0004 keep their numbers. A record shows **how** a choice was made. [DECISIONS.md](../../decisions/DECISIONS.md) stays the short
+list: no line here is needed. Records that already have a number keep it. A record shows **how** a choice was made. [DECISIONS.md](../../decisions/DECISIONS.md) stays the short
 list of **what** holds, and links here. Old records are not rewritten: a new one replaces them. Only the approval, status and evidence lines are kept up to date.
 
 The first ones:
