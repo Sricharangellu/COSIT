@@ -45,12 +45,12 @@ not change the list.**
 
 | Agent run | Role | Date | Commit | Own vote |
 | --- | --- | --- | --- | --- |
-| `solution-architect` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
-| `security-engineer` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
-| `devops-release-engineer` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
-| `product-manager` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
-| `security-engineer`, a separate run | Red team and devil's advocate | Jan 2, 2027 | `2f2abdc` | B, only with changes |
-| `solution-architect`, a separate run | Evaluator | Jan 2, 2027 | `2f2abdc` | Accept with changes |
+| `solution-architect` | Voter, one round | 2027-01-02 | `2f2abdc` | B |
+| `security-engineer` | Voter, one round | 2027-01-02 | `2f2abdc` | B |
+| `devops-release-engineer` | Voter, one round | 2027-01-02 | `2f2abdc` | B |
+| `product-manager` | Voter, one round | 2027-01-02 | `2f2abdc` | B |
+| `security-engineer`, a separate run | Red team and devil's advocate | 2027-01-02 | `2f2abdc` | B, only with changes |
+| `solution-architect`, a separate run | Evaluator | 2027-01-02 | `2f2abdc` | Accept with changes |
 
 The voters read the same file and did not see each other's answers. The lead wrote the question and the combined design. `backend-engineer`, `qa-engineer` and
 `ux-designer` did not take part.
