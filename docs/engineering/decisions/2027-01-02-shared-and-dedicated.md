@@ -43,8 +43,17 @@ not change the list.**
 
 ## Who took part
 
-Six runs: the four voters above, one round each, all reading the same file; a separate `security-engineer` as red team and devil's advocate; then a separate
-`solution-architect` as evaluator. The lead wrote the question and the combined design. `backend-engineer`, `qa-engineer` and `ux-designer` did not take part.
+| Agent run | Role | Date | Commit | Own vote |
+| --- | --- | --- | --- | --- |
+| `solution-architect` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
+| `security-engineer` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
+| `devops-release-engineer` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
+| `product-manager` | Voter, one round | Jan 2, 2027 | `2f2abdc` | B |
+| `security-engineer`, a separate run | Red team and devil's advocate | Jan 2, 2027 | `2f2abdc` | B, only with changes |
+| `solution-architect`, a separate run | Evaluator | Jan 2, 2027 | `2f2abdc` | Accept with changes |
+
+The voters read the same file and did not see each other's answers. The lead wrote the question and the combined design. `backend-engineer`, `qa-engineer` and
+`ux-designer` did not take part.
 
 ## Debate
 
