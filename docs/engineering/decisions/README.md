@@ -10,3 +10,4 @@ list of **what** holds, and links here. Old records are not rewritten: a new one
 | [0002](0002-order-of-work.md) | Order of work up to the first invitations, with the [assessment](0002-assessment.md) behind it | Standard, with a red team | Approved by the owner, Jan 2, 2027 |
 | [0003](0003-keep-what-was-saved.md) | A sent submission keeps its vendor and client, and an old form never overwrites a newer edit | Standard | Implemented, not on live |
 | [0004](0004-limit-sign-in-tries.md) | COSIT limits tries to sign in with its own counter | Critical | Approved by the owner, Jan 2, 2027. Implemented, switched off, not on live |
+| [2027-01-02](2027-01-02-shared-and-dedicated.md) | One codebase, hosted shared by default and dedicated on request | Critical | Approved by the owner, Jan 2, 2027. Not built |
