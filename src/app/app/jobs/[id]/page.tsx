@@ -33,6 +33,7 @@ import { loadVersionOptions, suggestResume, type Suggestion } from "../../_compo
 import { Timeline } from "../../_components/timeline";
 import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
+import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 import { StageMenu } from "../../_components/stage-menu";
 import { PipelineBadge } from "../../_components/status";
@@ -282,7 +283,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <Details summary="Edit job details">
         <ActionForm requireChanges action={updateJob} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="$seen" value={seenOf(job, JOB_FORM)} />
+          <SeenField seen={seenOf(job, JOB_FORM)} />
           <JobFields value={job} companies={companies} search={search !== null} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

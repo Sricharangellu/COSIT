@@ -237,7 +237,7 @@ const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join
 /**
  * Checks that an edit form is not older than the record, in the columns that it writes (src/lib/seen.ts). Call it before any other question,
  * so that nobody answers one for a save that cannot happen. `save` writes only while the record is still as it was checked.
- * `refill: false`: the page does not show the newer values, because that would also replace what was typed in the other fields.
+ * `refill: false`: the page does not show the newer values, because that would also replace what was typed.
  */
 export async function openEdit(
   supabase: Supabase,
@@ -256,8 +256,8 @@ export async function openEdit(
     if (changed === "no proof") return { refused: { error: "Nothing was saved. This page is from before an update of COSIT. Copy what you typed, reload the page and try again." } };
     const what = `Nothing was saved. Changed elsewhere after you opened this form: ${list(changed.fields)}.`;
     if (!refill) return { refused: { error: `${what} Copy what you typed, reload the page and try again.` } };
-    refresh();
-    return { refused: { error: `${what} The form now shows the newer ${changed.fields.length > 1 ? "values" : "value"}. Check it, then save again.`, ...(changed.unsaved.length ? { unsaved: changed.unsaved } : {}) } };
+    refresh(); // fields that the person did not touch show the newer values
+    return { refused: { error: `${what} Check the form, then save again.`, seen: changed.seen, ...(changed.newer.length ? { newer: changed.newer } : {}) } };
   };
   const first = await check();
   if (first.refused) return first;

@@ -91,41 +91,83 @@ await runInBrowser(
       }
     });
 
-    await part("an old form does not overwrite what another tab saved, and gives back what was typed", async () => {
+    await part("an old form does not overwrite what was saved elsewhere, and nothing typed gets lost", async () => {
       const company = await insert("companies", { name: "Two Tabs", kind: "vendor", notes: "First", phone: "1" });
-      const form = formWith("Save changes");
-      const notes = form.getByLabel("Notes", { exact: true });
-      const stored = async () => (await sql("select notes, phone, location from public.companies where id = $1", [company]))[0];
+      const form = ann.locator("form").filter({ has: ann.locator('input[name="$seen"]') }); // its button has another name while it saves
+      const field = (label) => form.getByLabel(label, { exact: true });
+      const shown = () => Promise.all(["Notes", "Phone", "Location", "Type"].map((label) => field(label).inputValue()));
+      const stored = async () => Object.values((await sql("select notes, phone, location, kind from public.companies where id = $1", [company]))[0]);
+      const elsewhere = (change) => sql(`update public.companies set ${change} where id = $1`, [company]);
+      const save = () => form.getByRole("button", { name: "Save changes" }).click();
+      const saved = () => form.getByText("Saved.", { exact: true }).waitFor();
+      const log = async (text) => {
+        const logging = formWith("Log it");
+        await logging.getByLabel("What happened").fill(text);
+        await logging.getByRole("button", { name: "Log it" }).click();
+        await ann.getByRole("listitem").filter({ hasText: text }).waitFor();
+      };
       await open(`/app/companies/${company}`);
       await ann.getByText("Edit company details").click();
-      await notes.fill("Mine");
-      await form.getByLabel("Location", { exact: true }).fill("Plano, TX");
-      await sql("update public.companies set notes = 'Newer', phone = '2' where id = $1", [company]);
-      await form.getByRole("button", { name: "Save changes" }).click();
-      await form.getByText("Changed elsewhere after you opened this form: Notes and Phone.").waitFor();
-      assert.deepEqual(await stored(), { notes: "Newer", phone: "2", location: null });
+
+      await field("Notes").fill("Mine");
+      await field("Location").fill("Plano, TX");
+      await field("Type").selectOption("client");
+      await elsewhere("notes = 'Newer', phone = '2', kind = 'employer'");
+      await save();
+      await form.getByText("Changed elsewhere after you opened this form: Type, Notes and Phone.").waitFor();
+      assert.deepEqual(await stored(), ["Newer", "2", null, "employer"]);
+      const newer = form.getByRole("region", { name: "Saved elsewhere" });
+      assert.match(await newer.innerText(), /still in the form[^]*Notes\s+Newer$/);
       await shot(ann, "records-9-changed-elsewhere");
-      assert.deepEqual([await notes.inputValue(), await form.getByLabel("Phone", { exact: true }).inputValue()], ["Newer", "2"], "the form shows the newer values");
-      assert.equal(await form.getByLabel("Location", { exact: true }).inputValue(), "Plano, TX", "and keeps what was typed elsewhere");
-      const typed = form.getByRole("region", { name: "What you typed" });
-      assert.match(await typed.innerText(), /Notes\s+Mine/);
-      await notes.fill("Newer, and mine");
-      await typed.waitFor(); // still there while typing
-      await form.getByRole("button", { name: "Save changes" }).click();
-      await form.getByText("Saved.", { exact: true }).waitFor();
-      assert.deepEqual(await stored(), { notes: "Newer, and mine", phone: "2", location: "Plano, TX" });
-      assert.equal(await typed.count(), 0);
-      // Another action on the page brings the newer values in, without a message. The next save must still not undo them.
-      await notes.fill("Older text");
-      await sql("update public.companies set notes = 'Newest' where id = $1", [company]);
-      const logging = formWith("Log it");
-      await logging.getByLabel("What happened").fill("Called about tabs");
-      await logging.getByRole("button", { name: "Log it" }).click();
-      await logging.getByText("Logged.", { exact: true }).waitFor();
-      await form.getByLabel("Location", { exact: true }).fill("Austin, TX");
-      await form.getByRole("button", { name: "Save changes" }).click();
-      await form.getByText("Saved.", { exact: true }).waitFor();
-      assert.deepEqual(await stored(), { notes: "Newest", phone: "2", location: "Austin, TX" });
+      assert.deepEqual(await shown(), ["Mine", "2", "Plano, TX", "employer"], "typed text stays, the rest shows the newer values");
+      await field("Notes").fill("Newer, and mine");
+      await newer.waitFor(); // still there while typing
+      await save();
+      await saved();
+      assert.deepEqual(await stored(), ["Newer, and mine", "2", "Plano, TX", "employer"]);
+      assert.equal(await newer.count(), 0);
+
+      // Another action on the page brings newer values in, without a message. The next save must still not undo them.
+      await field("Notes").fill("Unsaved text");
+      await elsewhere("notes = 'Newest', phone = '3'");
+      await log("Called about tabs");
+      await ann.waitForFunction(() => [...document.querySelectorAll("input[name=phone]")].some((e) => e.value === "3"));
+      assert.deepEqual(await shown(), ["Unsaved text", "3", "Plano, TX", "employer"]);
+      await save();
+      await form.getByText("Changed elsewhere after you opened this form: Notes.").waitFor();
+      assert.deepEqual(await stored(), ["Newest", "3", "Plano, TX", "employer"]);
+      await save();
+      await saved();
+      assert.deepEqual(await stored(), ["Unsaved text", "3", "Plano, TX", "employer"], "seen and decided");
+
+      // A field that was saved here and then changed elsewhere follows, and saving something else does not bring the old text back.
+      await elsewhere("notes = 'After that'");
+      await log("Called again");
+      await ann.waitForFunction(() => [...document.querySelectorAll("textarea[name=notes]")].some((e) => e.value === "After that"));
+      await field("Location").fill("Austin, TX");
+      await field("Location").press("Enter");
+      await saved();
+      assert.deepEqual(await stored(), ["After that", "3", "Austin, TX", "employer"]);
+      assert(await field("Location").evaluate((e) => e === document.activeElement), "the keyboard stays where it was");
+
+      // Typing goes on while a slow save runs.
+      const slow = await api.pool.connect();
+      try {
+        await slow.query("begin");
+        await slow.query("select 1 from public.companies where id = $1 for update", [company]);
+        await field("Notes").fill("One");
+        await save();
+        await form.getByRole("button", { name: "Saving…" }).waitFor();
+        await field("Notes").pressSequentially(" and two");
+      } finally {
+        await slow.query("commit");
+        slow.release();
+      }
+      await form.getByRole("button", { name: "Save changes" }).waitFor();
+      assert.deepEqual([(await stored())[0], (await shown())[0]], ["One", "One and two"]);
+      await save();
+      await saved();
+      assert.equal((await stored())[0], "One and two");
     });
 
     await part("the client of a submission that was sent cannot be deleted, and the page says why", async () => {

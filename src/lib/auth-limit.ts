@@ -4,7 +4,6 @@ import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { logError } from "@/lib/log";
 import { callAsVisitor, type Place } from "@/lib/record-error";
-import { environmentOf } from "@/lib/settings";
 import type { FormState } from "@/lib/validation";
 
 // Refuses too many tries to sign in, sign up, or reset or change a password. The numbers are in take_auth_try() in the migrations.
@@ -28,10 +27,11 @@ export function networkOf(address: string): string | null {
   return all.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
 }
 
-/** Where the try came from, as the host says it. Any other server could be told anything in this header. */
+/** Where the try came from, as Vercel says it. Any other host could pass on whatever the visitor wrote in this header. */
 function visitorOf(given: Headers): string | null {
   if (process.env.VERCEL) return networkOf(given.get("x-real-ip") ?? "");
-  return environmentOf(process.env) === "local" ? "local" : null;
+  // Only on a computer. On an unknown host everyone would share this one counter, and could keep each other out.
+  return process.env.COSIT_ENV === "local" || process.env.NODE_ENV !== "production" ? "local" : null;
 }
 
 const waitText = (seconds: number) => {
@@ -63,7 +63,7 @@ export async function tooManyTries(kind: Try, account: string | null): Promise<F
     if (!answer.ok) logError(PLACE[kind], body);
     // Empty: the key is set here, and its digest is not in the database.
     else if (typeof body !== "number") logError(PLACE[kind], { code: "auth_limit_not_set_up" });
-    else if (body > 0) return { error: waitText(body) };
+    else if (body > 0) return { error: waitText(body) + (kind === "password" ? " To set a new one now, log out and use “Forgot password?”." : "") };
     else if (body < 0) logError(PLACE[kind], { code: "many_tries_for_one_account" });
   } catch (error) {
     logError(PLACE[kind], error);

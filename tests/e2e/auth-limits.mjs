@@ -55,5 +55,5 @@ await runInBrowser(
     api.refuse(null);
     step("people still get in when the tries cannot be counted");
   },
-  { companies: false, settings: { AUTH_LIMIT_KEY } },
+  { companies: false, settings: { AUTH_LIMIT_KEY, COSIT_ENV: "local" } },
 );

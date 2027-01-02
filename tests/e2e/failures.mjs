@@ -164,7 +164,7 @@ await runInBrowser(
     };
     await ann.goto(`${base}/app/companies/${company}`);
     await ann.getByText("Edit company details").click();
-    await ann.getByText(/^Used in \d+ submissions?, so it cannot be deleted\. Archive it instead\.$/).waitFor();
+    await ann.getByText("This is the vendor of a submission that was sent, so it cannot be deleted. Archive it instead.").waitFor();
     assert.equal(await ann.getByRole("button", { name: "Delete", exact: true }).count(), 0);
     assert(await exists("companies", company));
     // One unsent submission through Vendor B, on a job that also has a direct application.

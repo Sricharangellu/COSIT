@@ -18,6 +18,7 @@ import { loadCompanyChoices } from "../../_components/company-data";
 import { ContactFields } from "../../_components/contact-fields";
 import { all } from "../../_components/search-data";
 import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
+import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
 
 export const metadata: Metadata = { title: "Contact" };
@@ -132,7 +133,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
       <Details summary="Edit contact details">
         <ActionForm requireChanges action={updateContact} className="space-y-4" resetOnSuccess={false} successMessage="Saved.">
           <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="$seen" value={seenOf(contact, CONTACT_FORM)} />
+          <SeenField seen={seenOf(contact, CONTACT_FORM)} />
           <ContactFields value={contact} companies={companies} />
           <SubmitButton>Save changes</SubmitButton>
         </ActionForm>

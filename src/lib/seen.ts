@@ -22,12 +22,14 @@ export const JOB_FORM = {
 type Labels = Readonly<Record<string, string>>;
 type Row = Record<string, unknown>;
 
-/** Chosen from a list: the page shows the saved choice again, and its code would say nothing to a person. */
+/** Chosen from a list: the field shows the newer choice itself, and its code would say nothing to a person. */
 const CHOSEN = new Set(["kind", "relationship", "company_id", "end_client_id", "work_mode", "employment_type", "status", "salary_unit"]);
 
 /** A browser sends the line breaks of a text in another form, which is no change. */
 const text = (value: unknown) => JSON.stringify(typeof value === "string" ? value.replace(/\r\n?/g, "\n") : (value ?? null));
 const print = (value: unknown) => createHash("sha256").update(text(value)).digest("hex").slice(0, 16);
+
+const shown = (value: unknown) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
 
 /** The value of the hidden field "$seen". `row` has to be the record as the page read it from its table. */
 export function seenOf(row: object, labels: Labels): string {
@@ -47,7 +49,7 @@ function read(formData: FormData): Record<string, unknown> | null {
  * What stands in the way of writing `values` over `now`: null when nothing does. A column that already holds what the form writes is no
  * conflict. Columns left out of `values` are not written, so they are not compared.
  */
-export function changedSince(formData: FormData, now: object, values: object, labels: Labels): { fields: string[]; unsaved: NonNullable<FormState["unsaved"]> } | "no proof" | null {
+export function changedSince(formData: FormData, now: object, values: object, labels: Labels): { fields: string[]; newer: NonNullable<FormState["newer"]>; seen: NonNullable<FormState["seen"]> } | "no proof" | null {
   const seen = read(formData);
   const written = Object.entries(values).filter(([, value]) => value !== undefined);
   // From a page that was open before this check existed, or a column nobody listed above.
@@ -56,9 +58,10 @@ export function changedSince(formData: FormData, now: object, values: object, la
   if (!changed.length) return null;
   return {
     fields: changed.map(([column]) => labels[column]!),
-    // What the person typed in these fields. The page puts the newer value in its place, so the message gives it back.
-    unsaved: changed
-      .filter(([column, value]) => !CHOSEN.has(column) && print(value) !== seen[column] && value !== null && !(Array.isArray(value) && !value.length))
-      .map(([column, value]) => ({ label: labels[column]!, value: Array.isArray(value) ? value.join(", ") : String(value) })),
+    // Where the person also typed. Their text stays in the field, so the message shows the other one.
+    newer: changed
+      .filter(([column, value]) => !CHOSEN.has(column) && print(value) !== seen[column])
+      .map(([column]) => ({ label: labels[column]!, value: shown((now as Row)[column]) })),
+    seen: Object.fromEntries(changed.map(([column]) => [column, print((now as Row)[column])])),
   };
 }

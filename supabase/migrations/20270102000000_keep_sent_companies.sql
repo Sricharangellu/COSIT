@@ -20,8 +20,10 @@ begin
   perform 1 from public.submissions where vendor_id = old.id or job_id = any (at_client) order by id for no key update;
   if exists (select 1 from public.submissions s where s.submitted_at is not null
       and (s.vendor_id = old.id or exists (select 1 from public.jobs j where j.id = s.job_id and j.end_client_id = old.id))) then
-    raise exception '%', 'Nothing was deleted. This company is the vendor or the client of a submission that was sent, so it stays on record.'
-      || case when kind = 'personal' then ' Archive it instead.' else '' end;
+    -- In an organization, someone who may delete companies may not be allowed to know about submissions.
+    raise exception '%', case when kind = 'personal'
+      then 'Nothing was deleted. This company is the vendor or the client of a submission that was sent, so it stays on record. Archive it instead.'
+      else 'Nothing was deleted. This company is in use, so it stays on record.' end;
   end if;
   return old;
 end $$;

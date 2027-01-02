@@ -95,7 +95,7 @@ describe("saving a contact", () => {
     const page = opened({ id: RITA, full_name: "Rita Verma", email: "rita@old.invalid", phone: "(555) 010-7150", company_id: VENDOR, title: "Lead" });
     rita().company_id = NEW_VENDOR;
     const result = await updateContact({}, page);
-    expect(result).toEqual({ error: expect.stringMatching(/^Nothing was saved\. Changed elsewhere .*: Company\./) });
+    expect(result).toEqual({ error: expect.stringMatching(/^Nothing was saved\. Changed elsewhere .*: Company\./), seen: { company_id: expect.any(String) } });
     expect(rita()).toMatchObject({ company_id: NEW_VENDOR });
     expect(rita()).not.toHaveProperty("title");
   });

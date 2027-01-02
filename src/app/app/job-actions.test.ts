@@ -136,7 +136,7 @@ describe("saving a job", () => {
     const values = { id: JOB, title: "Developer", employment_type: "", description: "Mine" };
     const page = opened(values);
     Object.assign(db.tables.jobs![0]!, { skills: ["SQL", "Rust"], description: "Newer" });
-    expect(await updateJob({}, page)).toMatchObject({ error: expect.stringMatching(/opened this form: Description\. /), unsaved: [{ label: "Description", value: "Mine" }] });
+    expect(await updateJob({}, page)).toMatchObject({ error: expect.stringMatching(/opened this form: Description\. /), newer: [{ label: "Description", value: "Newer" }] });
     expect(db.tables.jobs![0]!.description).toBe("Newer");
   });
 

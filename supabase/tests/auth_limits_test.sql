@@ -57,7 +57,7 @@ do $$ begin
   assert pg_temp.tries(12, 'sign_in', 'home', 'ann') = '{"0": 10, "wait": 2}', 'ten tries for one person from one place';
   assert pg_temp.try('sign_in', 'home', 'ann') between 890 and 900, 'and then the seconds until the first one is 15 minutes old';
   assert pg_temp.tries(1, 'sign_in', 'work', 'ann') = '{"0": 1}', 'the person can still sign in from elsewhere';
-  assert pg_temp.tries(3, 'sign_in', 'home', 'bo') = '{"0": 3}', 'and others from the same place';
+  assert pg_temp.tries(60, 'sign_in', 'home', 'ann') = '{"wait": 60}' and pg_temp.tries(3, 'sign_in', 'home', 'bo') = '{"0": 3}', 'and others from the same place, whatever the first one does';
   assert pg_temp.tries(40, 'sign_in', 'guesser', 'person #') = '{"0": 30, "wait": 10}', 'one place cannot try many people';
   assert pg_temp.tries(7, 'sign_up', 'home', 'ann') = '{"0": 5, "wait": 2}' and pg_temp.tries(40, 'sign_up', 'fair', 'new #') = '{"0": 30, "wait": 10}', 'sign-up';
   assert pg_temp.tries(7, 'reset', 'home', 'ann') = '{"0": 5, "wait": 2}' and pg_temp.tries(12, 'reset', 'sender', 'person #') = '{"0": 10, "wait": 2}', 'reset';
@@ -72,6 +72,11 @@ do $$ declare got int[]; begin
   assert array_positions(got, -1) = array[101] and array_length(array_positions(got, 0), 1) = 109, 'the 101st try is reported, and all go on';
 end $$;
 reset role;
+
+select public.record_error('sign in', 'many_tries_for_one_account', null), public.record_error('sign in', 'auth_limit_not_set_up', null), public.record_error('sign in', 'no_visitor_address', null);
+do $$ begin
+  assert (select count(*) from public.app_errors where code in ('many_tries_for_one_account', 'auth_limit_not_set_up', 'no_visitor_address')) = 3, 'the list of errors knows these by name';
+end $$;
 
 -- ---------- time ----------
 do $$ begin

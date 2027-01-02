@@ -171,13 +171,14 @@ describe("saving a company", () => {
     expect(db.tables.companies).toMatchObject([{ name: "TechStaff", location: "Plano" }]);
     expect(await updateCompany({}, opened({ ...vendor, id: VENDOR, $allowDuplicate: "1" }))).toEqual({ ok: true });
   });
-  it("does not overwrite what was saved elsewhere, and gives back what was typed there", async () => {
+  it("does not overwrite what was saved elsewhere, and shows the newer text beside what was typed", async () => {
     Object.assign(db.tables.companies![0]!, { notes: "Old", phone: "1", updated_at: "a" });
     const page = opened({ id: VENDOR, name: "TechStaff", kind: "vendor", notes: "Mine", phone: "1", location: "Plano" });
     Object.assign(db.tables.companies![0]!, { notes: "Newer", phone: "2", updated_at: "b" });
     expect(await updateCompany({}, page)).toEqual({
-      error: "Nothing was saved. Changed elsewhere after you opened this form: Notes and Phone. The form now shows the newer values. Check it, then save again.",
-      unsaved: [{ label: "Notes", value: "Mine" }],
+      error: "Nothing was saved. Changed elsewhere after you opened this form: Notes and Phone. Check the form, then save again.",
+      newer: [{ label: "Notes", value: "Newer" }],
+      seen: { notes: expect.stringMatching(/^[0-9a-f]{16}$/), phone: expect.stringMatching(/^[0-9a-f]{16}$/) },
     });
     expect(db.tables.companies![0]).toMatchObject({ notes: "Newer", phone: "2" });
     expect(db.tables.companies![0]).not.toHaveProperty("location");
@@ -193,7 +194,7 @@ describe("saving a company", () => {
     const row = db.tables.companies![0]!;
     const edit = () => updateCompany({}, opened({ id: VENDOR, name: "TechStaff", kind: "vendor", location: "Plano" }));
     db.meanwhile = () => Object.assign(row, { location: "Austin", updated_at: "b" });
-    expect((await edit()).error).toMatch(/: Location\. The form now shows the newer value\./);
+    expect((await edit()).error).toMatch(/: Location\. Check the form, then save again\./);
     db.meanwhile = () => Object.assign(row, { archived_at: SENT_AT, updated_at: "c" });
     expect(await edit()).toEqual({ ok: true });
     expect(row).toMatchObject({ location: "Plano", archived_at: SENT_AT });

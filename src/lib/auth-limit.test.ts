@@ -89,7 +89,7 @@ describe("counting tries", () => {
     given = new Headers({ "x-real-ip": "203.0.113.8" });
     await tooManyTries("sign_in", "a@test.invalid");
     expect(sent(1).p_visitor).toBe(sent(2).p_visitor);
-    vi.stubEnv("COSIT_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
     await tooManyTries("sign_in", "a@test.invalid");
     expect(sent(3).p_visitor).toBeNull();
   });

@@ -411,8 +411,9 @@ export type FormState = {
     archivedId?: string;
   })[];
   skipped?: string[];
-  /** What was typed in fields that now show a newer value from elsewhere, so that it can be copied back. */
-  unsaved?: { label: string; value: string }[];
+  /** Texts that were saved elsewhere while the person typed in the same fields, and the new fingerprints of all that changed: src/lib/seen.ts. */
+  newer?: { label: string; value: string }[];
+  seen?: Record<string, string>;
 };
 
 /**

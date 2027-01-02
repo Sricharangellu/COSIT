@@ -56,7 +56,7 @@ do $$ begin
   assert not exists (select 1 from unnest(array['anon', 'authenticated']) r where has_function_privilege(r, 'public.keep_sent_company()', 'execute')), 'nobody calls the function';
 end $$;
 
--- In an organization too. Its companies cannot be archived, so the message does not say so.
+-- In an organization too. Its companies cannot be archived, and not everyone may know about submissions, so the message says neither.
 select pg_temp.act_as('kept-org');
 insert into t values ('org', public.create_workspace('organization', 'Kept Org'));
 select pg_temp.act_as('kept-org', pg_temp.v('org')::text);
@@ -71,7 +71,7 @@ reset role;
 update public.submissions set submitted_at = now() where workspace_id = pg_temp.v('org');
 select pg_temp.act_as('kept-org', pg_temp.v('org')::text);
 do $$ begin
-  assert pg_temp.kept('org vendor') like 'Nothing was deleted.%stays on record.' and pg_temp.kept('org client') like 'Nothing was deleted.%stays on record.', 'an organization keeps them too';
+  assert pg_temp.kept('org vendor') = 'Nothing was deleted. This company is in use, so it stays on record.' and pg_temp.kept('org client') = 'Nothing was deleted. This company is in use, so it stays on record.', 'an organization keeps them too';
 end $$;
 
 -- Deleting a whole workspace or account still takes everything with it.

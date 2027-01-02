@@ -10,6 +10,8 @@ export const FormContext = createContext<{
   id: string;
   pending: boolean;
   clean: boolean;
+  /** The answer to the last submit, until the next answer. */
+  outcome?: FormState;
   /** The last submit was saved, and nothing was edited since. */
   saved?: boolean;
   fieldErrors: Errors;
