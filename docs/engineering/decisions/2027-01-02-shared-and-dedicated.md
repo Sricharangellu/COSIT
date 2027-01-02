@@ -5,8 +5,8 @@
 | **Date, commit read** | Jan 2, 2027, `2f2abdc` |
 | **Mode** | Critical: it sets the multi-tenant architecture |
 | **Decision** | Companies share one COSIT. A company with a signed need gets the same released commit in its own Vercel and Supabase projects. Nothing is built for it before a customer commits |
-| **Owner's approval** | Pending. The owner asked for both models on Jan 2, 2027. That shared is the default is an assumption until the owner confirms it |
-| **Status** | Pending. A plan only: no code, purchase or change on live |
+| **Owner's approval** | **Given, Jan 2, 2027,** on a decision card in the project: this plan, with the check on who may have an organization moved into step 2 of record 0002. Each build, merge, purchase and release still needs its own yes |
+| **Status** | Approved, not built. A plan only: no code, purchase or change on live |
 
 ## Problem
 
@@ -15,7 +15,7 @@ hosting, and for both hosting models: shared multi-tenant and dedicated tenant i
 [DECISIONS.md](../../decisions/DECISIONS.md) (Dec 28, 2026) already allowed separate storage when a contract or a law demands it.
 
 [Record 0002](0002-order-of-work.md) lists the company side, billing and a new hosting setup as "not now". **This record is the direction after that list. It does
-not change the list.**
+not change the list,** except for the one check that the owner added to step 2.
 
 | Asked for | In the code | Missing |
 | --- | --- | --- |
@@ -117,7 +117,9 @@ Not promised: SOC 2, single sign-on, hosting in a customer's own cloud account, 
 
 *Change when* several companies ask for dedicated before the first shared one, or a customer needs its own cloud account.
 
-### Only the owner can answer
+### Put to the owner
+
+All four approved as recommended, Jan 2, 2027.
 
 1. Shared as the default, dedicated only for a signed contract? *Recommended: yes.*
 2. At most three dedicated customers until releases are scripted? *Recommended: yes.*
