@@ -8,7 +8,7 @@
 | Commit | `9da8c59`, a merge commit of Dec 31, 2026, 23:34 UTC (5:34 PM in Chicago) |
 | Version before | `1dfdf63` ([Dec 29, 2026](2026-12-29-monitoring-gmail.md)) |
 | Approved by | The owner. It was merged with the owner's account |
-| Database versions | `20261227000000`, `20261228000000`, `20261229000000`, `20261230000000`, `20261230100000`, `20261230200000`, all in one transaction, before the code |
+| Database versions | `20261227000000`, `20261228000000`, `20261229000000`, `20261230000000`, `20261230100000`, `20261230200000`, all in one transaction, about 23:18 UTC (from the session notes of that day), some 16 minutes before the code |
 | Scripts | `supabase/release/submissions_trial.sql`, `submissions_apply.sql`, `submissions_check.sql` |
 | Backup | By hand on Dec 31, as noted in #78. **Not recorded:** the time, whether it was before the change, and a test restore of it |
 | Settings | No new one. `COSIT_JOB_SEARCH` and `COSIT_COMPANIES` were to stay off (#70). Not looked up in Vercel |
@@ -29,9 +29,10 @@ and "restore" for the contacts suggested from Gmail (#64).
 | Vercel for this commit | Completed Dec 31, 23:34 UTC |
 | The hourly check | The first run after the release passed on Jan 1, 2027, 03:46 UTC ([run 9](https://github.com/Sricharangellu/COSIT/actions/runs/53084238664)). All seven runs up to Jan 2, 20:46 UTC passed, on `9da8c59` |
 | The live site | The owner tried it on Dec 31 and found eight things to correct (as noted in #73, below) |
-| The change on a restored copy of live (step 2) | **No result recorded** |
+| The change on a restored copy of live (step 2) | The owner confirmed it with a "yes", as the session notes of that day say. **Nobody else saw the output** |
 | The old version on the new database, on live (step 7) | **Not recorded.** It was still open in #70 when that was merged |
-| Number of records before and after, the list of errors, a real phone, Safari, Firefox, a screen reader | **Not recorded** |
+| Number of records before and after | **Not compared, as far as recorded.** The session notes hold one count from that day and do not say whether it is from before or after the change |
+| The list of errors, a real phone, Safari, Firefox, a screen reader | **Not recorded** |
 
 The hourly check asks only `/api/health`: the app answers, the database and the sign-in service answer, and errors are not above normal. It opens no page behind the
 sign-in. GitHub starts it late or skips it: there were four hours between the release and the first run, and about nine between two later ones.
@@ -84,8 +85,8 @@ seconds with 36 submissions and 2 seconds with 40,000. Live has a slower compute
 
 ## Between the database and the app (steps 5 to 8)
 
-The old version works on the new database: its own browser tests ran on it (below). The plan was less than an hour, and no deleting of contacts until step 8. The time of step 5 on live is not
-recorded. This counts again after a rollback of the code:
+The old version works on the new database: its own browser tests ran on it (below). The plan was less than an hour, and no deleting of contacts until step 8. On live it took about
+16 minutes, by the session notes. This counts again after a rollback of the code:
 
 | What happens in the old version | How bad |
 | --- | --- |
