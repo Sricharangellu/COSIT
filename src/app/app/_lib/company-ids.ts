@@ -1,8 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CompanyKind, EmploymentType } from "@/lib/domain";
-import { ReadError } from "@/lib/query";
-import { all } from "../_components/search-data";
+import { ReadError, all } from "@/lib/query";
 import { dbFailure } from "./action-helpers";
 
 /** The same company in other words: "Example Labs, Inc." and "example labs". As company_key() in the database. */

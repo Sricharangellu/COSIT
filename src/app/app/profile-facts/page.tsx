@@ -1,3 +1,4 @@
+import { all } from "@/lib/query";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,7 +8,6 @@ import { requireUser } from "@/lib/auth";
 import { jobSearchEnabled } from "@/lib/env";
 import { FACT_KINDS, FACT_KIND_LABEL, type ProfileFact } from "@/lib/job-search";
 import { addSkills, confirmFact, deleteFact, saveFact } from "../search-actions";
-import { all } from "../_components/search-data";
 
 export const metadata: Metadata = { title: "Skills and experience" };
 

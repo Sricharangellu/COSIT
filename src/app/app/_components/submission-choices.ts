@@ -1,7 +1,7 @@
+import { all } from "@/lib/query";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Company, Contact } from "@/lib/types";
-import { all } from "./search-data";
 
 export type CompanyChoice = Pick<Company, "id" | "name" | "kind" | "relationship" | "archived_at">;
 export type ContactChoice = Pick<Contact, "id" | "full_name" | "company_id" | "archived_at">;

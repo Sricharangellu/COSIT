@@ -2,9 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobEvent } from "@/lib/job-search";
 import { logError } from "@/lib/log";
-import { ReadError } from "@/lib/query";
+import { ReadError, all } from "@/lib/query";
 import { historyComplete, mergeTimeline, type LoadedTimeline, type TimelineActivity } from "@/lib/timeline";
-import { all } from "./search-data";
 
 /**
  * Everything that happened to one submission. `supabase` and `userId` come from requireUser(). A failed read gives `failed`, so that the

@@ -1,3 +1,4 @@
+import { all } from "@/lib/query";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge, EmptyState, PageHeader, buttonClass, cn } from "@/components/ui";
@@ -16,7 +17,7 @@ import { FilterChips } from "../_components/filter-chips";
 import { FilterButton, FilterPanel } from "../_components/filter-panel";
 import { countList, loadChoices, loadList, openList, PAGE_SIZE, toParams, type SearchParams } from "../_components/list-data";
 import { ExportLink, ListCount, ListFrame, ListLink, ListPages, ListRows, SortSelect } from "../_components/list-nav";
-import { all, loadMe } from "../_components/search-data";
+import { loadMe } from "../_components/search-data";
 import { PipelineBadge, ScoreBadge, StageBadge } from "../_components/status";
 import { ViewBar } from "../_components/view-bar";
 

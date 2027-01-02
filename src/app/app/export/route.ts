@@ -6,11 +6,10 @@ import { jobSearchEnabled } from "@/lib/env";
 import { BY_PERSON, EXPORT_TABLES, readme, rowsToCsv, type Row } from "@/lib/export";
 import { logError } from "@/lib/log";
 import type { ResumeVersion } from "@/lib/job-search";
-import { must } from "@/lib/query";
+import { all, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
 import { safeFileName, zip, type ZipEntry } from "@/lib/zip";
-import { all } from "../_components/search-data";
 
 /** Downloads everything in the person's own workspace as one ZIP. Sent piece by piece: hosts limit the size of other answers. */
 export async function GET() {

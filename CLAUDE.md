@@ -61,6 +61,7 @@ holds the order of work and the open decisions.
 | What should it do, for whom | `docs/product/PRD.md` |
 | What comes next, what is missing, what is undecided | `docs/product/ROADMAP.md` |
 | How is it built, tested and deployed | `docs/architecture/EDD.md` |
+| Which module owns a file or table, and how others use it | `docs/architecture/MODULES.md` |
 | Tables, roles, rules for a new table | `docs/architecture/DATABASE_SCHEMA.md` |
 | What is done, next and broken | `docs/product/PROJECT_STATUS.md` |
 | Why is it like this | `docs/decisions/DECISIONS.md` |
@@ -87,6 +88,7 @@ middleware lives in **`src/proxy.ts`** (exporting `proxy`, not `middleware`). Co
 npm run dev          # next dev (Turbopack)
 npm run build        # next build
 npm run lint         # eslint (flat config, eslint-config-next)
+npm run boundaries   # modules use each other only through what they open (docs/architecture/MODULES.md)
 npm run typecheck    # tsc --noEmit
 npm test             # vitest run — unit tests, src/**/*.test.ts only
 npm run test:db      # applies migrations to a throwaway DB + runs the SQL tests (needs local Postgres 15+)
@@ -94,7 +96,7 @@ npm run build:test && npm run test:e2e   # browser tests (also need Playwright a
 # npm run dev hides the company side, as at launch. COSIT_COMPANIES=on npm run dev shows it
 ```
 
-- **Full local gate (matches CI):** `npm run lint && npm run typecheck && npm test && npm run build`,
+- **Full local gate (matches CI):** `npm run lint && npm run boundaries && npm run typecheck && npm test && npm run build`,
   then `PGHOST=localhost PGUSER=postgres npm run test:db`.
 - **Single unit test:** `npx vitest run src/lib/validation.test.ts` (or `-t "<name>"` for one case).
 - `test:db` (`scripts/test-db.sh`) connects via standard `PG*` env vars as a superuser, creates a
@@ -245,6 +247,8 @@ tools must read them. What matters most:
   in the database is the real boundary between people and workspaces. Never use a service-role key.
 - **Input and errors:** validate all input with Zod. Never hide a failure.
 - **Database:** add first and remove in a later release, so that the running version keeps working.
+- **Modules:** never query another module's table or import its private files. CI refuses new cases in the usual forms; the review looks for the rest. See `docs/architecture/MODULES.md`.
+- **Reviewed by hand:** changes to sign-in and access, money, migrations and transactions. The pull request names those files, and the owner reads them before the merge.
 - **Reuse first:** search `src/components/`, `src/lib/` and the installed packages. Ask before adding a dependency.
 - **Interface:** reuse the existing look. Check phone width, keyboard, contrast, and the empty and error states. No decorative gradients,
   cards inside cards or filler text.

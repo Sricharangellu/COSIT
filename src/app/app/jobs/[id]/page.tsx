@@ -1,4 +1,4 @@
-import { maybe, must } from "@/lib/query";
+import { all, maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { cache } from "react";
@@ -29,7 +29,7 @@ import { createSubmission } from "../../submission-actions";
 import { JobFields } from "../../_components/job-fields";
 import { SubmissionFields } from "../../_components/submission-fields";
 import { MatchCard, RequirementsCard, type SavedScore } from "../../_components/match-card";
-import { all, loadMe } from "../../_components/search-data";
+import { loadMe } from "../../_components/search-data";
 import { loadVersionOptions, suggestResume, type Suggestion } from "../../_components/resume-data";
 import { Timeline } from "../../_components/timeline";
 import { DuplicateQuestion } from "../../_components/duplicate-question";

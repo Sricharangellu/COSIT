@@ -3,11 +3,10 @@ import { cache } from "react";
 import { requireUser } from "@/lib/auth";
 import type { Interview } from "@/lib/interviews";
 import { logError } from "@/lib/log";
-import { ReadError, maybe, must } from "@/lib/query";
+import { ReadError, all, maybe, must } from "@/lib/query";
 import type { RouteRow } from "@/lib/submission-rules";
 import type { Company, Contact, Job, Submission, Task } from "@/lib/types";
 import { loadVersionOptions, type VersionOption } from "../../_components/resume-data";
-import { all } from "../../_components/search-data";
 import { loadChoices } from "../../_components/submission-choices";
 import { loadTimeline } from "../../_components/timeline-data";
 

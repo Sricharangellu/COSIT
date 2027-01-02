@@ -1,10 +1,11 @@
+import { all } from "@/lib/query";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ListDef, ListState } from "@/lib/filters";
 import { bestFirst, withScores, type Me, type Posting } from "@/lib/job-score";
 import type { JobListRow } from "@/lib/types";
 import { loadAll } from "./list-data";
-import { all, POSTING } from "./search-data";
+import { POSTING } from "./search-data";
 
 // The match of jobs in a list. It is worked out here and not in the database, so the page and its file share this.
 

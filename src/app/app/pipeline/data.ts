@@ -1,3 +1,4 @@
+import { all } from "@/lib/query";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SENT_TO_CLIENT } from "@/lib/domain";
@@ -7,7 +8,6 @@ import { stagesShown, type Stage } from "@/lib/stages";
 import { alertsOf } from "../_components/alerts";
 import type { BoardCard } from "../_components/board-card";
 import { loadColumns } from "../_components/list-data";
-import { all } from "../_components/search-data";
 
 /** Cards that a column shows. The table shows the rest. */
 export const COLUMN_SIZE = 25;

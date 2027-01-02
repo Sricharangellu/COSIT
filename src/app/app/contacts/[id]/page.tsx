@@ -1,4 +1,4 @@
-import { maybe } from "@/lib/query";
+import { all, maybe } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
 import { Fragment, cache } from "react";
@@ -16,7 +16,6 @@ import { ActivityLog } from "../../_components/activity-log";
 import { ArchiveControl } from "../../_components/archive-control";
 import { loadCompanyChoices } from "../../_components/company-data";
 import { ContactFields } from "../../_components/contact-fields";
-import { all } from "../../_components/search-data";
 import { SUBMISSION_ROW, SubmissionRows, type SubmissionRow } from "../../_components/submission-rows";
 import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
