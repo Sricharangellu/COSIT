@@ -91,6 +91,60 @@ await runInBrowser(
       }
     });
 
+    await part("an old form does not overwrite what another tab saved, and gives back what was typed", async () => {
+      const company = await insert("companies", { name: "Two Tabs", kind: "vendor", notes: "First", phone: "1" });
+      const form = formWith("Save changes");
+      const notes = form.getByLabel("Notes", { exact: true });
+      const stored = async () => (await sql("select notes, phone, location from public.companies where id = $1", [company]))[0];
+      await open(`/app/companies/${company}`);
+      await ann.getByText("Edit company details").click();
+      await notes.fill("Mine");
+      await form.getByLabel("Location", { exact: true }).fill("Plano, TX");
+      await sql("update public.companies set notes = 'Newer', phone = '2' where id = $1", [company]);
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await form.getByText("Changed elsewhere after you opened this form: Notes and Phone.").waitFor();
+      assert.deepEqual(await stored(), { notes: "Newer", phone: "2", location: null });
+      await shot(ann, "records-9-changed-elsewhere");
+      assert.deepEqual([await notes.inputValue(), await form.getByLabel("Phone", { exact: true }).inputValue()], ["Newer", "2"], "the form shows the newer values");
+      assert.equal(await form.getByLabel("Location", { exact: true }).inputValue(), "Plano, TX", "and keeps what was typed elsewhere");
+      const typed = form.getByRole("region", { name: "What you typed" });
+      assert.match(await typed.innerText(), /Notes\s+Mine/);
+      await notes.fill("Newer, and mine");
+      await typed.waitFor(); // still there while typing
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await form.getByText("Saved.", { exact: true }).waitFor();
+      assert.deepEqual(await stored(), { notes: "Newer, and mine", phone: "2", location: "Plano, TX" });
+      assert.equal(await typed.count(), 0);
+      // Another action on the page brings the newer values in, without a message. The next save must still not undo them.
+      await notes.fill("Older text");
+      await sql("update public.companies set notes = 'Newest' where id = $1", [company]);
+      const logging = formWith("Log it");
+      await logging.getByLabel("What happened").fill("Called about tabs");
+      await logging.getByRole("button", { name: "Log it" }).click();
+      await logging.getByText("Logged.", { exact: true }).waitFor();
+      await form.getByLabel("Location", { exact: true }).fill("Austin, TX");
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await form.getByText("Saved.", { exact: true }).waitFor();
+      assert.deepEqual(await stored(), { notes: "Newest", phone: "2", location: "Austin, TX" });
+    });
+
+    await part("the client of a submission that was sent cannot be deleted, and the page says why", async () => {
+      const client = await insert("companies", { name: "Kept Client", kind: "client" });
+      const job = await insert("jobs", { title: "Kept client job", end_client_id: client });
+      await open(`/app/companies/${client}`);
+      await ann.getByText("Edit company details").click();
+      const remove = ann.getByRole("button", { name: "Delete", exact: true });
+      await remove.last().click();
+      await insert("submissions", { job_id: job, status: "submitted", submitted_at: "2026-01-06T18:00:00Z" }); // sent in another tab
+      await ann.locator("form").filter({ hasText: "Delete Kept Client?" }).getByRole("button", { name: "Delete", exact: true }).click();
+      await shows(/^Nothing was deleted\. This company is the client of a submission that was sent/);
+      await open(`/app/companies/${client}`);
+      await ann.getByText("Edit company details").click();
+      await shows("This is the client of a submission that was sent, so it cannot be deleted. Archive it instead.");
+      assert.equal(await remove.count(), 0);
+      assert.equal((await sql("select end_client_id from public.jobs where id = $1", [job]))[0].end_client_id, client);
+    });
+
     await part("a rate of only $ is refused and the saved one stays", async () => {
       await open("/app/settings");
       const form = formWith("Save profile");

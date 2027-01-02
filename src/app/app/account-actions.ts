@@ -1,6 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
+import { tooManyTries } from "@/lib/auth-limit";
 import { logError } from "@/lib/log";
 import { cookielessClient } from "@/lib/password-reset";
 import { changePasswordSchema, parseForm, type FormState } from "@/lib/validation";
@@ -15,6 +16,8 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
   const { supabase, user } = await requireUser();
   const parsed = parseForm(changePasswordSchema, formData);
   if (parsed.error) return parsed.error;
+  const refused = await tooManyTries("password", user.id);
+  if (refused) return refused;
   const { current_password, password } = parsed.data;
 
   // Supabase only checks the current password if a setting in its dashboard is on, so check it here as well.

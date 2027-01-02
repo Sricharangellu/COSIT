@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { tooManyTries } from "@/lib/auth-limit";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
@@ -19,6 +20,8 @@ import {
 export async function signIn(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(signInSchema, formData);
   if (parsed.error) return parsed.error;
+  const refused = await tooManyTries("sign_in", parsed.data.email);
+  if (refused) return refused;
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
@@ -34,6 +37,8 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
 export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(signUpSchema, formData);
   if (parsed.error) return parsed.error;
+  const refused = await tooManyTries("sign_up", parsed.data.email);
+  if (refused) return refused;
   const supabase = await createClient();
   const origin = (await headers()).get("origin") ?? env.siteUrl();
   const next = safeNext(formData.get("$next"));
@@ -59,6 +64,8 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
 export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(forgotPasswordSchema, formData);
   if (parsed.error) return parsed.error;
+  const refused = await tooManyTries("reset", parsed.data.email);
+  if (refused) return refused;
   const origin = (await headers()).get("origin") ?? env.siteUrl();
   const failure = await sendResetLink(parsed.data.email, origin);
   // Same message whether the email exists or not, and whether or not sending failed: Supabase's "too soon" answer
@@ -75,6 +82,8 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
 export async function updatePassword(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(resetPasswordSchema, formData);
   if (parsed.error) return parsed.error;
+  const refused = await tooManyTries("reset_link", null);
+  if (refused) return refused;
   const { password, access_token, refresh_token } = parsed.data;
   const failure = await setNewPassword({ access_token, refresh_token }, password);
   if (!failure) return { ok: true };
