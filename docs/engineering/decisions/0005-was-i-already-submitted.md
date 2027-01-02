@@ -81,4 +81,6 @@ It needs the view `submission_list` from `20261230200000_search_and_views.sql`.
 - Speed: 5,000 submissions, last page of 1,000, with the access rules: 12 ms in a local database.
 - Code review, round 1: changes requested, one High (names with "&" got a false "no"). QA: accepted, one Medium (C# and C++ counted as one client). Both, and the Medium and Low findings, are
   corrected with tests, except two Low ones: a client name over 100 characters is only "maybe", and with text of double size the Submissions page scrolls 22 px sideways at 320 px.
+- Runs on Jan 2, 2027: lint, typecheck, build, all unit tests, `npm run test:db`, and the browser suites `submitted`, `search`, `submission-page`, `filters`, `interface`, `phone`, `records`, `submissions`. Passed.
+  `filters` stops when screenshots are switched on, and passes without them, as in CI.
 - Not checked: the live database, real data, screen readers, browsers other than Chromium.

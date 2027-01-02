@@ -36,6 +36,8 @@ function Row({ s, timeZone, from, client }: { s: SubmittedRow; timeZone: string;
   );
 }
 
+const Left = ({ of }: { of: number }) => (of > MOST ? <p className="mt-2 text-sm text-slate-600">These are the first {MOST} of {of}.</p> : null);
+
 function Groups({ title, groups, timeZone, from, most = MOST }: { title?: string; groups: SubmittedGroup<SubmittedRow>[]; timeZone: string; from: string; most?: number }) {
   if (!groups.length) return null;
   const rows = groups.flatMap((g) => [...g.sent, ...g.unknown, ...g.unsent]);
@@ -45,7 +47,7 @@ function Groups({ title, groups, timeZone, from, most = MOST }: { title?: string
       <ul className="mt-1 divide-y divide-slate-100">
         {rows.slice(0, most).map((s) => <Row key={s.id} s={s} timeZone={timeZone} from={from} client />)}
       </ul>
-      {rows.length > most && most === MOST ? <p className="mt-2 text-sm text-slate-600">These are the first {MOST} of {rows.length}.</p> : null}
+      {most === MOST ? <Left of={rows.length} /> : null}
     </div>
   );
 }
@@ -118,6 +120,7 @@ function Rest({ answer, q, sure, ...shared }: { answer: Answer<SubmittedRow>; q:
               <div className="mt-2">
                 <Details plain summary={answer.noClient.length === 1 ? "Show it" : "Show them"}>
                   <ul className="divide-y divide-slate-100">{answer.noClient.toReversed().slice(0, MOST).map((s) => <Row key={s.id} s={s} {...shared} />)}</ul>
+                  <Left of={answer.noClient.length} />
                 </Details>
               </div>
             </div>

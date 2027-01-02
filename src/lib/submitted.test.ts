@@ -18,6 +18,7 @@ it("knows one client under names written differently", () => {
   for (const name of ["example labs", "Example Labs, Inc.", "EXAMPLE LABS LLC", "The Example Labs Co., Ltd.", "Example-Labs Incorporated", "Ｅxample Labs", "Examplé Labs"]) expect(clientKey(name), name).toBe("examplelabs");
   expect(clientKey("EY LLP")).toBe(clientKey("EY"));
   for (const [a, b] of [["Smith & Jones", "Smith and Jones"], ["P & G", "P&G"], ["AT&T", "AT & T"], ["Smith&Jones", "Smith + Jones"], ["JPMorgan Chase & Co.", "JPMorgan Chase"], ["Example and Company", "Example"]]) expect(clientKey(a), a).toBe(clientKey(b));
+  expect(clientKey("AND Example")).not.toBe(clientKey("Example"));
   expect([clientKey("C++ Labs"), clientKey("C# Labs")]).toEqual(["c++labs", "c#labs"]);
   expect(["Inc", "The Limited", "株式会社例"].map(clientKey)).toEqual(["inc", "limited", "株式会社例"]);
   expect(clientKey("कि")).not.toBe(clientKey("कु")); // vowel signs are part of the word

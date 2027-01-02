@@ -32,8 +32,7 @@ function clientWords(name: string): string[] {
   let rest = plain(name).replace(/^the +/, "");
   while (LEGAL.test(rest)) rest = rest.replace(LEGAL, "");
   const words = rest.match(/[\p{L}\p{N}\p{M}]+([+#]+(?![\p{L}\p{N}]))?/gu) ?? [];
-  const named = words.filter((w) => w !== "and");
-  return named.length ? named : words;
+  return words.filter((w, i) => i === 0 || w !== "and"); // "AND Example" is a name of its own
 }
 /** Wider than company_key() in the database: here a person looks at every match, and nothing is merged. Empty: no name to compare. */
 export const clientKey = (name: string | null) => clientWords(name ?? "").join("");
@@ -159,7 +158,7 @@ export function submittedVerdict<T>(a: SubmittedAnswer<T>, typed: string): { sur
   }
   if (unclear) return { sure: "maybe", text: unclear };
   const close = [...a.sameClient, ...a.similar];
-  if (sum(close, "unknown")) return { sure: "maybe", text: `COSIT cannot tell. Nothing for "${typed}" is recorded as sent, but a closed submission below has no date sent.` };
+  if (sum(close, "unknown")) return { sure: "maybe", text: `COSIT cannot tell. Nothing for "${typed}" is recorded as sent, but a closed submission that may be for it has no date sent.` };
   if (exact.length) return { sure: "no", text: `Not sent to "${typed}" yet, as far as COSIT knows.` };
   if (close.length) return { sure: "no", text: `Nothing for "${typed}" is recorded as sent. Check the similar ones below.` };
   return { sure: "no", text: `No submission for "${typed}" is recorded in COSIT.` };
