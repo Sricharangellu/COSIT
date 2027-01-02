@@ -419,6 +419,16 @@ describe("what a check changes in the stored result", () => {
     for (const exclusion of ["auto_submitted", "bulk"] as const) expect(merged([signedBefore], person(omar, { exclusion }))).toMatchObject(all);
     expect(merged([signedBefore], person(omar, { exclusion: "known_sender" }))).toMatchObject({ exclusion: "known_sender" });
   });
+  it("passes the details of an address on when the person now uses another one more", () => {
+    const before = person(omar, { name: "Omar Diaz", title: "Recruiter", titleSource: "signature", company: "Northpeak Staffing", companySource: "signature", phone: "(555) 010-7150" });
+    const [first, second] = mergeChecks([before], [person("odiaz@northpeak.com", { name: "Omar Diaz" }), person(omar, { name: "Omar Diaz", exclusion: "duplicate" })]);
+    const details = { title: "Recruiter", company: "Northpeak Staffing", phone: "(555) 010-7150" };
+    expect([first, second]).toMatchObject([{ ...details, email: "odiaz@northpeak.com", exclusion: null }, { ...details, email: omar, exclusion: "duplicate" }]);
+    expect(merged([second!], person(omar, { name: "Omar Diaz" }))).toMatchObject({ ...details, exclusion: null });
+  });
+  it("leaves out a bulk sender of whom only the sender's name is known", () => {
+    expect(merged([person(omar, { title: "Recruiter", titleSource: "sender_name" })], person(omar, { exclusion: "bulk" }))).toMatchObject({ exclusion: "bulk" });
+  });
   it("gives a new person no company when an earlier colleague signs differently", () => {
     const lee = person("lee@northpeak.com", { company: "Northpeak Staffing", companySource: "known_domain" });
     expect(mergeChecks([signer("Northpeak Solutions")], [signer("Northpeak Staffing", "omar"), lee])[1]).toMatchObject({ company: null });

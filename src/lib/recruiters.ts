@@ -463,9 +463,12 @@ const ONE_PERIOD: readonly (ExclusionReason | null)[] = ["auto_submitted", "bulk
 
 function mergePerson(o: Suggestion, s: Suggestion): Suggestion {
   const seen = { count: s.count, lastAt: s.lastAt, lastSubject: s.lastSubject, youReplied: s.youReplied, unread: s.unread };
-  if (s.exclusion) return !o.exclusion && ONE_PERIOD.includes(s.exclusion) && (o.title || o.phone || ownWords(o)) ? { ...o, ...seen } : s;
-  // Left out because of an opened text stays so until a text is opened again. Any other reason is checked anew each time.
-  if (o.exclusion) return (o.exclusion === "content" || o.exclusion === "bulk") && s.unread ? { ...o, ...seen } : s;
+  const known = (o.title && o.titleSource !== "sender_name") || o.phone || ownWords(o);
+  // The other address of this person gets these details: see mergeChecks().
+  if (s.exclusion === "duplicate" && known && (!o.exclusion || o.exclusion === "duplicate")) return { ...o, ...seen, exclusion: "duplicate" };
+  if (s.exclusion) return !o.exclusion && ONE_PERIOD.includes(s.exclusion) && known ? { ...o, ...seen } : s;
+  // These two can come from an opened text, so they stay until a text is opened again. Any other reason is checked anew each time.
+  if (o.exclusion && o.exclusion !== "duplicate") return (o.exclusion === "content" || o.exclusion === "bulk") && s.unread ? { ...o, ...seen } : s;
   const title = s.title && (s.titleSource !== "sender_name" || !o.title) ? s : o;
   const company = !ownWords(s) && ownWords(o) ? o : s;
   const kind = ORDER[o.kind] < ORDER[s.kind] ? o : s;
@@ -490,6 +493,10 @@ export function mergeChecks(old: Suggestion[], found: Suggestion[]): Suggestion[
     const guess = !ownWords(m) && m.companySource !== "saved_company" && !KNOWN_DOMAINS.has(siteOfEmail(m.email));
     return guess ? { ...m, company: null, companySource: null } : m;
   });
+  for (const d of merged.filter((m) => m.exclusion === "duplicate")) {
+    const i = merged.findIndex((m) => !m.exclusion && samePerson(m, d));
+    if (i >= 0) merged[i] = mergePerson({ ...d, exclusion: null }, merged[i]!);
+  }
   return withColleagues([...merged, ...before.values()]).slice(0, merged.length);
 }
 
