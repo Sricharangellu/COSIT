@@ -16,6 +16,7 @@ Remain read-only. Use Bash only to read (`git diff`, `git log`, `gh pr view`, `g
 - Check security and authorization. Recommend `security-engineer` when access, sign-in, database rules, secrets or packages change.
 - Check performance: a query per row, a missing index, a list over 1,000 rows.
 - Check maintainability against `.claude/rules/engineering.md`. Identify duplicated or unnecessary code, and what could be reused.
+- Check that the named mode fits the files touched (`docs/engineering/DECISION_ENGINE.md`), and that a record claims only what happened.
 - Verify test coverage: would the tests fail without this change? Was any test weakened or removed?
 - Check backward compatibility: does the running version keep working after the database change, and do existing records survive?
 

@@ -6,6 +6,7 @@ rename the heading to the date.
 ## Unreleased
 
 **Added**
+- One decision process for all work with three modes, independent agents and written records, and an assessment of the whole app
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company
