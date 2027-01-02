@@ -209,8 +209,8 @@ function Panel({ view, onChoose, again }: { view: View; onChoose: (e: MouseEvent
   ));
 }
 
-/** The field of the search page. Without scripts it is a plain form that opens the page again. */
-export function SearchPageForm({ q }: { q: string }) {
+/** The field of the search page. `ask`: it asks "Was I already submitted?" and goes on asking that. Without scripts it is a plain form that opens the page again. */
+export function SearchPageForm({ q, ask }: { q: string; ask?: boolean }) {
   const field = useRef<HTMLInputElement>(null);
   const sent = useRef(q);
   const [offline, setOffline] = useState(false);
@@ -231,8 +231,9 @@ export function SearchPageForm({ q }: { q: string }) {
         else sent.current = searchText(field.current?.value);
       }}
     >
+      {ask ? <input type="hidden" name="ask" value="submitted" /> : null}
+      <label htmlFor={FIELD} className={ask ? "mb-1 block text-sm font-medium text-slate-700" : "sr-only"}>{ask ? "Client name or reference ID" : "Search everything"}</label>
       <div className="flex gap-2">
-        <label htmlFor={FIELD} className="sr-only">Search everything</label>
         <Input
           ref={field}
           id={FIELD}
@@ -242,10 +243,10 @@ export function SearchPageForm({ q }: { q: string }) {
           maxLength={SEARCH_LENGTH}
           autoComplete="off"
           autoFocus={!q}
-          placeholder="Search jobs, vendors, recruiters…"
+          placeholder={ask ? undefined : "Search jobs, vendors, recruiters…"}
           aria-keyshortcuts="Control+K Meta+K"
         />
-        <button type="submit" className={buttonClass.primary}>Search</button>
+        <button type="submit" className={buttonClass.primary}>{ask ? "Check" : "Search"}</button>
       </div>
       {offline ? <p role="alert" className="mt-2 text-sm text-red-700">{OFFLINE}</p> : null}
     </Form>

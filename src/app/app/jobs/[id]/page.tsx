@@ -1,7 +1,7 @@
 import { maybe, must } from "@/lib/query";
 import { getTimeZone } from "@/lib/request-timezone";
 import Link from "next/link";
-import { cache } from "react";
+import { Suspense, cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -36,6 +36,7 @@ import { DuplicateQuestion } from "../../_components/duplicate-question";
 import { ActivityLog } from "../../_components/activity-log";
 import { SeenField } from "../../_components/seen-field";
 import { TaskForm, TaskList } from "../../_components/task-list";
+import { SentToClient } from "../../_components/submitted-answer";
 import { StageMenu } from "../../_components/stage-menu";
 import { PipelineBadge } from "../../_components/status";
 import { loadChoices } from "../../_components/submission-choices";
@@ -171,6 +172,13 @@ export default async function JobPage({ params }: Props) {
             other.
           </p>
         </div>
+      ) : null}
+
+      {/* After the page itself: it waits for nothing here. */}
+      {job.end_client ? (
+        <Suspense>
+          <SentToClient client={job.end_client} jobId={id} companies={companies} />
+        </Suspense>
       ) : null}
 
       {search ? <MatchCard match={search.match} saved={search.saved} stage={job.stage} timeZone={timeZone} /> : null}

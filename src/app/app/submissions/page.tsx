@@ -4,6 +4,7 @@ import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { chipsOf, cleared, ignoredText, listHref, sortOptions, without, writeList, type ListState } from "@/lib/filters";
 import { SUBMISSION_LIST, SUBMISSION_READ, type SubmissionRow } from "@/lib/list-defs";
+import { submittedHref } from "@/lib/submitted";
 import { getTimeZone } from "@/lib/request-timezone";
 import { dayKey } from "@/lib/timezone";
 import { viewQuery } from "@/lib/views";
@@ -35,7 +36,12 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   const header = (
     <PageHeader
       title="Submissions"
-      description="Every submission and direct application. A new one starts at its job: choose the job, then add the vendor."
+      description={
+        <>
+          Every submission and direct application. A new one starts at its job: choose the job, then add the vendor.{" "}
+          <Link href={submittedHref()} className="text-indigo-700 underline">Was I already submitted?</Link>
+        </>
+      }
       action={<Link href="/app/jobs" className={buttonClass.primary}>Add a submission</Link>}
     />
   );
