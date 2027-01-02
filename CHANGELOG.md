@@ -7,6 +7,7 @@ rename the heading to the date.
 
 **Added**
 - One decision process for all work with three modes, independent agents and written records, and an assessment of the whole app
+- Each pull request names its decision mode, and a check refuses a Standard or Critical one without a filled-in record. Roles name the skills they read
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company

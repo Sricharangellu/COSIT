@@ -218,6 +218,7 @@ Use the phases a task needs. A small fix needs C, D and F. The whole path, with 
 This is permanent, for planning, design, code, tests, merges and releases alike. Before the work starts, name its mode: **Fast**, **Standard** or **Critical**. The files it touches set the lowest one. Standard and Critical need independent
 votes, a debate, an evaluator who proposed nothing, and a record in `docs/engineering/decisions/`. Critical adds a red team and the owner's yes.
 Run it with `/decide`. The six methods, the scoring, the smallest set of agents and the limits are in `docs/engineering/DECISION_ENGINE.md`. No vote or score replaces the four controls. Record only what really happened.
+The pull request names the mode and the record, and the check "Decision form" looks for both. Section 6 of that page says what is enforced and what is only an instruction.
 
 ## 6. Ways to work together
 

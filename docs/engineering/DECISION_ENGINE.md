@@ -18,12 +18,14 @@ the work the mode can only go up.
 | Mode | For | Lowest mode for a change that touches |
 | --- | --- | --- |
 | **Fast** | A small bug, wording, a small interface or code cleanup, a simple validation. Easy to undo | Everything not named below |
-| **Standard** | A feature, a screen or flow, business rules, an integration, speed, a database addition: also a new table with the usual policies | `supabase/`, packages, `.github/`, `.claude/`, `CLAUDE.md`, `scripts/`, `next.config.ts`, the privacy page, `src/lib/gmail*`, the link reader |
-| **Critical** | Major architecture, security architecture, who can see or change what, sign-in, workspaces, sensitive customer data, billing, moving or deleting data, a new way into COSIT from outside, production and its infrastructure, a change that breaks a running version | Existing access policies and grants, `vercel.json` and its guard script, `src/proxy.ts`, `src/lib/supabase/`, `src/lib/auth.ts`, `src/lib/workspace.ts`, `src/app/auth/`, token handling, destructive migrations, every release |
+| **Standard** | A feature, a screen or flow, business rules, an integration, speed, a database addition: also a new table with the usual policies | `supabase/`, `package.json`, `package-lock.json`, `.github/`, `.claude/`, `CLAUDE.md`, `scripts/`, `next.config.ts`, `src/app/privacy/`, `src/lib/gmail*`, `src/lib/link-reader/` |
+| **Critical** | Major architecture, security architecture, who can see or change what, sign-in, workspaces, sensitive customer data, billing, moving or deleting data, a new way into COSIT from outside, production and its infrastructure, a change that breaks a running version | `vercel.json`, `scripts/vercel-ignore.sh`, `src/proxy.ts`, `src/lib/supabase/`, `src/lib/auth.ts`, `src/lib/workspace.ts`, `src/app/auth/`, `src/app/(auth)/`, `src/app/app/account-actions.ts`. Also, though no path shows it: existing access policies and grants, token handling, destructive migrations, every release |
 
-- Correcting a fact or a typo in one of these files is Fast.
+- Correcting a fact, a typo or one harmless line in one of these files may go lower: `Mode: Fast, because <reason>`, or `Mode: Standard, because <reason>` for a Critical path.
+  The reviewer accepts or refuses the reason.
 - A question, a status report, or repeating a step that was already decided needs no mode.
-- **When the live site is broken,** follow `/incident-response`. Going back a version needs only the owner's yes. The record is written afterwards.
+- **When the live site is broken,** follow `/incident-response`. Going back a version needs only the owner's yes. The record is written afterwards. The pull request of the fix, a `hotfix/*` branch or a
+  revert into `main`, says `Mode: Incident` and `Record follows: <card or issue>`.
 - A task that follows an approved record uses that record. It needs a new decision only where it departs from it.
 
 ## 2. Who takes part
@@ -78,7 +80,7 @@ Going over a limit needs a reason in the record. If the limit is reached without
 | 5. Scores, if two or more options are still open | | Yes | Yes |
 | 6. The lead decides, or sends it back | Yes | Yes | Yes |
 | 7. The owner's yes | For the merge | For the plan of a substantial feature, for the merge, and as `CLAUDE.md` section 12 says | For the decision, and again for each live step |
-| 8. Record | The pull request | [A record](decisions/README.md) | A record, and a release page for a release |
+| 8. Mode and record in the pull request | `Mode: Fast` | `Mode: Standard`, and `Record:` with [a record](decisions/README.md) | The same with `Mode: Critical`, and a release page for a release |
 
 Then build, security review where needed, QA, independent code review, documents and release, as in [WORKFLOW.md](WORKFLOW.md).
 
@@ -118,7 +120,19 @@ merge of exactly that commit. Vercel builds it again for production, so "the sam
   project references, settings or personal data. They say "a protection is missing, details with the owner". The details go to the private board, and into
   the record only after the fix is live.
 
-## 6. Keep it useful
+## 6. What is enforced, and what is an instruction
+
+| Enforced by a machine | How far it goes |
+| --- | --- |
+| The check "Decision form" on pull requests: a mode is named, it is not below the table in section 1 without a reason, and a Standard or Critical one links a filled-in record | The form only. Not asked for a mode: Dependabot, `dev` into `test`, and `main` back into another branch. `test` into `main` only has to name a page in `docs/releases/`, and nobody checks by machine that it is the right one. It cannot tell whether a vote took place or a record is true. It does not see changed access rules inside a file |
+| CI: lint, types, tests, build, database and browser tests. "Branch flow": `main` and `test` get pull requests only from the right branch | A red check **blocks nothing until the owner locks `main` and `test`** in GitHub and makes the checks required. `dev` is not locked either |
+| Claude's own stops (`.claude/settings.json`, `.claude/hooks/`): no commit with failing lint or types, no edit of secrets or of migrations on `main`, a question before a push | Only for Claude Code, and not for every way of writing a command |
+
+**Everything else is an instruction that agents follow:** who votes, that votes are independent, debate, red team, evaluator, scores, the owner's yes, and what a record says.
+`code-reviewer` and the owner are the check on that.
+
+## 7. Keep it useful
 
 After the first three Standard or Critical decisions, `/retrospective` compares what the process found with what it cost, and proposes what to
-shorten. Nothing checks the records automatically yet. Until then `code-reviewer` checks that the mode fits the files touched.
+shorten. It also counts the pull requests with "because". If most are for one path, the table in section 1 changes, and `scripts/check-decision.mjs` with it.
+`code-reviewer` checks that the mode fits what the change does.
