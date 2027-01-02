@@ -36,7 +36,7 @@ The module decides, not the folder: `/app` and `/w/<id>` show the same tables to
 | `no module` or `no module owns it` | Add the file or the table to the map |
 | `No longer true` | Well done. `node scripts/check-boundaries.mjs --prune` |
 
-`known.json` lists the crossings from before the check, with how often each occurs in a file. Nothing may be added, not even in exchange for another line: CI compares it with the branch the pull request goes into. A renamed file keeps its lines.
+`known.json` lists the crossings from before the check, with how often each occurs in a file. Nothing may be added, not even in exchange for another line: CI compares it with the branch the pull request goes into. A renamed file keeps its own lines. Renaming a private file that others import does not: give it an open file first.
 Take out the ones in the files you change anyway.
 
 ## Shared helpers
@@ -55,6 +55,7 @@ Take out the ones in the files you change anyway.
 - SQL: functions, views and triggers read several modules. That is their purpose, and it is reviewed by hand.
 - A client or a query that is hidden inside a helper, such as a function that takes the name of a table.
 - A query written in an unusual way: `const { from } = supabase`, a direct call to the REST address, or a write on a query that was stored first (it counts as a read).
+- A join through a column, `job:job_id(title)`, when the columns stand in a constant.
 - More names from a private file that is in `known.json` for this file already.
 - A wider map. Adding to `open` or `joins` passes, so the pull request gives the reason and the reviewer checks it.
 - A helper that exists already under another name.

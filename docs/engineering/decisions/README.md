@@ -1,7 +1,7 @@
 # Decision records
 
 One page for each Standard or Critical decision, made as [DECISION_ENGINE.md](../DECISION_ENGINE.md) says. Copy [TEMPLATE.md](TEMPLATE.md) to
-`<next number>-<name>.md` and add a line here. A record shows **how** a choice was made. [DECISIONS.md](../../decisions/DECISIONS.md) stays the short
+`<next number>-<name>.md` (or the date instead of the number, when several branches are open) and add a line here. A record shows **how** a choice was made. [DECISIONS.md](../../decisions/DECISIONS.md) stays the short
 list of **what** holds, and links here. Old records are not rewritten: a new one replaces them. Only the approval, status and evidence lines are kept up to date.
 
 | No. | Decision | Mode | Status |
