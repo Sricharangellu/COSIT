@@ -10,6 +10,9 @@ rename the heading to the date.
 - Tasks on the dashboard and the page Tasks say which submission, job, contact or company they are about, with a link
 - The dashboard counts overdue tasks too, beside the overdue follow-up dates of submissions
 - Browser tabs show the name of the job, the contact or the company
+- Delete your account yourself on Settings, with your password: at once, with everything in it, and for good. COSIT then asks Google to end its access to your
+  Gmail. An account that is or was in a company's workspace is not deleted by the button; the page says whom to write to
+- The privacy page says how to delete an account, what stays after that, and what a company keeps
 
 **Fixed**
 - "Suggested from Gmail" opens with what earlier checks found and reads Gmail only at your first visit after connecting it and when you press "Apply". The privacy page says so. Before, each visit read it again, and two within a minute failed
@@ -17,6 +20,9 @@ rename the heading to the date.
 - The history of a job names the stage a submission had, such as "RTR pending", instead of "New opportunity", from the changes it recorded. A deleted one that was not sent says "not sent"
 - Settings says "No complete sync since you connected Gmail" instead of "never", because emails of saved suggestions can be logged already
 - A suggested contact gets the company that a colleague at the same address signs with. Names that do not resemble the address are ignored, and different names leave it empty
+
+**Database**
+- One more change, `20270102020000_delete_my_account.sql`, after all others. It goes before the app or together with it, because the privacy page promises the button
 
 ## Dec 31, 2026: submissions table, vendors and search
 
@@ -53,9 +59,6 @@ rename the heading to the date.
   is now "Vendors" in the menu, and "Profile" is "Settings", there and on the pages
 - A job shows its reference ID, pay, skills, the day it was added and its history, with who and when, also with `COSIT_JOB_SEARCH` off.
   The history has the main steps of each submission, with a link to it. The details stay on the page of the submission
-- Delete your account yourself on Settings, with your password: at once, with everything in it, and for good. COSIT then asks Google to end its access to your
-  Gmail. An account that is or was in a company's workspace is not deleted by the button; the page says whom to write to
-- The privacy page says how to delete an account, what stays after that, and what a company keeps
 
 **Fixed**
 - An edit form that was open for a while no longer overwrites what was saved elsewhere since then. COSIT names the fields, shows the newer text and keeps
@@ -71,9 +74,8 @@ rename the heading to the date.
 - A status chosen while the page is still loading is no longer lost
 
 **Database**
-- Three more changes, after the six below: `20270102000000_keep_sent_companies.sql`, `20270102010000_auth_limits.sql` and
-  `20270102020000_delete_my_account.sql`. The app works with and without the first two. Release the app first or together with them. The third one goes
-  before the app or together with it, because the privacy page promises the button
+- Two more changes, after the six below: `20270102000000_keep_sent_companies.sql` and `20270102010000_auth_limits.sql`. The app works with and without them.
+  Release the app first or together with them
 - Sign-in limits: COSIT can refuse too many tries to sign in, sign up, or reset or change a password. **Off** until the owner switches them on with the new
   setting `AUTH_LIMIT_KEY` and one statement in the database (`docs/engineering/RUNBOOK.md`)
 - Six changes, **before** the app, in one step with `supabase/release/submissions_apply.sql`: `20261227000000_job_search.sql`,
