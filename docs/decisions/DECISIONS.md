@@ -2,7 +2,8 @@
 
 Choices that shape the code, newest first. Add one when a choice is hard to undo or someone will ask why. Do not rewrite old
 entries: add a new one that replaces it. Entries marked *recorded later* were read from the code on Dec 23, 2026. "In the draft" means built that way,
-while the owner still has to approve the merge and the release.
+while the owner still has to approve the merge and the release. What the entries of Dec 30 and 31, 2026 call "the draft" is live
+since [Dec 31, 2026](../releases/2026-12-31-submissions-table.md).
 
 | Date | Decision | Why |
 | --- | --- | --- |

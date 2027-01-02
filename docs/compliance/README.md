@@ -12,15 +12,15 @@ advice. A lawyer should review the [privacy page](../../src/app/privacy/page.tsx
 
 Used in all three files:
 
-- **Live:** on the live site today, or in its database. That is `main` at `1dfdf63`, released on
-  [Dec 29, 2026](../releases/2026-12-29-monitoring-gmail.md).
-- **Draft:** built and merged into `dev`, not live: the submissions table, vendors, search, saved views and the link reader, with their database changes.
+- **Live:** on the live site today, or in its database. That is `main` at `9da8c59`, released on
+  [Dec 31, 2026](../releases/2026-12-31-submissions-table.md).
+- **Draft:** built and merged into `dev`, not live: the limits on sign-in tries.
 - **Switched off:** built, but hidden by a setting: the job search (`COSIT_JOB_SEARCH`) and the company side (`COSIT_COMPANIES`).
   For the company side this hides only the pages: see [DATA.md](DATA.md#company-features).
 - **Planned:** not built.
 - **Owner must confirm:** the repository cannot prove it.
 
-The live database has the versions `20261221000000` to `20261226400000` ([PROJECT_STATUS.md](../product/PROJECT_STATUS.md#live-database)).
+The live database has the versions `20261221000000` to `20261230200000` ([PROJECT_STATUS.md](../product/PROJECT_STATUS.md#live-database)).
 
 Links open the files of the branch you are reading. A file can be newer than what is live.
 
@@ -35,7 +35,7 @@ SOC 2 has nine groups of security criteria, CC1 to CC9. The points below describ
 | | Someone independent watches over the owner | Missing | One person runs COSIT. AI reviewers are not independent oversight |
 | | Clear responsibilities | Partly | Live: agent roles in [.claude/agents](../../.claude/agents/security-engineer.md). The owner holds every human role, with no deputy |
 | CC2 Information | Up-to-date internal documents | Partly | Live: [EDD.md](../architecture/EDD.md), [PROJECT_STATUS.md](../product/PROJECT_STATUS.md) and the [list of documents](../../.claude/rules/documentation.md). Nobody checks them on a schedule |
-| | People are told what happens to their data | Partly | The [privacy page](../../src/app/privacy/page.tsx) is live and matches the live code as far as we know. [The draft brings its own additions](DATA.md#the-privacy-page). Owner must confirm whether a lawyer has reviewed it |
+| | People are told what happens to their data | Partly | The [privacy page](../../src/app/privacy/page.tsx) is live and matches the live code as far as we know: [what it says](DATA.md#the-privacy-page). Owner must confirm whether a lawyer has reviewed it |
 | | People can report a problem | Partly | Live: [support link](../../src/components/support-link.tsx). It shows no address if `NEXT_PUBLIC_SUPPORT_EMAIL` is empty, and the build does not check that. A support address is still on the [list of next steps](../product/PROJECT_STATUS.md#next) |
 | CC3 Risks | Risks are written down and reviewed | Partly | [RISKS.md](RISKS.md) is a first version. No review date is set |
 | CC4 Checking | Protections are tested regularly | Partly | Live: [CI](../../.github/workflows/ci.yml) runs access and browser tests on pull requests. Nobody reviews the other protections on a schedule |
@@ -49,7 +49,7 @@ SOC 2 has nine groups of security criteria, CC1 to CC9. The points below describ
 | | Keys are protected | Partly | No service-role key in the app. Live: [settings.ts](../../src/lib/settings.ts) stops a build with a secret key in the public setting. No schedule for replacing keys |
 | | Data is encrypted | Partly | Live: Gmail tokens, by [gmail.ts](../../src/lib/gmail.ts). Owner must confirm encryption of the database and connections with the suppliers |
 | | Data is deleted when no longer needed | Partly | Deleting works, see [DATA.md](DATA.md#how-long-and-how-it-is-deleted). No limit for unused accounts, no written steps for deleting an account |
-| | Protection against attacks from outside | Partly | Live: [security headers](../../next.config.ts) and [script policy](../../src/lib/content-security.ts). No request limits of our own, except for reported errors. Draft: the [link reader](../architecture/EDD.md#reading-a-job-link) opens outside pages from COSIT's server, with checks against reaching inside networks and a limit for each person |
+| | Protection against attacks from outside | Partly | Live: [security headers](../../next.config.ts) and [script policy](../../src/lib/content-security.ts). No request limits of our own, except for reported errors and job links. The [link reader](../architecture/EDD.md#reading-a-job-link) opens outside pages from COSIT's server, with checks against reaching inside networks and a limit for each person |
 | | Only checked code gets in | Partly | Live: lock file, `npm audit` and pinned actions in [CI](../../.github/workflows/ci.yml) |
 | | Buildings and machines are protected | Partly | Left to the suppliers. Owner must confirm their reports, and the protection of the owner's own computer |
 | CC7 Operation | Weak spots are found | Partly | Live: `npm audit`, [Dependabot](../../.github/dependabot.yml). No outside security test is recorded |

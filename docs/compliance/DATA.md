@@ -11,20 +11,20 @@ Columns are in `supabase/migrations/`; [DATABASE_SCHEMA.md](../architecture/DATA
 | Supabase Auth | Email, password (kept by Supabase), name given at sign-up | User | Sign-in | Live |
 | `profiles` | Name, headline, location, **work authorization**, target rate | User | Own profile | Live |
 | `contacts` | Name, title, email, phone, LinkedIn address, notes, tags, source, follow-up date | **Other people** | Remember recruiters and hiring managers | Live |
-| `companies`, `jobs`, `submissions`, `tasks` | Rates, stages and free text that can name anyone. Draft: also email, phone and address of a company, how the user rates a vendor, and the reason for a second submission | User and others | Track the job search | Live |
-| `job_events` | What changed on jobs and submissions, when and by whom: status, rate, and the names of vendors and recruiters on that day | User and **other people** | History | Draft |
-| `saved_views` | Name, filters, sorting and columns of a list. The filters can hold what the user typed, such as a person's name | User, and people they search for | Open a list again | Draft |
-| `link_reads` | When a user had a job link read. Never which link | User | Limit of 20 an hour and 100 a day | Draft |
+| `companies`, `jobs`, `submissions`, `tasks` | Rates, stages and free text that can name anyone. Also email, phone and address of a company, how the user rates a vendor, and the reason for a second submission | User and others | Track the job search | Live |
+| `job_events` | What changed on jobs and submissions, when and by whom: status, rate, and the names of vendors and recruiters on that day | User and **other people** | History | Live |
+| `saved_views` | Name, filters, sorting and columns of a list. The filters can hold what the user typed, such as a person's name | User, and people they search for | Open a list again | Live |
+| `link_reads` | When a user had a job link read. Never which link | User | Limit of 20 an hour and 100 a day | Live |
 | `auth_tries` | Keyed codes of the IP address and of the email or account number, with a count and a time. Unreadable without the server's key | Anyone who tries to sign in | Limit tries | Draft, and off until the owner switches it on |
 | `activities` | Notes, calls, meetings and synced emails | User and **other people** | History | Live |
 | `gmail_connections` | Google address, encrypted token, sync times, last error | User | Gmail, optional | Live |
 | `gmail_suggestions` | Address and name of people and programs in the user's mail, with title, company and phone if found: [details](#what-a-check-for-suggestions-stores) | **People who are not saved as contacts** | Suggest contacts from Gmail | Live |
 | `page_filters` | The date filter last used on Contacts and on "Suggested from Gmail" | User | Open the page as it was left | Live |
-| `workspaces`, `workspace_members`, `audit_logs` | Who belongs where. The log names deleted and merged contacts, and deleted companies. Draft: also the titles of deleted jobs | User and **other people** | Separation, history | Live |
+| `workspaces`, `workspace_members`, `audit_logs` | Who belongs where. The log names deleted and merged contacts, and deleted companies, and the titles of deleted jobs | User and **other people** | Separation, history | Live |
 | `app_errors` | None by design: place, code, reference | Nobody | Find errors | Live |
 | `invitations`, recruiting and finance tables | Emails, candidates' work status and checks, pay, invoices | Staff and **candidates** | Staffing companies | Switched off, but the tables are live: see [below](#company-features) |
-| Resumes, facts, preferences, scores, questions | Resume files and text, career, wishes | User, and people they mention | Full job search | Switched off. The tables are not in the live database |
-| Technical data, in no table of ours | Sign-in cookies, a time zone cookie ([timezone-sync.tsx](../../src/components/timezone-sync.tsx)), and a cookie with the user id while connecting Gmail ([start](../../src/app/auth/google/start/route.ts)). IP address, browser and visited addresses, which include **text typed into the contact search**. Draft: also the words of the search page and of the searches and filters of every list, such as a recruiter's email or phone. The search panel at the top keeps its words out of addresses. Owner must confirm what Supabase and Vercel record | User, and people they search for | Sign-in, running the site | Live |
+| Resumes, facts, preferences, scores, questions | Resume files and text, career, wishes | User, and people they mention | Full job search | Switched off, but the tables are in the live database since Dec 31, 2026 |
+| Technical data, in no table of ours | Sign-in cookies, a time zone cookie ([timezone-sync.tsx](../../src/components/timezone-sync.tsx)), and a cookie with the user id while connecting Gmail ([start](../../src/app/auth/google/start/route.ts)). IP address, browser and visited addresses, which include **text typed into the contact search**, and the words of the search page and of the searches and filters of every list, such as a recruiter's email or phone. The search panel at the top keeps its words out of addresses. Owner must confirm what Supabase and Vercel record | User, and people they search for | Sign-in, running the site | Live |
 
 **People who never signed up.** Users enter contacts and candidates. A check of Gmail also stores people nobody has saved. COSIT tells
 none of them, and has no written way to answer them if they ask what is stored or want it deleted. The
@@ -91,18 +91,18 @@ tested in [rls_test.sql](../../supabase/tests/rls_test.sql). The owner can, [lik
 The [page](../../src/app/privacy/page.tsx) names Supabase, Vercel and Google. The version on live describes the live code: what Gmail reads and keeps, what stays in the
 internal log, and that addresses in logs can hold search words.
 
-**The draft does more than the live page says.** Its own version of the page, in the same code, says that:
+**Since the release of Dec 31, 2026** the page also says that:
 
 - the title of a deleted job stays in the internal log, like the names of deleted contacts and companies;
 - saved views are stored, with the words in their filters;
 - COSIT's server opens a job link that someone pastes, and what that site sees;
 - filters, not only searches, are part of page addresses.
 
-So the new text goes live together with that code. No lawyer has reviewed it, as far as recorded.
+The text went live together with that code. No lawyer has reviewed it, as far as recorded.
 
 ### Reading a job link
 
-Draft. Only when a user pastes a link, COSIT's server opens that page and the site's `robots.txt` ([fetch-page.ts](../../src/lib/link-reader/fetch-page.ts)).
+Only when a user pastes a link, COSIT's server opens that page and the site's `robots.txt` ([fetch-page.ts](../../src/lib/link-reader/fetch-page.ts)).
 The site sees the server's IP address, the time, the address of the page, and `COSIT-LinkReader/1.0` with COSIT's own address. It gets no name, account, cookie or
 language of the user. A link that holds a personal code passes that code on, as opening it in a browser would.
 
@@ -115,10 +115,10 @@ What a user records is never deleted because of its age. An unused account stays
 
 | Data | Kept until |
 | --- | --- |
-| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them (the delete actions in [src/app/app](../../src/app/app)). A submission that was sent stays, and so do its job and its vendor: on live the app refuses, in the draft the database refuses for the submission and its job. In the draft its recruiter stays too and can only be archived. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)). In the draft also the title of a deleted job ([submission_integrity.sql](../../supabase/migrations/20261230000000_submission_integrity.sql)) |
-| `job_events` (draft) | The job is deleted, or the account. The history of a deleted submission goes with it, except for one line on the job with the vendor's name |
-| `saved_views` (draft) | The user deletes the view, or the account is deleted |
-| `link_reads` (draft) | About a day: each reading of a link, by anyone, first removes older times. Without one they stay longer. Deleted with the account |
+| Companies, contacts, jobs, submissions, tasks, activities | The user deletes them (the delete actions in [src/app/app](../../src/app/app)). A submission that was sent stays, and so do its job and its vendor: the app refuses, and for the submission and its job the database too. Its recruiter stays too and can only be archived. **The name of a deleted contact or company stays in `audit_logs`** until the account is deleted ([workspace_crm.sql](../../supabase/migrations/20261224000000_workspace_crm.sql)). Also the title of a deleted job ([submission_integrity.sql](../../supabase/migrations/20261230000000_submission_integrity.sql)) |
+| `job_events` | The job is deleted, or the account. The history of a deleted submission goes with it, except for one line on the job with the vendor's name |
+| `saved_views` | The user deletes the view, or the account is deleted |
+| `link_reads` | About a day: each reading of a link, by anyone, first removes older times. Without one they stay longer. Deleted with the account |
 | `auth_tries` (draft) | About a day: later tries, by anyone, remove older rows. Without one they stay longer. Not linked to the account, so deleting it does not remove them earlier |
 | Job search, switched off: resumes, versions in use, scores | The account is deleted ([job_search.sql](../../supabase/migrations/20261227000000_job_search.sql), [resume_files.sql](../../supabase/migrations/20261229000000_resume_files.sql)) |
 | Gmail token | The user disconnects, or the account is deleted |
@@ -144,8 +144,8 @@ removes the personal records:
 An organization's records and its log, with email addresses, stay. Google is not told, so a connected user should disconnect first. The steps
 are not written down, and nothing tracks the promised 30 days.
 
-**Taking data along.** Live: contacts as CSV ([route](../../src/app/app/contacts/export/route.ts)). Draft: also submissions
-and jobs as CSV. Switched off: everything as a ZIP ([route](../../src/app/app/export/route.ts)), with the Gmail suggestions and, in the draft, the saved views. The ZIP
+**Taking data along.** Live: contacts as CSV ([route](../../src/app/app/contacts/export/route.ts)), submissions
+and jobs as CSV. Switched off: everything as a ZIP ([route](../../src/app/app/export/route.ts)), with the Gmail suggestions and the saved views. The ZIP
 leaves out the `audit_logs` entries, the date filter and the times of link readings.
 
 ## Who has access

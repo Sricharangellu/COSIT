@@ -1,10 +1,11 @@
 # Project status
 
-As of **Dec 31, 2026**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
+As of **Jan 2, 2027**. Update this when a pull request merges, a release goes out or a plan changes. Details of open work
 live in GitHub issues.
 
-**COSIT is live for job seekers since Dec 29, 2026 (UTC)**, now at `1dfdf63` (#59). There are three accounts. What was checked:
-[launch](../releases/2026-12-29-launch.md) and [the release after it](../releases/2026-12-29-monitoring-gmail.md).
+**COSIT is live for job seekers since Dec 29, 2026 (UTC)**, now at `9da8c59` (#70). There are three accounts. What was checked:
+[launch](../releases/2026-12-29-launch.md), [the release after it](../releases/2026-12-29-monitoring-gmail.md) and
+[the one of Dec 31, 2026](../releases/2026-12-31-submissions-table.md).
 
 | On the live site | |
 | --- | --- |
@@ -13,19 +14,21 @@ live in GitHub issues.
 | Not confirmed yet | Gmail "Sync now", which has not finished on any account; use on a phone, postponed by the owner |
 | In the code, switched off | The company side (`COSIT_COMPANIES`) and the job search (`COSIT_JOB_SEARCH`) |
 
+## Released on Dec 31, 2026
+
+The submissions table, vendors, search, saved views and adding a job from a link, with six database changes before the code: [release page](../releases/2026-12-31-submissions-table.md).
+Which criteria it meets, and which only partly: [ROADMAP.md](ROADMAP.md#where-each-acceptance-criterion-stands).
+
+**One step is open, the owner's:** [mark the six versions as applied](../releases/2026-12-31-submissions-table.md#still-open).
+
 ## Waiting for release
 
-Built and merged into `dev`, **not live**. The documents call it "the draft". What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md). Which criteria it meets, and which only partly:
-[ROADMAP.md](ROADMAP.md#where-each-acceptance-criterion-stands).
+Merged into `dev`, **not live**. What it contains: "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md).
 
 | Part | State |
 | --- | --- |
-| Data rules: one active submission per job and vendor, history, similar jobs | On `dev` since Dec 31, 2026 (#60) |
-| Submission page, ten-column pipeline, submissions table, vendors, link reader, search, saved views | On `dev` since Dec 31, 2026 (#61, with #63). CI passed on the merged `dev` (`25e74f3`) |
-| Clearer shared controls, and search and filters for the Gmail suggestions | On `dev` since Dec 31, 2026 (#62, #64) |
-| Six database changes for both | Not applied to live. They go **before** the code: [plan](../releases/draft-submissions-table.md) |
-
-The owner made the eight product decisions that this release needs on Dec 31, 2026. They are marked "Release of the draft" in [ROADMAP.md](ROADMAP.md#decisions-the-owner-has-to-make).
+| The eight corrections from the owner's test of the live site | On `dev` since Jan 2, 2027 (#73). No database change |
+| Keeping the vendor and client of a sent submission, edit forms that do not overwrite newer edits, limits on sign-in tries | On `dev` since Jan 2, 2027 (#75). Two database changes, `20270102000000` and `20270102010000`, not on live |
 
 ## Milestones
 
@@ -44,25 +47,25 @@ The owner made the eight product decisions that this release needs on Dec 31, 20
 | M10 | Billing | Not started | |
 | M11 | WhatsApp Business | Not started | |
 | M12 | AI | Not started | Design in [ai-architecture.md](../architecture/ai-architecture.md) |
-| M13 | Full job search: stages, resumes, scores, interviews | In progress | On `main`, switched off. Its database changes are not on live. See [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md) |
+| M13 | Full job search: stages, resumes, scores, interviews | In progress | On `main`, switched off. Its database changes are on live since Dec 31, 2026. See [JOB_SEARCH_PHASE_A.md](JOB_SEARCH_PHASE_A.md) |
 
 "In progress" here means built, but not everything in the definition of done below is true yet.
 
 ## Live database
 
-- It has the versions `20261221000000` to `20261226400000`, and its history lists them.
-- Not on live yet: `20261227000000` to `20261229000000` (job search) and `20261230000000` to `20261230200000` (submissions, vendors, search). Their release is
-  [prepared, not done](../releases/draft-submissions-table.md).
+- It has the versions `20261221000000` to `20261230200000`. Its history lists them only up to `20261226400000` (looked up on Jan 2, 2027).
+- Applied by script on Dec 31, 2026, and **not marked in the history yet**: `20261227000000` to `20261229000000` (job search) and `20261230000000` to
+  `20261230200000` (submissions, vendors, search). [The open step](../releases/2026-12-31-submissions-table.md#still-open) is the owner's.
+- Not on live yet: `20270102000000` and `20270102010000`.
 - **Two backups exist,** both from Dec 29, 2026. The first was restored successfully on the owner's Mac: [RUNBOOK.md](../engineering/RUNBOOK.md#back-up-and-restore).
   There are no regular backups yet, and no second place that keeps them.
 
 ## Next
 
-The steps for the release at hand. The order after that is in [ROADMAP.md](ROADMAP.md), which the owner changed on Jan 1, 2027: see
+The steps at hand. The order after that is in [ROADMAP.md](ROADMAP.md), which the owner changed on Jan 1, 2027: see
 [Before the first invitations](ROADMAP.md#before-the-first-invitations).
 
-1. The next release: the submissions table, vendors and search, with all six database changes. They go first:
-   [plan](../releases/draft-submissions-table.md).
+1. The owner marks the six versions of Dec 31, 2026 as applied: [how](../releases/2026-12-31-submissions-table.md#still-open). Then the next release, with what waits above.
 2. Compare the rebuilt Gmail suggestions with the owner's inbox. Check "Sync now" and COSIT on a phone on live.
 3. Move the Google consent screen out of "Testing". Until then, everyone must connect Gmail again every 7 days.
 4. Connect the owner's domain, an email service and a support address. **Until then, do not invite others:** Supabase's
@@ -70,7 +73,7 @@ The steps for the release at hand. The order after that is in [ROADMAP.md](ROADM
    confirmed by email.
 5. Test with an outside email address. Inviting job seekers waits for the steps in
    [Before the first invitations](ROADMAP.md#before-the-first-invitations) (decided Jan 1, 2027).
-6. Switch the job search on (`COSIT_JOB_SEARCH=on`). Its database changes come with step 1.
+6. Switch the job search on (`COSIT_JOB_SEARCH=on`). Its database changes are on live.
 
 ## What only #9 has
 
@@ -79,7 +82,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 | Feature | On live |
 | --- | --- |
 | Bulk complete and delete for tasks, bulk delete for contacts | No |
-| Drag and drop on the pipeline | No. The dropdown moves a submission. The draft has it for a mouse |
+| Drag and drop on the pipeline | Yes, for a mouse. "Move" does it for touch and keyboard |
 | Contact export to CSV | Yes. The export of everything comes with M13 |
 | Contact import on the personal pages | No. It exists in the workspace pages, which are switched off |
 | One contact per email | Rejected: the app warns instead |
@@ -90,7 +93,7 @@ The launch went out without these. #9 stays open as the backlog for them, but ne
 - Dates on the workspace settings and team pages use the server's time zone, not the user's.
 - See also the known gaps in [EDD.md](../architecture/EDD.md#known-gaps).
 
-Known limits of the draft:
+Known limits of the release of Dec 31, 2026:
 
 - Several submissions can be changed at once, up to 100, but only to four statuses or a follow-up date. Nothing like it exists for jobs.
 - The date filter that Contacts remembers is not part of a saved view. The page says so while it is on.

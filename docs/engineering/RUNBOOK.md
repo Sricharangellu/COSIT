@@ -144,6 +144,7 @@ The date filter needs `20261226400000_page_filters.sql`: `filters_trial.sql`, `f
 before the code goes live: without it, Contacts and "Suggested from Gmail" show the error page.
 
 The submissions table, vendors and search need `20261227000000` to `20261230200000`, all in one pair: `submissions_trial.sql` and `submissions_apply.sql`, with
-`submissions_check.sql` before and after. They are made by `scripts/release-sql.mjs`; never edit them. Steps: [release plan](../releases/draft-submissions-table.md).
+`submissions_check.sql` before and after. They are made by `scripts/release-sql.mjs`; never edit them.
+On live since Dec 31, 2026, not yet marked as applied: [release page](../releases/2026-12-31-submissions-table.md#still-open).
 
 A new page, or a new place for `logError()`, needs a migration that replaces `record_error()` with longer lists. A unit test fails until then.
