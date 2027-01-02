@@ -32,7 +32,8 @@ Both voters chose **B + D, compared in the app**, without seeing each other's an
 | `ux-designer` | Voter | 2 |
 | `backend-engineer` | Voter | 2 |
 | `solution-architect` | Evaluator, proposed nothing | 1 |
-REVIEWERS
+| `code-reviewer` | Reviewed the finished code | 2 |
+| `qa-engineer` | Tested the finished code in a browser | 1 |
 
 The lead wrote the merged design and the code. Of the ten agents, `product-manager`, `frontend-engineer`, `devops-release-engineer` and `technical-writer` did not take part.
 
@@ -78,4 +79,6 @@ It needs the view `submission_list` from `20261230200000_search_and_views.sql`.
 - Code: `src/lib/submitted.ts`, `src/app/app/search/`, `src/app/app/_components/submitted-answer.tsx`.
 - Tests: `src/lib/submitted.test.ts`, `tests/e2e/submitted.mjs`.
 - Speed: 5,000 submissions, last page of 1,000, with the access rules: 12 ms in a local database.
+- Code review, round 1: changes requested, one High (names with "&" got a false "no"). QA: accepted, one Medium (C# and C++ counted as one client). Both, and the Medium and Low findings, are
+  corrected with tests, except two Low ones: a client name over 100 characters is only "maybe", and with text of double size the Submissions page scrolls 22 px sideways at 320 px.
 - Not checked: the live database, real data, screen readers, browsers other than Chromium.

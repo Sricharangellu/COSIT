@@ -24,11 +24,16 @@ export function sentState(s: { status: SubmissionStatus; submitted_at: string | 
 const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFKC").toLowerCase().trim();
 const LEGAL = /[,. ]+(inc|incorporated|llc|llp|lp|ltd|limited|corp|corporation|co|company|plc)\.?$/;
 
-/** The words that name a client, without what differs between two ways to write it: "The Example Labs Co., Ltd." and "example labs". */
+/**
+ * The words that name a client, without what differs between two ways to write it: "The Example Labs Co., Ltd." and "example labs", "P&G" and
+ * "P & G", "Smith and Jones" and "Smith & Jones". Signs at the end of a word stay: C++ is not C#.
+ */
 function clientWords(name: string): string[] {
-  let rest = plain(name).replace(/^the +/, "").replace(/ & /g, " and ");
+  let rest = plain(name).replace(/^the +/, "");
   while (LEGAL.test(rest)) rest = rest.replace(LEGAL, "");
-  return rest.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  const words = rest.match(/[\p{L}\p{N}\p{M}]+([+#]+(?![\p{L}\p{N}]))?/gu) ?? [];
+  const named = words.filter((w) => w !== "and");
+  return named.length ? named : words;
 }
 /** Wider than company_key() in the database: here a person looks at every match, and nothing is merged. Empty: no name to compare. */
 export const clientKey = (name: string | null) => clientWords(name ?? "").join("");
@@ -39,18 +44,36 @@ export function referenceKey(reference: string | null): string {
   return key.length >= 3 ? key : plain(reference ?? "");
 }
 
-const joined = (words: string[], from: number, to?: number) => words.slice(from, to).join("");
-/** Whether these words, one after the other, stand somewhere in the name. */
-const holds = (words: string[], key: string) => words.some((_, i) => words.some((_, j) => j >= i && joined(words, i, j + 1) === key));
+const bare = (words: string[]) => words.map((w) => w.replace(/[+#]+$/, ""));
+/** All that words one after the other make together: "wells", "wellsfargo", "fargo". */
+const joins = (words: string[]) => new Set(words.flatMap((_, i) => words.slice(i).map((_, j) => words.slice(i, i + j + 1).join(""))));
 
-/** A part of the other name: "JP Morgan" and "JPMorgan Chase", "Example Labs Dallas" and "Example Labs". Two letters count only as the first word. */
-function similarClient(typed: string[], saved: string[]): boolean {
-  const [a, b] = [typed.join(""), saved.join("")];
-  if (!a || !b) return false;
-  if (a.length < 3 || b.length < 3) return a.length < b.length ? saved[0] === a : typed[0] === b;
-  return saved.some((_, i) => joined(saved, i).startsWith(a)) || holds(typed, b);
+/**
+ * Whether a part of the name is the same, in both directions: "JP Morgan" and "JPMorgan Chase", "Example Labs Dallas" and "Example Labs". Two
+ * letters count only as the first word.
+ */
+function likeClient(typed: string): (name: string | null) => boolean {
+  const words = bare(clientWords(typed));
+  const key = words.join("");
+  const parts = joins(words); // once, not for every row
+  return (name) => {
+    const saved = bare(clientWords(name ?? ""));
+    const other = saved.join("");
+    if (!key || !other) return false;
+    if (key === other) return true;
+    if (key.length < 3 || other.length < 3) return key.length < other.length ? saved[0] === key : words[0] === other;
+    return parts.has(other) || saved.some((_, i) => saved.slice(i).join("").startsWith(key));
+  };
 }
-const similarReference = (a: string, b: string) => Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a));
+/** "7781", "123" and "REQ-7781 Dallas" for REQ-7781 and REQ-123. A word without a number, such as "REQ", would fit them all. */
+function likeReference(typed: string): (reference: string | null) => boolean {
+  const key = referenceKey(typed);
+  return (reference) => {
+    const other = referenceKey(reference);
+    if (Math.min(key.length, other.length) >= 4 && (key.includes(other) || other.includes(key))) return true;
+    return key.length === 3 && /\d/.test(key) && plain(reference ?? "").split(/[^\p{L}\p{N}\p{M}]+/u).includes(key);
+  };
+}
 
 export type SubmittedGroup<T> = {
   /** As saved, each way to write it once. Empty: the client is not recorded. */
@@ -91,8 +114,8 @@ function groups<T extends SubmittedRow>(rows: T[]): SubmittedGroup<T>[] {
 
 /** Looks at all submissions of the person. Each one is in the answer once, where it says the most. */
 export function findSubmitted<T extends SubmittedRow>(rows: T[], typed: string): SubmittedAnswer<T> {
-  const words = clientWords(typed);
-  const [name, reference] = [words.join(""), referenceKey(typed)];
+  const [name, reference] = [clientKey(typed), referenceKey(typed)];
+  const [alike, alikeReference] = [likeClient(typed), likeReference(typed)];
   const shown = new Set<T>();
   const take = (fits: (row: T) => boolean) => {
     const found = rows.filter((r) => !shown.has(r) && fits(r));
@@ -103,7 +126,7 @@ export function findSubmitted<T extends SubmittedRow>(rows: T[], typed: string):
   const byReference = take((r) => reference !== "" && referenceKey(r.reference_id) === reference);
   const clients = new Set(byReference.map((r) => clientKey(r.company_name)).filter(Boolean));
   const sameClient = take((r) => clients.has(clientKey(r.company_name)));
-  const similar = take((r) => similarClient(words, clientWords(r.company_name ?? "")) || similarReference(reference, referenceKey(r.reference_id)));
+  const similar = take((r) => alike(r.company_name) || alikeReference(r.reference_id));
   return {
     client: groups(byClient),
     reference: groups(byReference),
@@ -127,16 +150,18 @@ export function submittedVerdict<T>(a: SubmittedAnswer<T>, typed: string): { sur
     const where = [client ? `to ${namesOf(a.client).join(", ")}` : null, reference ? `for the reference ID "${typed}"` : null].filter(Boolean).join(" or ");
     return { sure: "yes", text: stop(`Yes. ${were(client + reference)} ${where}`) };
   }
-  if (same) return { sure: "maybe", text: `Not for the reference ID "${typed}", as far as COSIT knows. But ${were(same)} to ${namesOf(a.sameClient).join(", ")} for other jobs.` };
+  const exact = [...a.client, ...a.reference];
+  const unclear = sum(exact, "unknown") ? `COSIT cannot tell. Nothing for "${typed}" is recorded as sent, but a closed submission has no date sent.` : null;
+  if (same) return { sure: "maybe", text: `${unclear ?? `Not for the reference ID "${typed}", as far as COSIT knows.`} But ${were(same)} to ${namesOf(a.sameClient).join(", ")} for other jobs.` };
   if (similar) {
     const names = namesOf(a.similar.filter((g) => g.sent.length));
     return { sure: "maybe", text: `${stop(`Maybe. ${were(similar)} to ${names.length === 1 ? names[0] : `clients or for reference IDs like "${typed}"`}`)} Check that it is the same one.` };
   }
-  const exact = [...a.client, ...a.reference];
-  if (exact.length)
-    return sum(exact, "unknown")
-      ? { sure: "maybe", text: `COSIT cannot tell. Nothing for "${typed}" is recorded as sent, but a closed submission has no date sent.` }
-      : { sure: "no", text: `Not sent to "${typed}" yet, as far as COSIT knows.` };
+  if (unclear) return { sure: "maybe", text: unclear };
+  const close = [...a.sameClient, ...a.similar];
+  if (sum(close, "unknown")) return { sure: "maybe", text: `COSIT cannot tell. Nothing for "${typed}" is recorded as sent, but a closed submission below has no date sent.` };
+  if (exact.length) return { sure: "no", text: `Not sent to "${typed}" yet, as far as COSIT knows.` };
+  if (close.length) return { sure: "no", text: `Nothing for "${typed}" is recorded as sent. Check the similar ones below.` };
   return { sure: "no", text: `No submission for "${typed}" is recorded in COSIT.` };
 }
 

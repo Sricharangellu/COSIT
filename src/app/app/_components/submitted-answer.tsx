@@ -10,6 +10,7 @@ import { loadSentToClient, loadSubmitted } from "../search/submitted-data";
 import { PartFailed } from "./part-failed";
 
 const FEW = 3; // where the answer stands beside something else
+const MOST = 200; // rows of one list
 const link = "font-medium text-indigo-700 underline";
 
 /** Who sent the person, when and at what rate, and below it for which job. Opens the submission. */
@@ -35,14 +36,16 @@ function Row({ s, timeZone, from, client }: { s: SubmittedRow; timeZone: string;
   );
 }
 
-function Groups({ title, groups, timeZone, from, most }: { title?: string; groups: SubmittedGroup<SubmittedRow>[]; timeZone: string; from: string; most?: number }) {
+function Groups({ title, groups, timeZone, from, most = MOST }: { title?: string; groups: SubmittedGroup<SubmittedRow>[]; timeZone: string; from: string; most?: number }) {
   if (!groups.length) return null;
+  const rows = groups.flatMap((g) => [...g.sent, ...g.unknown, ...g.unsent]);
   return (
     <div className="mt-4">
       {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
       <ul className="mt-1 divide-y divide-slate-100">
-        {groups.flatMap((g) => [...g.sent, ...g.unknown, ...g.unsent]).slice(0, most).map((s) => <Row key={s.id} s={s} timeZone={timeZone} from={from} client />)}
+        {rows.slice(0, most).map((s) => <Row key={s.id} s={s} timeZone={timeZone} from={from} client />)}
       </ul>
+      {rows.length > most && most === MOST ? <p className="mt-2 text-sm text-slate-600">These are the first {MOST} of {rows.length}.</p> : null}
     </div>
   );
 }
@@ -84,8 +87,11 @@ export async function SubmittedAnswer({ q, always }: { q: string; always: boolea
   const shared = { timeZone, from };
   return (
     <Card>
-      <h2 role="status" className={cn("text-base font-semibold wrap-anywhere", verdict.sure === "no" ? "text-slate-900" : "text-amber-900")}>{verdict.text}</h2>
-      <Groups groups={exact} most={always ? undefined : FEW} {...shared} />
+      {/* Around the heading: on it, the role would take its place. */}
+      <div role="status">
+        <h2 className={cn("text-base font-semibold wrap-anywhere", verdict.sure === "no" ? "text-slate-900" : "text-amber-900")}>{verdict.text}</h2>
+      </div>
+      <Groups groups={exact} most={always ? MOST : FEW} {...shared} />
       {always ? <Rest answer={answer} q={q} sure={verdict.sure === "yes"} {...shared} /> : <p className="mt-3 text-sm"><Link href={from} prefetch={false} className={cn(link, "inline-block max-sm:py-3")}>See the whole answer</Link></p>}
     </Card>
   );
@@ -111,7 +117,7 @@ function Rest({ answer, q, sure, ...shared }: { answer: Answer<SubmittedRow>; q:
               </p>
               <div className="mt-2">
                 <Details plain summary={answer.noClient.length === 1 ? "Show it" : "Show them"}>
-                  <ul className="divide-y divide-slate-100">{answer.noClient.toReversed().map((s) => <Row key={s.id} s={s} {...shared} />)}</ul>
+                  <ul className="divide-y divide-slate-100">{answer.noClient.toReversed().slice(0, MOST).map((s) => <Row key={s.id} s={s} {...shared} />)}</ul>
                 </Details>
               </div>
             </div>
@@ -131,7 +137,7 @@ export async function SentToClient({ client, jobId, companies }: { client: { id:
   return (
     <Card>
       <h2 className="text-base font-semibold wrap-anywhere text-slate-900">Already sent to {client.name} for other jobs ({value.total})</h2>
-      <ul className="mt-1 divide-y divide-slate-100">{value.rows.map((s) => <Row key={s.id} s={s} timeZone={timeZone} from={`/app/jobs/${jobId}`} />)}</ul>
+      <ul className="mt-1 divide-y divide-slate-100">{value.rows.map((s) => <Row key={s.id} s={s} timeZone={timeZone} from={`/app/jobs/${jobId}`} client={s.company_name !== client.name} />)}</ul>
       <p className="mt-2 text-sm"><Link href={submittedHref(client.name)} prefetch={false} className={link}>{value.total > FEW ? `See all ${value.total}` : "Check this client"}</Link></p>
     </Card>
   );

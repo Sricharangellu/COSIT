@@ -42,7 +42,7 @@ await runInBrowser("Already submitted test", async ({ api, base, create, person,
   }
 
   const main = ann.locator("main");
-  const verdict = (text) => main.getByRole("heading", { level: 2, name: text, exact: true }).or(main.getByRole("status").filter({ hasText: text })).first().waitFor();
+  const verdict = (text) => main.getByRole("status").getByRole("heading", { level: 2, name: text }).waitFor();
   const field = ann.getByRole("searchbox", { name: "Client name or reference ID" });
   const ask = async (words) => {
     await field.fill(words);
@@ -99,6 +99,8 @@ await runInBrowser("Already submitted test", async ({ api, base, create, person,
   await main.getByRole("heading", { name: "Already sent to Example Labs, Inc. for other jobs (1)" }).waitFor();
   assert.match(await main.locator("li a").filter({ hasText: "Vendor A" }).innerText(), /Submitted Jan 2, 2026/);
   await shot(ann, "submitted-3-job");
+  await ann.goto(`${base}/app/jobs/${jobs.bi}`);
+  await main.locator("li a").filter({ hasText: "Example Labs, Inc." }).waitFor(); // saved under another name than this job's client
   for (const job of [jobs.data, jobs.hidden]) {
     await ann.goto(`${base}/app/jobs/${job}`);
     await ann.waitForLoadState("networkidle");

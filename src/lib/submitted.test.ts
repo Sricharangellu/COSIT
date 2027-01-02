@@ -17,7 +17,8 @@ const ask = (rows: SubmittedRow[], typed: string) => {
 it("knows one client under names written differently", () => {
   for (const name of ["example labs", "Example Labs, Inc.", "EXAMPLE LABS LLC", "The Example Labs Co., Ltd.", "Example-Labs Incorporated", "Ｅxample Labs", "Examplé Labs"]) expect(clientKey(name), name).toBe("examplelabs");
   expect(clientKey("EY LLP")).toBe(clientKey("EY"));
-  expect(clientKey("Smith & Jones")).toBe(clientKey("Smith and Jones"));
+  for (const [a, b] of [["Smith & Jones", "Smith and Jones"], ["P & G", "P&G"], ["AT&T", "AT & T"], ["Smith&Jones", "Smith + Jones"], ["JPMorgan Chase & Co.", "JPMorgan Chase"], ["Example and Company", "Example"]]) expect(clientKey(a), a).toBe(clientKey(b));
+  expect([clientKey("C++ Labs"), clientKey("C# Labs")]).toEqual(["c++labs", "c#labs"]);
   expect(["Inc", "The Limited", "株式会社例"].map(clientKey)).toEqual(["inc", "limited", "株式会社例"]);
   expect(clientKey("कि")).not.toBe(clientKey("कु")); // vowel signs are part of the word
   expect([clientKey(null), clientKey("&&")]).toEqual(["", ""]);
@@ -45,12 +46,17 @@ describe("the answer", () => {
   it("says yes only when something was sent", () => {
     expect(ask([row(unsent)], "example labs")).toMatchObject({ sure: "no", text: 'Not sent to "example labs" yet, as far as COSIT knows.' });
     expect(ask([row({ status: "withdrawn", submitted_at: null })], "example labs").sure).toBe("maybe");
+    // Closed without a date: never "not", wherever it is found.
+    const closed = { status: "rejected", submitted_at: null } as const;
+    expect(ask([row({ ...closed, company_name: "JPMorgan Chase" })], "JP Morgan")).toMatchObject({ sure: "maybe", text: expect.stringMatching(/^COSIT cannot tell/) });
+    expect(ask([row({ ...closed, reference_id: "REQ-123" }), row()], "REQ-123").text).toMatch(/^COSIT cannot tell.* But 1 submission was sent to Example Labs, Inc\. for other jobs\.$/);
+    expect(ask([row({ ...unsent, company_name: "JPMorgan Chase" })], "JP Morgan").text).toBe('Nothing for "JP Morgan" is recorded as sent. Check the similar ones below.');
     expect(ask([row({ status: "withdrawn" })], "example labs").sure).toBe("yes");
     expect(ask([row()], "Nobody")).toMatchObject({ sure: "no", text: 'No submission for "Nobody" is recorded in COSIT.' });
   });
 
   it("calls a part of a name only similar, in both directions", () => {
-    for (const [saved, typed] of [["JPMorgan Chase", "JP Morgan"], ["J.P. Morgan Chase & Co.", "JPMorgan"], ["Wells Fargo", "Wells Fargo Bank"], ["United Example", "Uni"], ["EY Parthenon", "EY"], ["EY", "EY Parthenon"]]) {
+    for (const [saved, typed] of [["JPMorgan Chase", "JP Morgan"], ["J.P. Morgan Chase & Co.", "JPMorgan"], ["Wells Fargo", "Wells Fargo Bank"], ["United Example", "Uni"], ["EY Parthenon", "EY"], ["EY", "EY Parthenon"], ["C# Labs", "C++ Labs"], ["Example", "Example+"], ["C#", "C"]]) {
       const got = ask([row({ company_name: saved })], typed);
       expect([got.client.length, got.similar.length, got.sure], `${saved}, ${typed}`).toEqual([0, 1, "maybe"]);
       expect(got.text).toContain(saved);
@@ -65,7 +71,8 @@ describe("the answer", () => {
     expect(got.answer.reference.map((g) => g.names)).toEqual(expect.arrayContaining([["Example Labs, Inc."], ["Second Client"]])); // never one client
     expect(got).toMatchObject({ sure: "maybe", text: 'Not for the reference ID "req123", as far as COSIT knows. But 1 submission was sent to Example Labs, Inc. for other jobs.' });
     expect(ask([row({ reference_id: "REQ-7781" })], "7781")).toMatchObject({ sure: "maybe", reference: [] });
-    expect(ask([row({ reference_id: "REQ-7781" })], "778").similar).toEqual([]);
+    expect(ask([row({ reference_id: "REQ-123" })], "123").sure).toBe("maybe");
+    for (const typed of ["778", "REQ"]) expect(ask([row({ reference_id: "REQ-7781" })], typed).similar).toEqual([]);
   });
 
   it("finds a reference ID without a client, and says what nobody recorded", () => {
